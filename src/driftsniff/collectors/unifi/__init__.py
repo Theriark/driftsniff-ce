@@ -1,1 +1,1 @@
-"""UniFi collector (phase 7)."""
+"""UniFi collector."""

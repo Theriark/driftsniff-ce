@@ -17,7 +17,7 @@ OrderedId = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class PageEnvelope(BaseModel):
-    """One page of a list answer: the objects and, when the controller says so, the total."""
+    """One page of a list answer: the objects and, when the system says so, the total."""
 
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 

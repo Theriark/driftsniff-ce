@@ -3,7 +3,7 @@
 The Stage approval runs promote-stage.yml and the release approval runs release.yml, both from
 development with no required input and an optional dry_run. Neither may rebuild an image, every
 write step must be skipped by dry_run, and release.yml must never deploy or touch development.
-Neither workflow, nor a script it calls, may move a branch: the gate script fast-forwards stage
+Neither workflow, nor a script it calls, may move a branch: the maintainer fast-forwards stage
 after a Stage run and merges stage into main before release.yml, because the Actions token may
 not move a branch to a commit that changes workflow files. The tests read the workflow files as
 YAML and as text, so a typed input, a lost dry_run condition, a build step or a branch write fails
@@ -173,7 +173,7 @@ def test_promote_deploys_the_same_digest_to_the_existing_stage_application() -> 
 
 
 def test_the_stage_branch_position_never_stops_a_promotion() -> None:
-    """The gate script moves stage after the run, so where stage is now (behind, ahead or
+    """The maintainer moves stage after the run, so where stage is now (behind, ahead or
     diverged) is reported and never checked."""
     scripts = scripts_of("promote-stage.yml")
     assert "ADVANCE" not in read_text("promote-stage.yml")
@@ -209,7 +209,7 @@ def test_release_reconciles_before_writing() -> None:
 
 
 def test_release_neither_reads_nor_checks_main() -> None:
-    """main is merged by the gate script before the run; whether it is merged or protected is
+    """main is merged by the maintainer before the run; whether it is merged or protected is
     not this workflow's business, so nothing about main may stop a release."""
     text = read_text("release.yml")
     assert "MAIN_STATE" not in text

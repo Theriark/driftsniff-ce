@@ -80,7 +80,9 @@ def validate_webhook_url(url: str) -> str:
     """The URL to store, or ChannelConfigError. http and https are allowed (self-hosted use)."""
     cleaned = url.strip()
     if not cleaned:
-        raise ChannelConfigError("url is empty: enter the full address, starting with https://")
+        raise ChannelConfigError(
+            "url is empty: enter the full address, starting with https:// or http://"
+        )
     if len(cleaned) > MAX_URL_CHARS:
         raise ChannelConfigError(f"url must have at most {MAX_URL_CHARS} characters")
     if any(ord(char) < 0x21 or ord(char) == 0x7F for char in cleaned):
@@ -110,10 +112,13 @@ def _mail_address(text: str, field_name: str) -> str:
         or not cleaned.isprintable()
         or _MAIL_ADDRESS.fullmatch(cleaned) is None
     ):
+        # a character that cannot be shown (a bidi override, a zero-width space, a control
+        # character) would reorder or hide the message around it, so it is shown as U+FFFD
+        visible = "".join(char if char.isprintable() else "\ufffd" for char in cleaned)
         shown = (
-            cleaned
-            if len(cleaned) <= _SHOWN_ADDRESS_CHARS
-            else cleaned[:_SHOWN_ADDRESS_CHARS] + "…"
+            visible
+            if len(visible) <= _SHOWN_ADDRESS_CHARS
+            else visible[:_SHOWN_ADDRESS_CHARS] + "…"
         )
         raise ChannelConfigError(f'{field_name}: "{shown}" is not a mail address')
     return cleaned

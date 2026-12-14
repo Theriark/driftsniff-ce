@@ -1,9 +1,9 @@
-"""The routes of the change pages: the plan's rows against the real routes.
+"""The routes of the change pages: the design's rows against the real routes.
 
-Slice A (the services) planned the routes and their roles in ``PLANNED_ROUTES``; slice B (the
-pages) added them. These tests keep the plan and the application in step: every planned row is
+The services planned the routes and their roles in ``PLANNED_ROUTES``; the pages
+added them. These tests keep the design and the application in step: every planned row is
 a route, it is listed in the route table with the planned access, and the access follows the
-roles of the plan (a viewer reads; an operator acknowledges, writes notes and mutes). The route
+roles of the design (a viewer reads; an operator acknowledges, writes notes and mutes). The route
 table test then calls each route as every kind of caller.
 """
 
@@ -51,9 +51,9 @@ def test_every_page_action_of_the_plan_has_a_route() -> None:
     assert wanted <= set(ROUTE_TABLE)
 
 
-# The History and Configuration pages. Slice A listed them in ROUTE_TABLE straight away, so
-# nothing was planned for them in PLANNED_ROUTES; slice B (the pages) keeps them there with the
-# plan's role rule.
+# The History and Configuration pages. The services listed them in ROUTE_TABLE straight away, so
+# nothing was planned for them in PLANNED_ROUTES; the pages keep them there with the design's
+# role rule.
 HISTORY_PAGES = (
     ("GET", "/history"),
     ("GET", "/history/{source_id}"),

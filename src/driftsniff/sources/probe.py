@@ -36,7 +36,7 @@ from driftsniff.sources.runs import error_summary
 PROBE_LIMIT_SECONDS: Final = 60.0
 ERROR_UNEXPECTED: Final = "unexpected"
 ERROR_NOT_STARTED: Final = "not_started"
-HIDDEN_TEXT: Final = "the controller refused the request"
+HIDDEN_TEXT: Final = "the system refused the request"
 _UNEXPECTED_TEXT: Final = "the test stopped on an unexpected error"
 _NOT_REACHED_TEXT: Final = "not read: the test stopped after {seconds} seconds"
 
@@ -66,7 +66,7 @@ class ProbeRow:
 
 @dataclass(frozen=True, slots=True)
 class ProbeResult:
-    """The answer of a test: the version and the rows, or why the controller was not usable."""
+    """The answer of a test: the version and the rows, or why the system was not usable."""
 
     ok: bool
     version: str | None = None

@@ -72,14 +72,12 @@ def test_a_good_probe_keeps_the_version_and_one_row_per_resource() -> None:
         {
             "unifi-sites": FetchResult.success(OBJECTS),
             "unifi-dns-policies": FetchResult.failure(
-                "forbidden", "the controller refused this resource", status="403"
+                "forbidden", "the system refused this resource", status="403"
             ),
             "unifi-acl-rules": FetchResult.failure(
                 "not_available", "the resource is not on this version", status="404"
             ),
-            "unifi-devices": FetchResult.failure(
-                "timeout", "the controller did not answer in time"
-            ),
+            "unifi-devices": FetchResult.failure("timeout", "the system did not answer in time"),
         }
     )
     result = run_probe(collector, TARGET)
@@ -91,7 +89,7 @@ def test_a_good_probe_keeps_the_version_and_one_row_per_resource() -> None:
         ("unifi-devices", "error", 0),
     ]
     assert result.rows[0].error_text is None
-    assert result.rows[3].error_text == "the controller did not answer in time"
+    assert result.rows[3].error_text == "the system did not answer in time"
     assert collector.closed == 1
     assert_no_credential(result)
 
@@ -100,7 +98,7 @@ def test_a_resource_that_raises_is_one_failed_row_and_the_others_are_still_read(
     collector = FakeCollector(
         {
             "vms": CollectorError(
-                "http_error", "the controller answered with HTTP 502", status="502"
+                "http_error", "the system answered with an error (502)", status="502"
             ),
             "hosts": RuntimeError(f"boom {CANARY}"),
             "pools": FetchResult.success(OBJECTS[:1]),
@@ -119,13 +117,13 @@ def test_a_resource_that_raises_is_one_failed_row_and_the_others_are_still_read(
 
 
 def test_a_probe_that_fails_reports_the_class_and_reads_nothing() -> None:
-    error = CollectorError("unauthorized", "the controller refused the credential", status="401")
+    error = CollectorError("unauthorized", "the system refused the credential", status="401")
     collector = FakeCollector({"vms": FetchResult.success(OBJECTS)}, probe_error=error)
     result = run_probe(collector, TARGET)
     assert not result.ok and result.rows == ()
     assert (result.error_class, result.error_text) == (
         "unauthorized",
-        "the controller refused the credential",
+        "the system refused the credential",
     )
     assert collector.read == [] and collector.closed == 1
 

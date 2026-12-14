@@ -26,7 +26,7 @@ token in the `authenticationToken` cookie.
   pool `otherConfig` and network `other_config` are config subtrees too, except the host
   timestamps `boot_time`, `agent_start_time`, `last_blob_sync_time` and
   `rpm_patch_installation_time`, which change on a reboot or an agent restart and are ignore
-  (test X1 for those keys). VM and template `blockedOperations` is a config subtree.
+  (their volatility is not yet measured on a lab Xen Orchestra). VM and template `blockedOperations` is a config subtree.
   `tests/unit/test_xo_real_shapes.py` holds the paths.
 - A pool's `otherConfig` holds one `xo:clientInfo:<random id>` entry per XO instance that ever
   connected: a JSON text with `lastConnected` and that instance's network interfaces, rewritten
@@ -76,10 +76,10 @@ source at all; the table makes a placeholder choice).
 | 7 | The names of the fields kept for each collection are the ones in the table below. | S1 | 2026-10-22 | unverified |
 | 8 | A VM object holds a nested object `boot` with `firmware` and `order`, and nested `CPUs` (`max`, `number`) and `memory` (`static`, `dynamic`, `size`, `usage`). The dotted names are how the table writes them. | S1 (the design notes write "CPUs max and number" and "memory static and dynamic limits"); the nesting is our reading | 2026-10-22 | unverified |
 | 9 | `memory.size` and `memory.usage` change with use and are not configuration. | S1 | 2026-10-22 | design |
-| 10 | Power state, start times, current operations, guest reported values, snapshot lists, VDI lists and parent references change without an administrator changing anything, so they are ignore class. | S1 | 2026-10-22 | design (volatility not measured, test X1 is open) |
-| 11 | The server credential (a password or token), the credential part of a remote address and plugin secrets are hidden by XO. | S1 | 2026-10-22 | unverified (test X3 is open); the field names `password` and `token` of a server: no source |
+| 10 | Power state, start times, current operations, guest reported values, snapshot lists, VDI lists and parent references change without an administrator changing anything, so they are ignore class. | S1 | 2026-10-22 | design (volatility not yet measured on a lab Xen Orchestra) |
+| 11 | The server credential (a password or token), the credential part of a remote address and plugin secrets are hidden by XO. | S1 | 2026-10-22 | unverified (whether hidden credentials arrive is not yet checked); the field names `password` and `token` of a server: no source |
 | 12 | Backup job settings are a map keyed by schedule id inside the backup job. The type table names the settings the design lists as fixed nested fields (`settings.exportRetention` and so on); a key shaped by a schedule id is not named and stays unclassified. | S2, S3 | 2026-10-22 | unverified (the shape of the map and every settings name) |
-| 13 | A read-only role reaches fewer collections than an admin session; the expected 403 collections are users, groups, servers and remotes. | S1 | 2026-10-22 | unverified (test X2 is open) |
+| 13 | A read-only role reaches fewer collections than an admin session; the expected 403 collections are users, groups, servers and remotes. | S1 | 2026-10-22 | unverified (which collections a read-only role reaches is not yet checked) |
 | 14 | The XO configuration export holds credentials and is never ingested. | S1 | 2026-10-22 | design |
 | 15 | The REST interface lives below `/rest/v0`; the root answers with JSON and no version, and a collection is `/rest/v0/<collection>` with the query `fields=<list>&ndjson=true`. | S4 | 2026-10-22 | unverified |
 | 16 | The credentials of the signed in user, with their expiry, are listed at `/rest/v0/users/me/authentication_tokens`; the entry whose id is the credential in use carries `expiration` (epoch milliseconds or ISO 8601). | S4 | 2026-10-22 | unverified; 403 or 404 is tolerated by the collector |
@@ -161,17 +161,17 @@ that does arrive is still unclassified or secret.
 ## Open items
 
 1. **Vendor reference.** Every name above must be checked against the vendor reference or the lab
-   (tests X1 to X4). The most important are the dotted nested names (`CPUs.max`, `memory.static`,
+   (the lab checks below). The most important are the dotted nested names (`CPUs.max`, `memory.static`,
    `boot.order`, `certificates.notAfter`) and the `settings.*` names of `backup-jobs`, with the real
    shape of the settings map (statement 12).
-2. **Test X2.** Which collections a non-admin read-only role reaches decides how the setup guide
+2. **Read-only role.** Which collections a non-admin read-only role reaches decides how the setup guide
    (docs/guides/xo-setup.md) is worded, not whether the collector is built.
 3. **Built in templates.** The name of the field that marks a built in template.
 4. **Driver and back reference fields.** The names of the guest driver fields and the other
    dollar-prefixed references of VMs, hosts and VBDs.
 5. **ACL privileges.** No field of a privilege is known, so only the key is classified.
 6. **Credential names.** The server and remote credential field names, and whether any other
-   credential field reaches the collector (test X3).
+   credential field reaches the collector (whether hidden credentials arrive).
 
 ## Carried over, not settled here
 

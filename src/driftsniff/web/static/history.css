@@ -1,4 +1,4 @@
-/* The History and Configuration pages (slice B). Loaded after app.css by the three
+/* The History and Configuration pages (the page layer). Loaded after app.css by the three
    templates of templates/history/ only, through the head block of base.html; it uses the tokens
    of app.css and adds no colour. No style attribute and no inline style element is used: the
    content security policy blocks both. */

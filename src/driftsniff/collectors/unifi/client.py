@@ -223,7 +223,7 @@ class UnifiClient(Collector):
         if not self._ready or self._base_path is None:
             raise CollectorError(
                 ERROR_NOT_PROBED,
-                "the version of the controller was not accepted",
+                "the version of the system was not accepted",
             )
         resource = RESOURCE_PATHS.get(spec.name)
         if resource is None:
@@ -275,7 +275,7 @@ class UnifiClient(Collector):
     @staticmethod
     def _refused(status: str) -> CollectorError:
         error_class = ERROR_UNAUTHORIZED if status == STATUS_UNAUTHORIZED else ERROR_FORBIDDEN
-        return CollectorError(error_class, "the controller refused the credential", status=status)
+        return CollectorError(error_class, "the system refused the credential", status=status)
 
     @staticmethod
     def _application_version(parsed: JsonValue) -> str | None:
@@ -341,7 +341,7 @@ class UnifiClient(Collector):
             page = self._envelope(parsed)
             data = page.data
             if data and data == previous:
-                raise CollectorError(ERROR_PAGING_LOOP, "the controller repeats a page")
+                raise CollectorError(ERROR_PAGING_LOOP, "the system repeats a page")
             objects.extend(data)
             total = page.total_count
             if total is None:
@@ -352,7 +352,7 @@ class UnifiClient(Collector):
             elif not data:
                 raise CollectorError(
                     ERROR_BAD_PAYLOAD,
-                    "the controller listed fewer objects than it reported",
+                    "the system listed fewer objects than it reported",
                 )
             previous = data
         raise CollectorError(ERROR_PAGING_LOOP, "the list did not end within the page limit")

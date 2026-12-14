@@ -315,7 +315,7 @@ and the route table rows in `tests/security/routekit.py`.
 ## 11. The change list and the change detail
 
 The services (queries, acknowledge, notes, mutes, their audit events and the escaping contract)
-are slice A, described in
+are the service layer, described in
 [changes-service.md](changes-service.md). This slice adds the routes
 (`src/driftsniff/web/routes_changes.py`), the words and the small reads of the pages
 (`src/driftsniff/web/change_pages.py`: field labels, item summaries, move text, the marked
@@ -349,13 +349,13 @@ detection window written as between two UTC times (never who changed it), the co
 rule pack. Items are grouped by object; each item is an evidence block: severity shape, the
 readable field label and what happened (`FIELD_LABELS` and `KIND_LABELS`, our own tables), the
 rule id, then the before and after pair on neutral tints with the differing part boxed
-(`split_difference`), or the two fingerprints of a secret (values never travel, see slice A),
+(`split_difference`), or the two fingerprints of a secret (values never travel, see the service layer),
 or an order move in words (`move_text`: X moved from after A to before B), then the rationale
 behind "Why is this rated ...?". An operator gets "Mute this path" under an item that may be
 muted and the reason it cannot under one that may not (critical, schema drift, wildcard). The
 right column holds Acknowledge (the acknowledgements so far, then the form), Notes (the notes,
 then the form) and About. A refused text comes back with the field marked and the typed text
-kept; the reason never quotes the text (slice A's rule). Enrichments print under "External
+kept; the reason never quotes the text (the service layer's rule). Enrichments print under "External
 analysis, not checked by driftsniff" as text, with the attached data as JSON text in a
 disclosure.
 
@@ -375,7 +375,7 @@ rows and `tests/security/test_planned_routes.py`.
 ## 12. The settings page
 
 `GET /settings` asked for by a browser (`Accept: text/html`) is the settings page; every other
-client keeps slice A's JSON. Admins only: an operator or a viewer gets the designed not-allowed
+client keeps the service layer's JSON. Admins only: an operator or a viewer gets the designed not-allowed
 page (403), a browser without a session is sent to sign in with `next=/settings`. Code:
 `driftsniff/web/settings_page.py` (the view and the states), `templates/settings/page.html`,
 `static/settings.css` (loaded after `app.css` and `summary-head.css`, whose tab strip it uses).
@@ -391,7 +391,7 @@ size, which turns to the alert colour past it; the words beside each bar say the
 **About** (version, build commit, schema revision, database size, counts, the last clean-up).
 
 **How the forms answer.** Every form is a plain post with the session's CSRF value, so the page
-works without a script. The routes are slice A's and the existing token and notification routes,
+works without a script. The routes are the service layer's and the existing token and notification routes,
 each with a page branch: a saved change answers 303 to `/settings?notice=<word>#<card>` and the
 page shows the notice; a refused change draws the page again under the route's status (422 or
 409) with a banner that has the focus and the field marked (`aria-invalid` and its message). A
@@ -408,7 +408,7 @@ admin rows of the route table.
 
 **Decisions the design leaves open.** (1) The cards are ordered by how often an admin needs
 them (users first), not by the order of the routes. (2) Role change, password reset and user
-delete have no route (slice A), so the page offers none. (3) On a phone the role and the token
+delete have no route (the service layer), so the page offers none. (3) On a phone the role and the token
 start move under the name instead of widening the table.
 
 **Navigation.** The sidebar has a third group, Admin, with Settings, and the

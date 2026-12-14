@@ -260,7 +260,7 @@ class TruenasClient(Collector):
             if "result" not in answer:
                 raise CollectorError(ERROR_BAD_PAYLOAD, "the answer has neither result nor error")
             return answer["result"], len(text.encode("utf-8"))
-        raise CollectorError(ERROR_BAD_PAYLOAD, "the controller sent too many unrelated messages")
+        raise CollectorError(ERROR_BAD_PAYLOAD, "the system sent too many unrelated messages")
 
     @staticmethod
     def _rpc_error(error: object) -> CollectorError:

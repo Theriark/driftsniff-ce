@@ -1,6 +1,6 @@
 # Xen Orchestra rules for XO servers, users and groups. These resources have the object
 # floor high in rules/types/xo.yaml, so a rule here only matters when it is critical or explains why.
-# The permission values none, user and admin are the ones the plan names.
+# The permission values are none, user and admin (unverified, docs/vendor-notes/xo.md).
 version: 1
 rules:
   - id: xo.servers.allow_unauthorized

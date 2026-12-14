@@ -1,6 +1,6 @@
 """The Xen Orchestra client against a fake server on localhost.
 
-Every acceptance check of the plan has a test: flat memory for a large collection (200,000 small
+Every acceptance check of the design has a test: flat memory for a large collection (200,000 small
 objects served from a generator), excluded collections never requested, the credential never in a
 log record, an error text or a request line except the cookie (canary), and the 14 day expiry
 warning with an injected clock. Also covered: 403 on admin only collections, an invalid line, a

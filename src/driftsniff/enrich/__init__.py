@@ -1,1 +1,1 @@
-"""Enrichment API (phase 9)."""
+"""Enrichment API."""

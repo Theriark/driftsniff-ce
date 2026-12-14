@@ -78,7 +78,7 @@ class _NoSources:
 
 def _no_collector(_target: ProbeTarget) -> Collector:
     """The probe factory of the kit: no target is ever reachable."""
-    raise CollectorError("connection", "the controller could not be reached")
+    raise CollectorError("connection", "the system could not be reached")
 
 
 class _GatewayStub:

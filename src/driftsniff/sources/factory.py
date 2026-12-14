@@ -178,7 +178,7 @@ def build_collector(
     refuses.
     """
     if source_type not in POLLED_TYPES:
-        raise ValueError("only a polled source is read from a controller")
+        raise ValueError("only a polled source is read from a system")
     if base_url is None:
         raise ValueError("the source has no address")
     secret = _secret(credential)

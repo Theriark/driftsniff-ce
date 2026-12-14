@@ -1,6 +1,6 @@
 """The sources pages through the real application.
 
-Acceptance of the plan, each with its test here:
+Acceptance checks, each with its test here:
 
 1. the credential is never present in any rendered page or response body (canary):
    ``test_the_credential_never_comes_back_in_any_page_or_answer``;

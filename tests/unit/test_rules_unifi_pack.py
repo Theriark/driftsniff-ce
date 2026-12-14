@@ -196,7 +196,7 @@ def test_a_rule_does_not_match_its_near_miss(
     assert result.rationale != ""
 
 
-# ---- behaviour that the plan names ------------------------------------------------------------
+# ---- behaviour that the design names ------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

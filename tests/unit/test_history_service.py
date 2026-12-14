@@ -5,7 +5,7 @@ The tests drive the services against a migrated database. Snapshots are stored t
 ones the product writes. Everything is synthetic; text that must never come back starts with
 CANARY-.
 
-The two acceptance checks of the plan have a test each:
+The two acceptance checks of the design have a test each:
 
 1. the view equals ``resolve_current_state`` for the fixture:
    ``test_the_view_equals_resolve_current_state``;

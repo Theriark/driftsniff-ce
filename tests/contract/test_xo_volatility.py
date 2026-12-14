@@ -42,8 +42,8 @@ from .xo_pool import (
     pool_scenario,
 )
 
-# The collections a read-only role cannot read (plan; unverified, test X2 is open): the
-# plan's "remotes" are the backup repositories.
+# The collections a read-only role is expected not to read (unverified: which collections a
+# read-only role reaches is not yet checked on a lab system); "remotes" are the backup repositories.
 ADMIN_ONLY = ("users", "groups", "servers", "backup-repositories")
 
 # Collections whose volatile fields are still different after the run (a new parent, a new memory

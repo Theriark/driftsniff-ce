@@ -398,7 +398,7 @@ def polls(spec: FixtureSpec, now: datetime) -> Iterator[Poll]:
 def noisy_polls(spec: FixtureSpec, now: datetime) -> Iterator[Poll]:
     """A source that differs at every poll only in ignore class fields, every 15 minutes.
 
-    The configuration never changes, so no poll after the baseline plans a change.
+    The configuration never changes, so no poll after the baseline is meant to find a change.
     """
     document = base_document(resource_counts(spec.noisy_objects))
     for poll in range(spec.noisy_polls + 1):

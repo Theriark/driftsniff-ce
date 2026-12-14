@@ -1,1 +1,1 @@
-"""Xen Orchestra collector (phase 8)."""
+"""Xen Orchestra collector."""

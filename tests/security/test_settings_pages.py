@@ -1,8 +1,8 @@
-"""The settings page through the real application (slice B, frontend).
+"""The settings page through the real application (the page layer, frontend).
 
-Slice A's tests (``test_settings_routes.py``, ``test_settings_canaries.py``) ask the routes for
-JSON. These ask them the way a browser does, with ``Accept: text/html`` and plain form posts that
-carry the CSRF value as a field, and check what a person sees. The acceptance checks of the
+The service tests (``test_settings_routes.py``, ``test_settings_canaries.py``) ask the routes
+for JSON. These ask them the way a browser does, with ``Accept: text/html`` and plain form posts
+that carry the CSRF value as a field, and check what a person sees. The acceptance checks of the
 settings page, each with its tests here:
 
 1. the page is the admin's; operator and viewer get the not-allowed page, nobody is sent to sign
@@ -618,7 +618,7 @@ def test_the_last_enabled_admin_cannot_be_disabled_through_the_route(
 
 
 def test_no_route_changes_a_role(kit: Kit) -> None:
-    # Slice A has no role change or demotion; the page offers none, so the last-admin rule has
+    # The services have no role change or demotion; the page offers none, so the last-admin rule has
     # only the disable route to guard. A new route here must bring its own last-admin test.
     for method, path in real_routes(kit.app):
         if path.startswith("/settings/users"):

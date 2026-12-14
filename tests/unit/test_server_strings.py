@@ -60,7 +60,7 @@ def test_an_empty_webhook_address_asks_for_the_address() -> None:
         validate_webhook_url("   ")
     failure = channel_failure(str(caught.value))
     assert failure.fields["url"] == (
-        "The address is empty: enter the full address, starting with https://."
+        "The address is empty: enter the full address, starting with https:// or http://."
     )
 
 
@@ -91,3 +91,48 @@ def test_a_very_long_refused_address_is_shortened_in_the_message() -> None:
         parse_smtp(fields)
     assert len(str(caught.value)) < 140
     assert "…" in str(caught.value)
+
+
+@pytest.mark.parametrize("hidden", ["\u202e", "\u200b", "\x07"])
+def test_a_character_that_cannot_be_shown_is_replaced_in_the_message(hidden: str) -> None:
+    # a bidi override or a zero-width character echoed raw could reorder or hide the message
+    fields = {
+        "host": "mail.example",
+        "port": "587",
+        "security": "starttls",
+        "from_address": f"ops{hidden}@example.com",
+        "to_addresses": "ops@example.com",
+    }
+    with pytest.raises(ChannelConfigError) as caught:
+        parse_smtp(fields)
+    message = str(caught.value)
+    assert hidden not in message
+    assert '"ops\ufffd@example.com" is not a mail address' in message
+
+
+def test_no_collector_or_probe_error_text_says_controller_or_http() -> None:
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "src" / "driftsniff"
+    files = [*(root / "collectors").rglob("*.py"), root / "sources" / "probe.py"]
+    files.append(root / "core" / "diff.py")
+    offenders = []
+    for path in files:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+        }
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) in docstrings:
+                    continue
+                text = node.value
+                if "the controller" in text.lower() or "with HTTP" in text:
+                    offenders.append(f"{path.relative_to(root)}:{node.lineno}: {text}")
+    assert offenders == []

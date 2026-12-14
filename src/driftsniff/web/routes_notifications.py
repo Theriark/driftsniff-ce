@@ -163,7 +163,7 @@ def _test_words(ok: bool, error_class: str | None, http_status: int | None) -> P
         )
     reason = TEST_ERROR_WORDS.get(error_class or "", "The message could not be delivered.")
     if http_status is not None:
-        reason = f"{reason} The receiver answered HTTP {http_status}."
+        reason = f"{reason} The receiver answered with an error ({http_status})."
     return PageError(
         "The test message was not taken",
         f"{reason} Check the channel, then send another test.",

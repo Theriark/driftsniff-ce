@@ -62,8 +62,8 @@ ERROR_BODY_TOO_LARGE: Final = "body_too_large"
 ERROR_BAD_JSON: Final = "bad_json"
 ERROR_BAD_PAYLOAD: Final = "bad_payload"
 _TLS_TEXT: Final = {
-    ERROR_TLS: "the TLS certificate of the controller was not accepted",
-    ERROR_TLS_PIN: "the certificate of the controller is not the pinned one; nothing was sent",
+    ERROR_TLS: "the TLS certificate of the system was not accepted",
+    ERROR_TLS_PIN: "the certificate of the system is not the pinned one; nothing was sent",
 }
 
 
@@ -167,7 +167,7 @@ class Collector(ABC):
 
     @abstractmethod
     def probe(self) -> str | None:
-        """The controller version, or None when the system reports none."""
+        """The system version, or None when the system reports none."""
 
     @abstractmethod
     def resources(self) -> Sequence[ResourceSpec]:
@@ -247,7 +247,7 @@ def fetch_json(
             _check_status(response)
             body = read_limited(response, max_bytes=max_bytes)
     except httpx.TimeoutException:
-        raise CollectorError(ERROR_TIMEOUT, "the controller did not answer in time") from None
+        raise CollectorError(ERROR_TIMEOUT, "the system did not answer in time") from None
     except httpx.HTTPError as error:
         raise _transport_error(error) from None
     try:
@@ -295,7 +295,7 @@ def fetch_ndjson(
                 if len(pending) > max_line_bytes:
                     raise CollectorError(ERROR_BAD_PAYLOAD, "a line of the answer is too long")
     except httpx.TimeoutException:
-        raise CollectorError(ERROR_TIMEOUT, "the controller did not answer in time") from None
+        raise CollectorError(ERROR_TIMEOUT, "the system did not answer in time") from None
     except httpx.HTTPError as error:
         raise _transport_error(error) from None
     _add_line(values, bytes(pending))
@@ -320,12 +320,12 @@ def _check_status(response: httpx.Response) -> None:
     if 300 <= status < 400:
         raise CollectorError(
             ERROR_REDIRECT,
-            "the controller answered with a redirect, which is never followed",
+            "the system answered with a redirect, which is never followed",
             status=str(status),
         )
     if status >= 400:
         raise CollectorError(
-            ERROR_HTTP, f"the controller answered with HTTP {status}", status=str(status)
+            ERROR_HTTP, f"the system answered with an error ({status})", status=str(status)
         )
 
 
@@ -333,4 +333,4 @@ def _transport_error(error: httpx.HTTPError) -> CollectorError:
     tls_class = classify_failure(error)
     if tls_class is not None:
         return CollectorError(tls_class, _TLS_TEXT[tls_class])
-    return CollectorError(ERROR_CONNECTION, "the controller could not be reached")
+    return CollectorError(ERROR_CONNECTION, "the system could not be reached")

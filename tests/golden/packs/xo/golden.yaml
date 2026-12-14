@@ -1,5 +1,5 @@
-# Test-only rules for the Xen Orchestra rows of the golden table. One rule per family named
-# in section 15 of the plan; the id is golden.<family>.<resource>. The shipped pack is
+# Test-only rules for the Xen Orchestra rows of the golden table. One rule per family of
+# docs/golden-table.md; the id is golden.<family>.<resource>. The shipped pack is
 # rules/packs/xo and is run against the same rows.
 version: 1
 rules:

@@ -120,7 +120,7 @@ class StaticTypeTable:
 
 
 def normalize_object(type_table: TypeTable, raw: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
-    """Return the normalised form of ``raw``, a JSON object as the controller sent it."""
+    """Return the normalised form of ``raw``, a JSON object as the system sent it."""
     if not isinstance(raw, Mapping):
         raise TypeError("a raw object must be a mapping")
     return _normalize_mapping(type_table, "", raw)

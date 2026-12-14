@@ -3582,7 +3582,7 @@ textarea.input {
   }
 }
 
-/* a name in a table reads as a link before it is hovered (G6): a quiet slate underline that
+/* a name in a table reads as a link before it is hovered: a quiet slate underline that
    takes the text colour on hover; the rule of the primary cell above drew none */
 .data-table tbody a:not(.btn) {
   text-decoration-line: underline;

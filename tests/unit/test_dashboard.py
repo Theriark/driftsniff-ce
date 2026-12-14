@@ -1217,6 +1217,33 @@ def test_a_viewer_or_an_operator_gets_the_storage_card_without_the_settings_link
         assert "Storage used" in "".join(parsed.text), role
 
 
+def test_the_route_opens_a_change_for_a_viewer_and_reviews_it_for_an_operator(
+    client: TestClient, auth: AuthService, seeded: dict[str, int]
+) -> None:
+    # the route maps the role: a viewer cannot acknowledge, so its row opens the change
+    change = f"/changes/{seeded['critical']}"
+    expected = {"viewer": ("Open", change), "operator": ("Review", change + "#acknowledge")}
+    for role, (label, href) in expected.items():
+        auth.create_user(f"{role}-2", CORRECT, role)
+        response = client.post("/login", data={"username": f"{role}-2", "password": CORRECT})
+        assert response.status_code == 303, response.text
+        match = re.search(rf"{SESSION_COOKIE}=([^;]+)", response.headers["set-cookie"])
+        assert match is not None
+        client.cookies.clear()
+        headers = {**BROWSER, "Cookie": f"{SESSION_COOKIE}={match.group(1)}"}
+        page = client.get("/", headers=headers)
+        parsed = assert_page(page)
+        hrefs = [str(a.get("href")) for a in parsed.find("a")]
+        assert href in hrefs, role
+        # the action button of the change row: its href and its visible label
+        button = re.search(
+            rf'<a class="btn btn--small" href="{re.escape(href)}">([^<]*)<', page.text
+        )
+        assert button is not None and button.group(1) == label, role
+        if role == "viewer":
+            assert change + "#acknowledge" not in hrefs
+
+
 def test_the_dashboard_page_shows_eight_activity_rows_and_a_disclosure_of_the_rest(
     client: TestClient, auth: AuthService, seeded: dict[str, int]
 ) -> None:

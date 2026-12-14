@@ -1,4 +1,4 @@
-"""Resolving the address of a controller and refusing blocked targets (G1).
+"""Resolving the address of a controller and refusing blocked targets.
 
 A collector resolves the host name of its source once, in ``probe()``, and checks every address it
 gets with :func:`~driftsniff.sources.addresses.blocked_reason` (the cloud metadata range,
@@ -34,7 +34,7 @@ def system_resolver(host: str) -> Sequence[str]:
     except (OSError, UnicodeError):
         raise CollectorError(
             ERROR_CONNECTION,
-            "the controller address cannot be resolved",
+            "the address of the system cannot be resolved",
         ) from None
     return [str(entry[4][0]) for entry in found]
 
@@ -55,17 +55,17 @@ def pin_address(base_url: str, resolver: Resolver) -> str:
         except ValueError:
             raise CollectorError(
                 ERROR_BLOCKED_ADDRESS,
-                "the controller address resolves to an unusable value",
+                "the address of the system resolves to an unusable value",
             ) from None
         if blocked_reason(address) is not None:
             raise CollectorError(
                 ERROR_BLOCKED_ADDRESS,
-                "the controller address resolves to a blocked address",
+                "the address of the system resolves to a blocked address",
             )
         if first is None:
             first = bare
     if first is None:
-        raise CollectorError(ERROR_CONNECTION, "the controller address cannot be resolved")
+        raise CollectorError(ERROR_CONNECTION, "the address of the system cannot be resolved")
     return first
 
 

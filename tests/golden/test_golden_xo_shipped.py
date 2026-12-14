@@ -7,11 +7,11 @@ application loads them: rows 1, 2, 4, 6, 8, 10 to 15, 18 to 20 (with 20b) and 23
 Two rows name a field that the shipped table does not keep, so a test below pins that fact instead
 of running them as written (the way ``test_golden_unifi_shipped.py`` does for rows 7 and 9):
 
-* row 8 (``docker.enabled``): the plan puts ``docker`` in the ignore class, so the shipped table
+* row 8 (``docker.enabled``): the design puts ``docker`` in the ignore class, so the shipped table
   reports no change where the test-only table reports a low one;
 * row 18 (``pw_hash``): no password hash is collected. The shipped secret field is
   ``authProviders``; it is run in its place, and the shipped rule rates it critical like the
-  test-only row (the plan table is the authority: a changed sign-in method of a user is critical).
+  test-only row (the design table is the authority: a changed sign-in method of a user is critical).
 
 Every field name is unverified (no lab Xen Orchestra, docs/vendor-notes/xo.md). The secret values
 start with ``CANARY-``.
