@@ -95,7 +95,7 @@ diamond for high, a triangle for medium and a dot for low.
 
 Select a change to open it.
 
-![A critical change at 1440 px: the summary head with badges, the four changed items with rule, before and after, and the Acknowledge, Notes and About cards](images/change-detail-1440-full.png)
+![A critical change at 1440 px: the summary head with badges, the three changed items with their field, before and after, and the Acknowledge, Notes and About cards](images/change-detail-1440-full.png)
 
 - The head shows the severity and status, the summary, **when** the change was detected (between
   two check times) and the rule pack. driftsniff never says who made a change.
@@ -118,7 +118,7 @@ kept with the change and never edited. A viewer sees the acknowledgements and no
 
 | Operator | Viewer |
 |---|---|
-| ![The change detail for an operator, with the Acknowledge and Notes forms](images/change-detail-1440-operator.png) | ![The change detail for a viewer: Acknowledge and Notes say that an operator or an admin writes them](images/change-detail-1440-viewer.png) |
+| ![The change detail for an operator, with the Acknowledge and Notes forms](images/change-detail-1440-operator.png) | ![The change detail for a viewer: Acknowledge says that the viewer's role can view changes but not acknowledge them, and Notes that an operator or an admin writes them](images/change-detail-1440-viewer.png) |
 
 The step-by-step version is the tutorial [Review a change and acknowledge
 it](tutorials/02-review-a-change.md).
@@ -130,11 +130,11 @@ and a short drift line. Filter it by kind and status (Disabled is a status of it
 by a column heading: name, status (the ones that need a look first), last attempt (newest first)
 or version. The address keeps the filter and the order, so the list can be shared.
 
-![The sources list: a stale push source and healthy polled sources with their version and drift line](images/sources-1440.png)
+![The sources list: every source with its status, last attempt, version and drift line](images/sources-1440.png)
 
 Select a source to open its page.
 
-![A source page at 1440 px: status badges, the drift line, the change replay with its 3D view, coverage by resource, recent runs, About this source and Delete this source](images/source-page-1440-full.png)
+![A source page at 1440 px: status badges, the drift line, the change replay with its 3D view, coverage by resource, recent runs, About this source with the address covered, and Delete this source](images/source-page-1440-full.png)
 
 - **Drift line** of the last 30 days, full width.
 - **Change replay.** Choose 7, 30 or 90 days, then step through the days with Previous day and Next
@@ -158,14 +158,14 @@ Select a source to open its page.
 The tabs on a source page lead to its **History** and **Configuration**; both are also in the
 sidebar.
 
-![The history of a source: four readings, newest first, with the baseline at the bottom](images/history-1440.png)
+![The history of a source: readings newest first, the newest marked Current, with the system version and the stored size of each, and the legend of the marks](images/history-1440.png)
 
 History lists the stored readings, newest first. A reading is stored only when the configuration
 differs from the one before. The baseline is where comparison starts; nothing is compared across
 it. Select a reading to open the configuration it stored, and its "Changes found" to see only the
 changes that reading produced.
 
-![The configuration of a source: the resource rail on the left and the two devices of the Devices resource on the right](images/configuration-1440.png)
+![The configuration of a source: the resource rail on the left and the two objects of the Areas resource on the right](images/configuration-1440.png)
 
 Configuration shows the newest reading, one resource at a time (an older reading opened from the
 History says so and links back to the newest). Choose a resource in the rail, and
@@ -189,12 +189,12 @@ search within it. Secret values are shown as fingerprints only.
 
 | Dashboard, 768 px, dark | Change replay, 768 px, dark | Sources, 768 px, viewer |
 |---|---|---|
-| ![The dashboard on a 768 px tablet, dark theme](images/dashboard-768-dark.png) | ![The change replay panel of a source on a 768 px tablet (cropped to the 704 px panel), dark theme](images/source-replay-768-dark.png) | ![The sources list on a 768 px tablet for a viewer](images/sources-768-viewer.png) |
+| ![The dashboard on a 768 px tablet, dark theme](images/dashboard-768-dark.png) | ![The change replay of a source on a 768 px tablet, dark theme, with the address in About this source covered](images/source-replay-768-dark.png) | ![The sources list on a 768 px tablet for a viewer](images/sources-768-viewer.png) |
 
 | Dashboard, 768 px | Change, 768 px, operator | Dashboard, 390 px, dark |
 |---|---|---|
-| ![The dashboard on a 768 px tablet, light theme](images/dashboard-768.png) | ![A critical change on a 768 px tablet for an operator, with Acknowledge and Add a note at the top](images/change-detail-768-operator.png) | ![The dashboard on a 390 px phone, dark theme](images/dashboard-390-dark.png) |
+| ![The dashboard on a 768 px tablet, light theme](images/dashboard-768.png) | ![A critical change on a 768 px tablet for an operator: the summary head and the first changed items](images/change-detail-768-operator.png) | ![The dashboard on a 390 px phone, dark theme](images/dashboard-390-dark.png) |
 
 | Dashboard, 390 px, operator | Dashboard, 390 px, viewer | Menu, 390 px, dark |
 |---|---|---|
-| ![The dashboard on a 390 px phone for an operator, with no Add source button](images/dashboard-390-operator.png) | ![The dashboard on a 390 px phone for a viewer](images/dashboard-390-viewer.png) | ![The folded navigation menu open on a 390 px phone](images/menu-390-dark.png) |
+| ![The dashboard on a 390 px phone for an operator, with no Add source button](images/dashboard-390-operator.png) | ![The dashboard on a 390 px phone for a viewer](images/dashboard-390-viewer.png) | ![The folded navigation menu open on a 390 px phone, dark theme](images/menu-390-dark.png) |
