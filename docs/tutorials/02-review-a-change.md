@@ -20,19 +20,19 @@ You can also open **Changes** in the sidebar and filter by severity or source:
 
 The change page lists each changed item, grouped by object.
 
-![A critical change with four items: network ids added, a pre-shared key changed, a passphrase changed and client isolation turned off](../images/change-detail-1440-full.png)
+![A critical change on Zabbix with three items: the minimum password length lowered from 12 to 8, a host's description changed and a trigger disabled](../images/change-detail-1440-full.png)
 
 For each item read:
 
-1. the severity badge and what happened, for example "Security mode changed",
-2. the rule that rated it, for example `unifi.wifi.security_downgrade`,
+1. the severity badge and what happened, for example "Passwd min length changed",
+2. the rule that rated it, for example `zabbix.authentication.any`, under **Why is this rated ...?**,
 3. **Before** and **After**, with the part that differs boxed.
 
-A secret, such as the pre-shared key of a VPN, shows "secret changed" with two fingerprints. The
-value is never stored. Equal fingerprints mean the same value.
+A secret value, such as an API key, shows "secret changed" with two fingerprints. The value is
+never stored. Equal fingerprints mean the same value.
 
 The head says when the change was detected, between two check times. It does not say who made it;
-find that in the controller's own log.
+find that in the system's own log.
 
 ## Step 3: Read the reason
 
@@ -59,6 +59,6 @@ cannot be edited later.
 
 A viewer sees the same page without the forms:
 
-![The change page for a viewer: Acknowledge and Notes say that an operator or an admin writes them](../images/change-detail-1440-viewer.png)
+![The change page for a viewer: Acknowledge says that the viewer's role can view changes but not acknowledge them, and Notes that an operator or an admin writes them](../images/change-detail-1440-viewer.png)
 
 **Next:** [Read the history and the configuration of a source](05-history-and-configuration.md).

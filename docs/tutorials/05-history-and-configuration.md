@@ -16,7 +16,7 @@ matrix shows how many change items each resource type had per day; a ringed cell
 item. The panel under the matrix lists the chosen day by resource type and severity, and **Open the
 changes of** that day leads to them.
 
-![The change replay panel of a 768 px wide page (the picture is cropped to the 704 px panel), dark theme: the 7, 30 and 90 day choice, the summary, the day controls, the 3D view, the matrix and the chosen day's panel](../images/source-replay-768-dark.png)
+![The change replay of a source page at 768 px, dark theme: the 7, 30 and 90 day choice, the summary, the day controls, the 3D view, the matrix and the chosen day's panel, with the address in About this source covered](../images/source-replay-768-dark.png)
 
 With reduced motion on, the replay moves only when you step or drag. Turn the 3D view with
 **Turn left**, **Turn right** or a drag; **Reset view** brings it back.
@@ -25,7 +25,7 @@ With reduced motion on, the replay moves only when you step or drag. Turn the 3D
 
 Select the **History** tab of the source.
 
-![The history of a source: Current, two readings and the Baseline, with the time, the changes found, the controller version and the stored size](../images/history-1440.png)
+![The history of a source: readings newest first, the newest marked Current, with the system version and the stored size of each, and the legend of the marks](../images/history-1440.png)
 
 Each row is a stored reading, newest first. driftsniff stores a reading only when the
 configuration differs from the one before. **Current** is the reading shown under Configuration.
@@ -36,9 +36,9 @@ produced.
 
 Select the **Configuration** tab.
 
-![The configuration of a source: the Resources rail and the Devices resource with its two objects](../images/configuration-1440.png)
+![The configuration of a source: the Resources rail and the Areas resource with its two objects](../images/configuration-1440.png)
 
-1. Choose a resource in the **Resources** rail, for example **Devices**.
+1. Choose a resource in the **Resources** rail, for example **Areas**.
 2. Each object is a card with its fields and values.
 3. Type in **Search this resource** and select **Search** to find an object or a value.
 

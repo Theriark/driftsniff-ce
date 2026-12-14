@@ -67,4 +67,4 @@ interface, not the product; the screenshots in this documentation show the built
 
 ## Screenshots
 
-All screenshots are in the `images` folder next to this file. Screenshots show driftsniff CE 27.0.0 with sample data.
+All screenshots are in the `images` folder next to this file. The signed-in screenshots were taken on 14 December 2026 on a 27.0.0 build with sample data from a demo installation.
