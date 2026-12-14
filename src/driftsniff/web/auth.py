@@ -56,6 +56,8 @@ ARGON2_TIME_COST: Final = 3
 ARGON2_PARALLELISM: Final = 1
 MIN_PASSWORD_CHARS: Final = 12
 MAX_PASSWORD_CHARS: Final = 256
+MIN_USERNAME_CHARS: Final = 3
+MAX_USERNAME_CHARS: Final = 64
 
 FAILURES_PER_MINUTE: Final = 5
 THROTTLE_WINDOW: Final = timedelta(seconds=60)
@@ -118,7 +120,9 @@ _SESSION_COLUMNS: Final = (
     users.c.avatar_version,
     users.c.theme,
 )
-_USERNAME: Final = re.compile(r"[a-z0-9][a-z0-9._@+-]{2,63}")
+_USERNAME: Final = re.compile(
+    rf"[a-z0-9][a-z0-9._@+-]{{{MIN_USERNAME_CHARS - 1},{MAX_USERNAME_CHARS - 1}}}"
+)
 
 
 class AuthError(Exception):
@@ -240,7 +244,8 @@ def normalise_username(raw: str) -> str:
     name = raw.strip().lower()
     if _USERNAME.fullmatch(name) is None:
         raise UsernameError(
-            "the user name must have 3 to 64 characters: letters, digits and . _ @ + - "
+            f"the user name must have {MIN_USERNAME_CHARS} to {MAX_USERNAME_CHARS} characters: "
+            "letters, digits and . _ @ + - "
             "(it starts with a letter or a digit)"
         )
     return name

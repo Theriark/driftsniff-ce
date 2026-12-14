@@ -29,6 +29,8 @@ from driftsniff.devseed import (
     seed_at_startup,
     seed_dev_accounts,
     username_for,
+    username_variable_for,
+    usernames_from_env,
 )
 from driftsniff.secrets.redact import RedactingFilter
 from driftsniff.web.auth import (
@@ -36,6 +38,7 @@ from driftsniff.web.auth import (
     LoginFailedError,
     SetupUnavailableError,
     make_password_hasher,
+    normalise_username,
 )
 
 CHEAP_HASHER = make_password_hasher(memory_kib=8, time_cost=1)
@@ -277,20 +280,38 @@ def test_the_manifest_keeps_the_database_the_volumes_and_every_earlier_setting()
 def test_the_generated_passwords_are_declared_without_a_value() -> None:
     env = manifest()["env"]
     assert isinstance(env, list)
-    declared = [item for item in env if item not in PREVIOUS_ENV]
+    declared = [item for item in env if item not in PREVIOUS_ENV and item["kind"] != "literal"]
     assert declared == [
         {"name": password_variable_for(role), "kind": "token24"} for role in SEED_ROLES
     ]
 
 
+def test_the_seed_user_names_of_the_manifest_are_the_browser_accounts() -> None:
+    # without these the seed looks for the role names, skips every role the test site's own
+    # users hold, and never checks or resets the passwords the browser accounts sign in with
+    document = manifest()
+    env, accounts = document["env"], document["browserAccounts"]
+    assert isinstance(env, list) and isinstance(accounts, list)
+    literals = {item["name"]: item["value"] for item in env if item["kind"] == "literal"}
+    configured = usernames_from_env(literals)
+    assert {item["label"]: item["email"] for item in accounts} == configured
+    for role in SEED_ROLES:
+        assert username_variable_for(role) in literals
+
+
 def test_the_browser_accounts_have_only_the_allowed_fields_and_match_the_seed() -> None:
     accounts = manifest()["browserAccounts"]
     assert isinstance(accounts, list)
-    assert [item["email"] for item in accounts] == [username_for(role) for role in SEED_ROLES]
     assert [item["label"] for item in accounts] == list(SEED_ROLES)
+    # the email of each entry is the user name the seed is configured with on the test site:
+    # a valid user name, one per role, never a role name (those came back on every start)
+    emails = [item["email"] for item in accounts]
+    assert len(set(emails)) == len(emails)
     for item, role in zip(accounts, SEED_ROLES, strict=True):
         assert set(item) == {"email", "label", "passwordEnv"}
         assert item["passwordEnv"] == password_variable_for(role)
+        assert normalise_username(item["email"]) == item["email"]
+        assert item["email"] not in SEED_ROLES
 
 
 def test_every_password_variable_of_the_accounts_is_a_generated_development_password() -> None:
@@ -388,7 +409,8 @@ def test_other_users_and_their_data_are_preserved(migrated: Database) -> None:
     with migrated.read() as connection:
         rows = connection.execute(sa.select(users).order_by(users.c.id)).all()
     assert rows[: len(before)] == before
-    assert {row.username for row in rows} == {"alice", *SEED_ROLES}
+    # alice holds the operator role, so no "operator" account is added beside her
+    assert {row.username for row in rows} == {"alice", "admin", "viewer"}
     assert auth.login("alice", CANARY, "127.0.0.1").principal.role == "operator"
 
 
@@ -702,3 +724,121 @@ def test_the_seed_command_is_listed_apart_from_the_six_product_commands(
         main(["--help"])
     assert exit_info.value.code == 0
     assert "seed-dev-accounts" in capsys.readouterr().out
+
+
+# -- the configured user names ---------------------------------------------------------------
+
+PERSONS = {"admin": "ana.admin", "operator": "olga.operator", "viewer": "vic.viewer"}
+
+
+def persons_env() -> dict[str, str]:
+    return {username_variable_for(role): name for role, name in PERSONS.items()}
+
+
+def roles_by_name(database: Database) -> dict[str, str]:
+    with database.read() as connection:
+        rows = connection.execute(sa.select(users.c.username, users.c.role)).all()
+    return {row.username: row.role for row in rows}
+
+
+def test_the_user_names_default_to_the_role_names() -> None:
+    assert usernames_from_env({}) == {role: role for role in SEED_ROLES}
+    assert username_variable_for("admin") == "DRIFTSNIFF_DEV_ADMIN_USERNAME"
+
+
+def test_the_user_names_come_from_the_variables_trimmed_and_lower_case() -> None:
+    env = {**persons_env(), username_variable_for("viewer"): "  Vic.Viewer "}
+    assert usernames_from_env(env) == PERSONS
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [{"admin": "a"}, {"admin": "has space"}, {"operator": "ana.admin", "admin": "ana.admin"}],
+)
+def test_a_bad_or_shared_user_name_is_refused_by_variable_name(bad: dict[str, str]) -> None:
+    env = {username_variable_for(role): name for role, name in bad.items()}
+    with pytest.raises(DevSeedError) as caught:
+        usernames_from_env(env)
+    if len(set(bad.values())) < len(bad):
+        assert "must differ" in str(caught.value)
+    else:
+        (role,) = bad
+        assert str(caught.value).startswith(f"{username_variable_for(role)} does not meet")
+
+
+def test_startup_creates_the_accounts_under_the_configured_user_names(
+    migrated: Database,
+) -> None:
+    report = seed_at_startup(settings_for(DEV_URL), {**configured_env(), **persons_env()}, migrated)
+    assert report is not None and report.created == SEED_ROLES
+    assert roles_by_name(migrated) == {name: role for role, name in PERSONS.items()}
+    auth = AuthService(migrated, hasher=CHEAP_HASHER)
+    principal = auth.login(PERSONS["operator"], configured("operator"), "127.0.0.1").principal
+    assert principal.role == "operator"
+
+
+def test_an_installation_with_its_own_admin_gets_no_admin_row(migrated: Database) -> None:
+    # the installation already has an admin under another name: the seed must not add "admin"
+    AuthService(migrated, hasher=CHEAP_HASHER).create_user("own.admin", CANARY, "admin")
+    report = seed_dev_accounts(migrated, configured_values(), hasher=CHEAP_HASHER)
+    assert report.skipped == ("admin",)
+    assert report.created == ("operator", "viewer")
+    assert roles_by_name(migrated) == {
+        "own.admin": "admin",
+        "operator": "operator",
+        "viewer": "viewer",
+    }
+
+
+def test_a_held_role_is_skipped_on_every_start_and_nothing_returns(
+    migrated: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    # the installation's own users hold every role under other names, one of them disabled
+    auth = AuthService(migrated, hasher=CHEAP_HASHER)
+    for role, name in PERSONS.items():
+        auth.create_user(name, CANARY, role)
+    with migrated.write() as connection:
+        connection.execute(
+            sa.update(users).where(users.c.username == PERSONS["viewer"]).values(disabled=True)
+        )
+    caplog.set_level(logging.DEBUG)
+    for _ in range(2):
+        report = seed_at_startup(settings_for(DEV_URL), configured_env(), migrated)
+        assert report is not None
+        assert report.created == () and report.skipped == SEED_ROLES
+    assert set(roles_by_name(migrated)) == set(PERSONS.values())
+    assert "another user holds it" in caplog.text
+    assert "CANARY" not in caplog.text
+
+
+def test_the_configured_accounts_that_exist_are_left_alone(migrated: Database) -> None:
+    auth = AuthService(migrated, hasher=CHEAP_HASHER)
+    for role, name in PERSONS.items():
+        auth.create_user(name, CANARY, role)
+    report = seed_dev_accounts(
+        migrated, configured_values(), usernames=PERSONS, hasher=CHEAP_HASHER
+    )
+    assert report.existing == SEED_ROLES and report.created == () and report.skipped == ()
+    assert report.differing == SEED_ROLES
+    assert set(roles_by_name(migrated)) == set(PERSONS.values())
+
+
+def test_a_stage_address_is_refused_with_configured_user_names(
+    migrated: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    env = {**configured_env(), **persons_env()}
+    assert seed_at_startup(settings_for("https://stg.driftsniff.example"), env, migrated) is None
+    assert user_names(migrated) == set()
+    assert "not a Development address" in caplog.text
+
+
+def test_the_command_uses_the_configured_user_names(
+    development: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, value in persons_env().items():
+        monkeypatch.setenv(name, value)
+    assert main(["seed-dev-accounts"]) == 0
+    output = capsys.readouterr().out
+    for role, name in PERSONS.items():
+        assert f"{role}: created (user name {name})" in output

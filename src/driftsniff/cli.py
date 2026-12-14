@@ -28,7 +28,7 @@ from driftsniff.devseed import (
     passwords_from_env,
     seed_at_startup,
     seed_dev_accounts,
-    username_for,
+    usernames_from_env,
 )
 from driftsniff.secrets.keys import (
     MasterKey,
@@ -203,11 +203,14 @@ def _seed_dev_accounts(settings: Settings, *, reset_passwords: bool) -> int:
     try:
         check_development_only(settings, os.environ)
         passwords = passwords_from_env(os.environ)
+        names = usernames_from_env(os.environ)
         settings.data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         database = Database(database_path(settings.data_dir))
         try:
             upgrade_to_head(database)
-            report = seed_dev_accounts(database, passwords, reset_passwords=reset_passwords)
+            report = seed_dev_accounts(
+                database, passwords, usernames=names, reset_passwords=reset_passwords
+            )
         finally:
             database.close()
     except DevSeedError as error:
@@ -225,7 +228,9 @@ def _seed_dev_accounts(settings: Settings, *, reset_passwords: bool) -> int:
         ("already exists, unchanged", report.existing),
     ):
         for role in roles:
-            print(f"{role}: {outcome} (user name {username_for(role)})")
+            print(f"{role}: {outcome} (user name {names[role]})")
+    for role in report.skipped:
+        print(f"{role}: not created, another user already holds this role")
     for role in report.differing:
         print(
             f"{role}: the stored password is not the configured one "
