@@ -57,7 +57,7 @@
     <section class="card jump-target" id="items" aria-labelledby="items-h">
       <div class="section-head section-head--card">
         <h2 id="items-h">What changed</h2>
-        <span class="hint">{{ counts }}. Every item names its rule; open the question under it for the reason.</span>
+        <span class="hint">{{ counts }}. Open the question under an item for the reason it is rated and its rule id.</span>
       </div>
       {% for group in detail.groups %}
       <div class="object-group">
@@ -72,7 +72,7 @@
     </section>
 
     <section class="card jump-target" id="external" aria-labelledby="ext-h">
-      <h2 id="ext-h">External analysis, not verified by the product</h2>
+      <h2 id="ext-h">External analysis, not checked by driftsniff</h2>
       {% if detail.enrichments %}
       <div class="stack">
         {% for row in detail.enrichments %}
@@ -116,9 +116,9 @@
         <div class="form-row"><button class="btn btn--primary" type="submit">{{ "Acknowledge again" if change.status == "acknowledged" else "Acknowledge change" }}</button></div>
       </form>
       {% elif not detail.acknowledgements %}
-      {{ state("empty", "Nobody has acknowledged this change yet.", "An operator or an admin acknowledges it; your role reads only.", inline=true) }}
+      {{ state("empty", "Nobody has acknowledged this change yet.", "Your role can view changes but not acknowledge them.", inline=true) }}
       {% else %}
-      <p class="quiet">Your role reads only; an operator or an admin acknowledges.</p>
+      <p class="quiet">Your role can view changes but not acknowledge them.</p>
       {% endif %}
     </section>
 

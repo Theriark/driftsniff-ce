@@ -237,7 +237,9 @@ def test_09_a_viewer_reads_and_never_changes(
         expect(viewer.get_by_role("button", name="Acknowledge again")).to_have_count(0)
         expect(viewer.get_by_role("button", name="Save note")).to_have_count(0)
         expect(viewer.get_by_role("button", name="Mute path")).to_have_count(0)
-        expect(viewer.get_by_text("Your role reads only")).to_be_visible()
+        expect(
+            viewer.get_by_text("Your role can view changes but not acknowledge them.")
+        ).to_be_visible()
         audit.current(viewer, "change-detail-viewer")
         response = viewer.goto(f"{app.base_url}/settings")
         assert response is not None and response.status == 403

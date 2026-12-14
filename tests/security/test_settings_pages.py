@@ -159,6 +159,32 @@ def marked(page: Tags, field_id: str) -> None:
 # ---- 1. who gets the page ---------------------------------------------------------------------
 
 
+def test_the_last_clean_up_reads_in_the_products_words(kit: Kit) -> None:
+    """The About card counted "snapshots thinned, states removed", the storage internals;
+    the clean-up now speaks of old readings and stored values, the words the rest of the
+    interface uses."""
+    with kit.store.write() as connection:
+        connection.execute(
+            sa.insert(audit_events).values(
+                at="2026-10-23T11:00:00Z",
+                actor="system",
+                action="retention.run",
+                target=None,
+                detail={
+                    "retention_days": 30,
+                    "events_deleted": 12,
+                    "snapshots_thinned": 3,
+                    "states_removed": 5,
+                    "freed_bytes": 4096,
+                },
+            )
+        )
+    text = html(show(kit, kit.new_session("admin"))).text()
+    assert "kept 30 days: 12 changes removed, 3 old readings thinned" in text
+    assert "5 stored values removed" in text
+    assert "snapshots thinned" not in text and "states removed" not in text
+
+
 def test_an_admin_gets_the_page_with_its_five_parts(kit: Kit) -> None:
     response = show(kit, kit.new_session("admin"))
     page = html(response)

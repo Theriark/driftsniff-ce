@@ -1,7 +1,8 @@
-{# One change item of the detail: the evidence block. Severity shape, the readable
-   field label, what happened, the rule id; then the evidence (a before and after pair with
+{# One change item of the detail: the evidence block. Severity shape and the readable
+   field label; then the evidence (a before and after pair with
    the differing part boxed, a secret as its fingerprints only, an order move in words);
-   then the rationale behind the why-is-this-rated disclosure, and for an operator the mute
+   then the rationale behind the why-is-this-rated disclosure, which also carries the
+   rule id as its own quiet detail, and for an operator the mute
    control when the item may be muted. Every text is plain text printed through autoescape. #}
 {% from "components/badges.html" import severity_badge %}
 
@@ -11,7 +12,6 @@
   <div class="item__head">
     {{ severity_badge(item.severity) }}
     <span class="item__field">{{ item_summary(item) }}</span>
-    <span class="item__rule">rule <span class="mono">{{ item.rule_id }}</span></span>
     {% if item.muted %}<span class="item__muted">Muted: hidden from the change list</span>{% endif %}
   </div>
   {% if item.path and item.change_kind != "schema_drift" %}
@@ -37,9 +37,12 @@
     <div class="after"><span class="label">After</span>{% if shown_after is none %}<mark>absent</mark>{% elif shown_after == "" %}<mark>empty</mark>{% else %}{{ parts[1].prefix }}<mark>{{ parts[1].changed }}</mark>{{ parts[1].suffix }}{% endif %}</div>
   </div>
   {% endif %}
+  {# the rule id stays for support, but out of the head: an internal id read like debug
+     output next to the summary; the question under the item carries it as its own detail #}
   <details class="rationale">
     <summary>Why is this rated {{ severity_labels[item.severity] | lower }}?</summary>
-    <p>{{ item.rationale }}{% if not item.rationale_recorded %} This item was stored before rules carried an id, so the rule id reads unrated.{% endif %}</p>
+    <p>{{ item.rationale }}{% if not item.rationale_recorded %} This item was stored before rules carried an id, so it has no rule id.{% endif %}</p>
+    {% if item.rationale_recorded %}<p class="item__rule">Rule id <span class="mono">{{ item.rule_id }}</span></p>{% endif %}
   </details>
   {% if can_operate and not item.muted %}
   {% if refusal is none %}

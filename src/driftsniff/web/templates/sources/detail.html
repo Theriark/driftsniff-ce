@@ -117,7 +117,7 @@
       <div class="section-head"><h2 id="cov-h">Coverage by resource</h2>{% if detail.polled %}<span class="hint">{{ detail.resources_total - detail.resources_off | length }} of {{ detail.resources_total }} resources on</span>{% endif %}</div>
       {% if detail.coverage %}
       <div class="card card--flush">
-        {{ coverage_table(detail.coverage, detail.now, "Coverage by resource", "cov-cap", foot="A 404 means the version has no such resource. A 403 keeps the last good data and marks it stale." if detail.polled else "", full=true) }}
+        {{ coverage_table(detail.coverage, detail.now, "Coverage by resource", "cov-cap", foot="Not on this version (404): this version has no such resource. No permission (403): the last good data is kept and shown as stale." if detail.polled else "", full=true) }}
       </div>
       {% else %}
       <div class="card">{{ state("empty", "This push source declares no resources yet.", "An admin declares them in the edit form.", inline=true) }}</div>

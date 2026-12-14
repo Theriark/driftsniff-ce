@@ -421,6 +421,9 @@ def test_coverage_rows_match_the_stored_rows_for_every_status(world: World) -> N
     assert "Hidden by XO: password, token, changes not observable" in servers
     assert 'datetime="2026-10-23T11:00:00Z"' in response.text  # stale since, as a time
     assert "Stale since" in " ".join(printed["Hosts"])
+    # the foot under the table says what the statuses mean, in words, not raw codes
+    assert "Not on this version (404): this version has no such resource." in response.text
+    assert "No permission (403): the last good data is kept and shown as stale." in response.text
 
 
 # ---- acceptance 3: delete needs the typed name ---------------------------------------------
@@ -861,7 +864,8 @@ def test_test_connection_shows_version_and_coverage_and_stores_nothing(world: Wo
     assert not response.text.startswith("<!doctype html>")  # only the panel
     parsed = Parsed(response.text)
     assert "The system answered" in parsed.joined()
-    assert "Version 10.1.84. 1 of 3 resources answered 200. Nothing was stored." in parsed.joined()
+    # the banner says the count in words, without the raw HTTP status
+    assert "Version 10.1.84. 1 of 3 resources answered. Nothing was stored." in parsed.joined()
     printed = CoverageRows(response.text).rows
     assert [cells[1:3] for cells in printed] == [
         ["200", "2"],
@@ -1024,7 +1028,7 @@ def test_a_push_source_page_speaks_of_pushes_not_checks(store: Database, schedul
         text = page.joined()
         assert "Nothing pushed yet" in text
         assert "Not pushed yet" in text and "No push has carried this resource yet." in text
-        assert "A 404 means" not in text and "No run has read" not in text
+        assert "Not on this version" not in text and "No run has read" not in text
         assert f"/sources/{source_id}/run" not in {f.get("action") for f in page.find("form")}
 
 
