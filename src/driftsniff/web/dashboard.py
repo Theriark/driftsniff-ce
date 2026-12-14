@@ -1048,7 +1048,18 @@ def _runs_since(connection: Connection, since: str) -> list[Any]:
     return list(rows)
 
 
-def _events_since(connection: Connection, since: str) -> list[Any]:
+@dataclass(frozen=True, slots=True)
+class _Event:
+    """A change of the drift lines, named by its title like everywhere else."""
+
+    id: int
+    source_id: int
+    created_at: str
+    max_severity: str
+    title: str
+
+
+def _events_since(connection: Connection, since: str) -> list[_Event]:
     rows = connection.execute(
         sa.select(
             change_events.c.id,
@@ -1056,11 +1067,22 @@ def _events_since(connection: Connection, since: str) -> list[Any]:
             change_events.c.created_at,
             change_events.c.max_severity,
             change_events.c.summary,
+            change_events.c.item_count,
         )
         .where(change_events.c.created_at >= since)
         .order_by(change_events.c.created_at, change_events.c.id)
     ).all()
-    return list(rows)
+    worst = worst_items(connection, [int(row.id) for row in rows])
+    return [
+        _Event(
+            int(row.id),
+            int(row.source_id),
+            str(row.created_at),
+            str(row.max_severity),
+            change_title(str(row.summary), worst.get(int(row.id)), int(row.item_count)),
+        )
+        for row in rows
+    ]
 
 
 def _failed_streaks(runs_30: Sequence[Any]) -> dict[int, int]:
@@ -1274,7 +1296,7 @@ def _check_of(event: Any | None, failed: bool, age: float) -> dict[str, Any]:
             "kind": "change",
             "age": age,
             "severity": str(event.max_severity),
-            "summary": str(event.summary),
+            "summary": event.title,
             "href": f"/changes/{int(event.id)}",
         }
     return {"kind": "failed" if failed else "ok", "age": age}

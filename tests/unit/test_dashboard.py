@@ -20,6 +20,7 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from driftsniff.changes import queries as change_queries
 from driftsniff.changes.filters import parse_filters
 from driftsniff.changes.queries import ChangeQueries, worst_items
 from driftsniff.config import Settings
@@ -831,6 +832,20 @@ def test_the_leading_item_is_the_most_severe_then_the_first_stored(store: Databa
     assert worst[stored_first].object_name == "obj"
 
 
+def test_the_leading_items_of_many_changes_are_read_in_chunks(
+    store: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the drift lines ask for 30 days of changes at once; the lookup splits the id list
+    monkeypatch.setattr(change_queries, "_WORST_CHUNK", 2)
+    ids = [
+        add_event(store, 1, at(hours=-hour), "high", [(f"res-{hour}", "high")])
+        for hour in range(1, 6)
+    ]
+    with store.read() as connection:
+        worst = worst_items(connection, ids)
+    assert [worst[event_id].resource for event_id in ids] == [f"res-{h}" for h in range(1, 6)]
+
+
 def test_the_attention_list_puts_critical_events_first_then_the_sources(
     service: DashboardService, seeded: dict[str, int]
 ) -> None:
@@ -922,7 +937,8 @@ def test_the_drift_lines_mark_each_check_or_each_day(
         "kind": "change",
         "age": lab.checks[1]["age"],
         "severity": "critical",
-        "summary": "3 changes in 2 resource types, highest severity critical",
+        # the drift line names a change by its title, like the list and Needs attention
+        "summary": "Name changed on obj, and 2 more",
         "href": f"/changes/{seeded['critical']}",
     }
     xo = lines["office-xo"]

@@ -344,8 +344,8 @@ change API, see changes-service.md); the muted paths are therefore listed under 
 disclosure, with Unmute for an operator. A viewer sees no control. The empty state (no change
 at all) sends to the sources; a filter that matches nothing says so with a clear link.
 
-**The title of a change.** The list, the detail heading, the page title, Needs attention and the
-activity list name a change by its leading item: the most severe one, the first stored on a tie
+**The title of a change.** The list, the detail heading, the page title, Needs attention, the
+activity list and the drift-line marks (dashboard and sources pages) name a change by its leading item: the most severe one, the first stored on a tie
 (`worst_items` in `changes/queries.py`, one window query per page), for example "Passwd min
 length changed on zabbix-authentication, and 2 more" (`change_title` in `changes/titles.py`). A
 whole added or removed object reads "office-wlan added". The stored summary ("3 changes in 3

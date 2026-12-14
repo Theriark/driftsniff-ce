@@ -172,6 +172,9 @@ def _counts(connection: Connection, table: sa.Table, event_ids: Sequence[int]) -
     return {int(row[0]): int(row[1]) for row in rows}
 
 
+_WORST_CHUNK: Final = 500
+
+
 def worst_items(connection: Connection, event_ids: Sequence[int]) -> dict[int, WorstItem]:
     """The leading item of each change: the most severe, the first stored on a tie.
 
@@ -180,6 +183,12 @@ def worst_items(connection: Connection, event_ids: Sequence[int]) -> dict[int, W
     """
     if not event_ids:
         return {}
+    if len(event_ids) > _WORST_CHUNK:
+        # the drift lines ask for 30 days of changes; keep each IN list well under SQLite's limit
+        found: dict[int, WorstItem] = {}
+        for start in range(0, len(event_ids), _WORST_CHUNK):
+            found.update(worst_items(connection, event_ids[start : start + _WORST_CHUNK]))
+        return found
     severity = change_items.c.severity
     rank = sa.case(*[(severity == name, value) for name, value in _SEVERITY_RANK.items()], else_=0)
     ranked = (
