@@ -749,7 +749,10 @@ def test_a_mute_hides_the_change_from_the_list_and_an_unmute_shows_it_again(
     assert '<h2 id="mutes-h">Muted paths, 1</h2>' in html
     assert ">Show the muted paths</summary>" in html
     assert 'Unmute<span class="visually-hidden"> tlsVerify</span>' in html
-    assert "Servers tlsVerify" in listing.joined()
+    # the muted row names its resource and path, and its reason stands under the resource
+    # where a phone reads it (the Reason column is gone there)
+    assert "Servers" in listing.joined() and "tlsVerify" in listing.joined()
+    assert "Servers lab noise" in listing.joined()
     html, included = page(world, "/changes?muted=1")
     assert change_links(html) == [event_id]
     assert "Muted changes are included" in included.joined()

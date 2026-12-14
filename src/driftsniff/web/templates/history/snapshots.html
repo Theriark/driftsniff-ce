@@ -58,6 +58,8 @@
             <th scope="row" class="ledger__mark">
               <span class="mark{% for shape in mark.shapes %} mark--{{ shape }}{% endfor %}" aria-hidden="true"></span>
               <a class="ledger__word" href="/configuration/{{ view.source.id }}?snapshot={{ row.id }}">{{ mark.word }}<span class="visually-hidden">, open the configuration of this reading</span></a>
+              {# the sub stands in for the System version column, which a phone drops #}
+              {% if row.controller_version %}<span class="row-sub-s">System {{ row.controller_version }}</span>{% endif %}
               {% if row.is_baseline %}<span class="sub">Nothing is compared across it</span>{% endif %}
             </th>
             <td>{{ time_tag(parse_stamp(row.taken_at), now) }}</td>

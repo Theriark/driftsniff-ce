@@ -32,6 +32,9 @@
     <th scope="row" class="primary-cell">
       <a href="/{{ mode }}/{{ row.id }}">{{ row.name }}</a>
       <span class="sub">{{ type_label(row.type) }}{% if not row.enabled %}, disabled{% endif %}</span>
+      {# the sub stands in for the Newest reading and See also columns, which a phone drops;
+         the link keeps the row's other page reachable #}
+      <span class="row-sub-s">{% if row.latest_taken_at %}Newest reading {{ time_tag(parse_stamp(row.latest_taken_at), now) }}{% else %}No reading yet{% endif %} · {% if mode == "history" %}<a href="/configuration/{{ row.id }}">Current configuration</a>{% else %}<a href="/history/{{ row.id }}">Reading history</a>{% endif %}</span>
     </th>
     <td class="num">{{ number(row.snapshot_count) }}</td>
     <td class="num col-hide-s">{{ number(row.baseline_count) }}</td>

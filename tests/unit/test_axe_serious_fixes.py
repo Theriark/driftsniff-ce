@@ -437,3 +437,30 @@ def test_the_one_click_destructive_actions_are_confirm_steps() -> None:
     assert "var(--sev-critical-tint)" in hover and "var(--text)" in hover
     panel = rules[".confirm-step__panel"]
     assert "white-space: normal" in panel  # the action cell keeps its text on one line
+
+
+def test_the_columns_the_narrow_screens_drop_leave_their_facts_under_the_row() -> None:
+    """A tablet lost the coverage note and a token's expiry and last use, and a phone a
+    source's last attempt and version, a mute's reason, the picker's newest reading and a
+    reading's system version; the row-sub lines stand in for all of them. Each shows only in
+    the band where its column is gone, and a token's scopes join the line only on the phone:
+    their column still shows between 480 and 1023 px."""
+    css = _strip_comments((STATIC / "app.css").read_text(encoding="utf-8"))
+    pairs = _rules(css)
+
+    def bodies(head: str) -> list[str]:
+        return [body for h, body in pairs if re.sub(r"\s+", " ", h.strip()) == head]
+
+    hidden = bodies(
+        ".data-table .row-sub-m, .data-table .row-sub-s, .data-table .row-sub-m .row-sub-s"
+    )
+    assert "display: none" in hidden[0]
+    # the stylesheet holds several blocks of each width: anchor on the one that drops the
+    # columns, then read the rule the same band adds for standing in
+    tablet = css.split("@media (max-width: 1023px) {\n  .table-wrap {\n", 1)[1]
+    assert "display: block" in tablet.split(".data-table .row-sub-m {\n", 1)[1].split("}", 1)[0]
+    phone = css.split("@media (max-width: 479px) {\n  .data-table .col-hide-s,\n", 1)[1]
+    assert "display: block" in phone.split(".data-table .row-sub-s {\n", 1)[1].split("}", 1)[0]
+    # the scopes join inline, not on a line of their own
+    joined = phone.split(".data-table .row-sub-m .row-sub-s {\n", 1)[1].split("}", 1)[0]
+    assert "display: inline" in joined

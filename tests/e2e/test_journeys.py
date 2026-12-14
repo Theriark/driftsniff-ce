@@ -171,7 +171,9 @@ def test_06_mute_and_unmute_a_path(page: Page, app: LiveApp, audit: Audit) -> No
     open_page(page, app, "/changes")
     expect(page.get_by_role("heading", name=re.compile("Muted paths"))).to_be_visible()
     page.locator("summary", has_text="Muted paths").click()
-    expect(page.get_by_text("e2e mute: noisy field")).to_be_visible()
+    # the reason is in the Reason column and in the sub line under the resource, which a
+    # phone reads instead of the dropped column; both are in the row
+    expect(page.get_by_text("e2e mute: noisy field")).to_have_count(2)
     audit.current(page, "changes-list-with-mute")
     page.get_by_role("button", name="Unmute").click()
     expect(page.get_by_text("Mute removed")).to_be_visible()

@@ -409,18 +409,26 @@ def test_coverage_rows_match_the_stored_rows_for_every_status(world: World) -> N
     # and the page prints them
     response = world.get(f"/sources/{view.id}", role="viewer")
     assert_page(response)
-    printed = {cells[0]: cells for cells in CoverageRows(response.text).rows}
-    assert printed["Virtual machines"][1:3] == ["200", "7"]
-    assert printed["Hosts"][1:3] == ["403, stale", "4"]
-    assert printed["Pools"][1:3] == ["404, not on this version", "0"]
-    assert printed["Storage repositories"][1:3] == ["Error", "3"]
-    assert printed["Virtual interfaces"][1:3] == ["HTTP 502", "0"]
-    assert printed["Physical interfaces"][1:3] == ["Off", "none"]
-    assert printed["Groups"][1:3] == ["Not read yet", "none"]
-    servers = next(key for key in printed if key.startswith("Servers"))
-    assert "Hidden by XO: password, token, changes not observable" in servers
+    printed = CoverageRows(response.text).rows
+
+    def row_of(label: str) -> list[str]:
+        # the name cell carries the note as a sub line under the resource, so the label
+        # only starts the cell
+        return next(cells for cells in printed if cells[0].startswith(label))
+
+    assert row_of("Virtual machines")[1:3] == ["200", "7"]
+    assert row_of("Hosts")[1:3] == ["403, stale", "4"]
+    assert row_of("Pools")[1:3] == ["404, not on this version", "0"]
+    assert row_of("Storage repositories")[1:3] == ["Error", "3"]
+    assert row_of("Virtual interfaces")[1:3] == ["HTTP 502", "0"]
+    assert row_of("Physical interfaces")[1:3] == ["Off", "none"]
+    assert row_of("Groups")[1:3] == ["Not read yet", "none"]
+    # the note stands under the resource too, so a narrow screen that drops the Note column
+    # still says why a row is stale or refused
+    assert "Stale since" in row_of("Hosts")[0]
+    assert "the credential may lack a permission" in row_of("Hosts")[0].lower()
+    assert "Hidden by XO: password, token, changes not observable" in row_of("Servers")[0]
     assert 'datetime="2026-10-23T11:00:00Z"' in response.text  # stale since, as a time
-    assert "Stale since" in " ".join(printed["Hosts"])
     # the foot under the table says what the statuses mean, in words, not raw codes
     assert "Not on this version (404): this version has no such resource." in response.text
     assert "No permission (403): the last good data is kept and shown as stale." in response.text
@@ -484,6 +492,9 @@ def test_the_list_shows_status_flags_last_check_version_and_drift_line(world: Wo
     for expected in ("lab-gw", "pool-a", "Insecure TLS", "Unsupported", "Credential expiring"):
         assert expected in text, expected
     assert "10.1.84" in text and "No check yet" in text
+    # the last attempt and the version stand under a source's name too, so a phone that
+    # drops their columns still tells whether the source checks and which version answered
+    assert "Last attempt" in text and "· version 10.1.84" in text
     hrefs = {a.get("href") for a in parsed.find("a")}
     assert {f"/sources/{source_id}", f"/sources/{xo.id}", "/sources/1"} <= hrefs
     assert "/sources/new" not in hrefs  # a viewer cannot add
