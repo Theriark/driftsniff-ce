@@ -447,6 +447,18 @@ def test_every_item_shows_its_rule_id_and_its_rationale(world: World) -> None:
     assert "Nobody has acknowledged this change yet" in text
 
 
+def test_a_schema_drift_item_speaks_of_the_system_not_the_controller(world: World) -> None:
+    """The sentence under a schema drift said "this version of the controller", UniFi
+    wording on every kind of source; the kinds are systems now."""
+    event_id = add_event(
+        world.store, items=({"path": "a, b", "change_kind": "schema_drift"},), severity="low"
+    )
+    html, parsed = page(world, f"/changes/{event_id}", role="viewer")
+    text = parsed.joined()
+    assert "Fields that this version of the system did not have before" in text
+    assert "version of the controller" not in text
+
+
 # ---- acceptance 3: acknowledging twice keeps both rows ------------------------------------------
 
 

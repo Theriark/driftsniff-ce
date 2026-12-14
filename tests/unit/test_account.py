@@ -77,6 +77,10 @@ def test_the_page_shows_the_three_cards_and_the_menu_links_to_it(
         in page.text
     )
     assert '<span class="quiet" role="status" data-account-picture-status hidden>' in page.text
+    # the text fields state the limits the server enforces: the shown name 80, the
+    # password 256, so the browser stops a too-long value before the round trip
+    assert 'id="display-name"' in page.text and 'maxlength="80"' in page.text
+    assert page.text.count('maxlength="256"') == 3
     js = (Path(__file__).resolve().parents[2] / "src/driftsniff/web/static/account.js").read_text(
         encoding="utf-8"
     )

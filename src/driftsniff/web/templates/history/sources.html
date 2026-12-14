@@ -13,9 +13,9 @@
 {% if not rows %}
 <div class="card">
   {% if can_admin %}
-  {{ empty_state("No sources yet", "Add a controller or a push sender first. Its readings appear here after the first check or push.", "/sources/new", "Add a source") }}
+  {{ empty_state("No sources yet", "Add a system or a push sender first. Its readings appear here after the first check or push.", "/sources/new", "Add a source") }}
   {% else %}
-  {{ empty_state("No sources yet", "An admin adds the controllers driftsniff reads. Their readings appear here after the first check or push.", "/sources", "See the sources") }}
+  {{ empty_state("No sources yet", "An admin adds the systems driftsniff reads. Their readings appear here after the first check or push.", "/sources", "See the sources") }}
   {% endif %}
 </div>
 {% else %}

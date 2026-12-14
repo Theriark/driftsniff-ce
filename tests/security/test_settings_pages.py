@@ -37,6 +37,13 @@ a role, see ``test_no_route_changes_a_role``) and the generic text for an unknow
 (``test_an_unknown_field_is_refused_without_repeating_its_name``). Carry-overs of the PR 108
 review (notes): number fields carry the server's bounds, a refused channel
 does not fill the SMTP login back in, and a show-once answer turns a reload into the plain page.
+Carry-overs of the forms round: the text inputs state the limits the server enforces, the role
+help lists every role itself instead of following the rendered selection, and removing the
+channel or a token confirms before it fires
+(``test_the_text_inputs_state_the_limits_the_server_enforces``,
+``test_the_role_help_lists_every_role_itself``,
+``test_removing_the_channel_confirms_before_it_stops_every_alert``,
+``test_revoking_a_token_confirms_before_it_stops_the_scripts``).
 Everything is synthetic; text that must never be shown starts with CANARY-.
 """
 
@@ -169,6 +176,77 @@ def test_an_admin_gets_the_page_with_its_five_parts(kit: Kit) -> None:
     assert f"/settings/users/{kit.user_ids['viewer']}/disable" in actions_of_forms
     assert f"/settings/users/{kit.user_ids['admin']}/disable" not in actions_of_forms
     assert "You" in text and "Signed in" in text
+
+
+def test_the_role_help_lists_every_role_itself(kit: Kit) -> None:
+    """The help under the role select printed the words of whichever role the server had
+    chosen at render time, so picking Admin went on describing Viewer, and "reads every
+    page" was untrue of Settings besides; the help now says all three roles once."""
+    admin = kit.new_session("admin")
+    text = html(show(kit, admin)).text()
+    assert "Viewer: sees changes, sources and history." in text
+    assert "Operator: also runs checks and acknowledges changes." in text
+    assert "Admin: also changes sources, users and settings." in text
+
+
+def test_the_text_inputs_state_the_limits_the_server_enforces(kit: Kit) -> None:
+    """No text input stated its limit, so a too-long value was refused only after the round
+    trip; the fields now carry the numbers the server checks against."""
+    page = html(show(kit, kit.new_session("admin")))
+    by_id = {attrs.get("id"): attrs for attrs in page.attrs("input")}
+    assert by_id["user-username"]["maxlength"] == "64"  # the user name rule, 3 to 64 characters
+    assert by_id["user-password"]["maxlength"] == "256"
+    assert by_id["token-name"]["maxlength"] == "80"
+
+
+def test_revoking_a_token_confirms_before_it_stops_the_scripts(kit: Kit) -> None:
+    """The revoke button of a token fired at once; the step now names the token, says what
+    stops, and only its Confirm button posts."""
+    admin = kit.new_session("admin")
+    token_id = next(info.token_id for info in kit.tokens.list_tokens() if info.name == "read")
+    raw = show(kit, admin).text
+    step = re.search(
+        rf'<details class="confirm-step confirm-step--small">'
+        rf".*?/tokens/{token_id}/revoke.*?</details>",
+        raw,
+        re.S,
+    )
+    assert step is not None
+    assert "<summary>Revoke" in step.group(0)
+    assert "Scripts using it stop at once." in step.group(0)
+    assert "Confirm revoke" in step.group(0)
+    # the one-click form is gone: the action only exists inside the step
+    assert raw.count(f'action="/tokens/{token_id}/revoke"') == 1
+
+
+def test_removing_the_channel_confirms_before_it_stops_every_alert(kit: Kit) -> None:
+    """Removing the only channel stopped every alert with one click; the step now says so
+    and only its Confirm button posts."""
+    admin = kit.new_session("admin")
+    saved(
+        submit(
+            kit,
+            admin,
+            "/notifications/channel",
+            {
+                "type": "webhook",
+                "url": "https://hooks.example/x",
+                "min_severity": "high",
+                "enabled": ["true", "false"],
+            },
+        ),
+        "channel-saved",
+        "notifications",
+    )
+    raw = show(kit, admin).text
+    step = re.search(
+        r'<details class="confirm-step">.*?/notifications/channel/remove.*?</details>', raw, re.S
+    )
+    assert step is not None
+    assert "<summary>Remove channel" in step.group(0)
+    assert "No alert leaves driftsniff again until a new one is set." in step.group(0)
+    assert "Confirm remove" in step.group(0)
+    assert raw.count('action="/notifications/channel/remove"') == 1
 
 
 @pytest.mark.parametrize("role", ["operator", "viewer"])

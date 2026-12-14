@@ -1267,6 +1267,12 @@ textarea.input {
   fill: currentColor;
 }
 
+/* the initial stands in for the clipped word in a narrow table cell; everywhere else it is
+   not shown at all (it is decorative, so it is not in the badge's name) */
+.sev__initial {
+  display: none;
+}
+
 .sev--low {
   color: var(--sev-low);
   background: var(--sev-low-tint);
@@ -2156,7 +2162,8 @@ textarea.input {
     min-width: 120px;
   }
 
-  /* in a narrow table the severity badge keeps its shape and colour; the word stays for screen readers */
+  /* in a narrow table the severity badge keeps its shape and colour; the word stays for
+     screen readers, and the initial stands in for it on the badge */
   .data-table .sev {
     padding-right: 6px;
   }
@@ -2168,6 +2175,10 @@ textarea.input {
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+
+  .data-table .sev .sev__initial {
+    display: inline;
   }
 }
 
@@ -2184,6 +2195,9 @@ textarea.input {
   font-size: var(--fs-32);
   line-height: var(--lh-tight);
   letter-spacing: var(--track-display);
+  /* a long unbroken word (a host name, a MAC) wraps instead of running past the page */
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .summary-head .meta {
@@ -2875,7 +2889,10 @@ textarea.input {
   margin-top: var(--sp-1);
 }
 
-/* the source type choice of the add form: three links, the current one filled */
+/* the source type choice of the add form: fifteen links, the current one filled. Wide screens
+   get the wrapped pill; below the desktop width the same links become a grid of tiles, because
+   fifteen of them in one pill wrapped onto rows with no rule between the rows and a stray left
+   border at the start of each wrapped row */
 .type-switch {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2914,6 +2931,31 @@ textarea.input {
 /* the pill clips its overflow, so the global ring would be cut at its edge: draw it inside */
 .type-switch a:focus-visible {
   outline-offset: -3px;
+}
+
+@media (max-width: 1023px) {
+  .type-switch {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--sp-2);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    background: transparent;
+  }
+
+  /* every tile carries the whole frame, so the row-start rule of the pill is gone */
+  .type-switch a,
+  .type-switch a + a {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    padding: 0 var(--sp-3);
+    text-align: center;
+  }
+
+  .type-switch a:focus-visible {
+    outline-offset: 0;
+  }
 }
 
 /* the add and edit forms: one card per part, the actions under the last one */

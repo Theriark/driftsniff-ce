@@ -673,6 +673,12 @@ def test_insecure_tls_needs_the_typed_confirmation(world: World) -> None:
     with world.store.read() as connection:
         actions = connection.execute(sa.select(audit_events.c.action)).scalars().all()
     assert "source.tls_insecure_enabled" in actions
+    # the warning tells what the form can really do: nothing is uploaded, the bundle is a file
+    # name in the ca folder of the data volume (or the certificate is pinned)
+    assert (
+        "Put the CA bundle in the ca folder of the data volume, or pin the certificate"
+        in page.joined()
+    )
     # an already insecure source is saved again without the sentence
     again = world.post(f"/sources/{source_id}/edit", unifi_form(tls_mode="insecure", credential=""))
     assert again.status_code == 303
@@ -680,6 +686,38 @@ def test_insecure_tls_needs_the_typed_confirmation(world: World) -> None:
     back = world.post(f"/sources/{source_id}/edit", unifi_form(tls_mode="verify", credential=""))
     assert back.status_code == 303
     assert "insecure" not in world.service.get(source_id).options
+
+
+def test_the_form_fields_state_their_limits_and_autofill(world: World) -> None:
+    """No text input stated the limit the server enforces, the check interval carried no
+    bounds although its help said 1 to 60, and the credential pair looked like a sign-in to
+    the browser, which offered the admin's own driftsniff password: the fields now state
+    their limits and the credential is a new password to the browser."""
+    response = world.get("/sources/new?type=synology")
+    form = assert_page(response)
+    by_id = {attrs.get("id"): attrs for attrs in form.find("input")}
+    assert by_id["name"]["maxlength"] == "100"
+    assert by_id["source-username"]["autocomplete"] == "off"
+    assert by_id["credential"]["autocomplete"] == "new-password"
+    interval = by_id["interval_minutes"]
+    assert interval.get("min") == "1" and interval.get("max") == "60"
+    tls = by_id["tls_confirmation"]
+    assert "placeholder" not in tls  # the grey sentence looked like a filled-in answer
+    assert re.search(r"Type .+ to confirm", form.joined())
+    assert "What this source is called in driftsniff" in form.joined()
+    assert 'placeholder="https://system.example"' in response.text
+    assert "For a system with a certificate from your own CA" in form.joined()
+
+
+def test_the_delete_confirmation_names_the_source_and_starts_empty(world: World) -> None:
+    """The delete confirmation showed the source name as a grey placeholder, so the box
+    looked filled in and Delete gave only the browser's message; the label now says what to
+    type and the box is empty."""
+    source_id = add_unifi(world)
+    page = assert_page(world.get(f"/sources/{source_id}"))
+    box = next(a for a in page.find("input") if a.get("name") == "confirm")
+    assert "placeholder" not in box
+    assert "Type branch-gw to confirm" in page.joined()
 
 
 def test_editing_keeps_the_stored_credential_when_the_field_is_empty(world: World) -> None:
@@ -720,6 +758,9 @@ def test_a_push_source_declares_fields_and_shows_its_sender_key_once(world: Worl
     location = posted.headers["location"]
     assert location.startswith(f"/sources/{source_id}/push-key?shown=")
     made = assert_page(world.get(location))
+    # the page shows the one-line body example of the push document, so a sender can post
+    # without opening docs/push.md
+    assert '{"unifi-networks": [{"id": "n1", "name": "Lab", "vlanId": 10}]}' in made.joined()
     key_input = next(a for a in made.find("input") if a.get("name") == "push_key")
     key = str(key_input.get("value"))
     assert key not in location
@@ -819,7 +860,7 @@ def test_test_connection_shows_version_and_coverage_and_stores_nothing(world: Wo
     assert response.status_code == 200
     assert not response.text.startswith("<!doctype html>")  # only the panel
     parsed = Parsed(response.text)
-    assert "The controller answered" in parsed.joined()
+    assert "The system answered" in parsed.joined()
     assert "Version 10.1.84. 1 of 3 resources answered 200. Nothing was stored." in parsed.joined()
     printed = CoverageRows(response.text).rows
     assert [cells[1:3] for cells in printed] == [
@@ -833,7 +874,7 @@ def test_test_connection_shows_version_and_coverage_and_stores_nothing(world: Wo
     assert target.options["interval_seconds"] == 600
     # without JavaScript the whole form comes back with the result
     page = assert_page(world.post("/sources/test", unifi_form()))
-    assert "The controller answered" in page.joined()
+    assert "The system answered" in page.joined()
     name = next(a for a in page.find("input") if a.get("name") == "name")
     assert name.get("value") == "branch-gw"
     # a form that cannot be tested says why, in the panel
@@ -872,7 +913,7 @@ def test_test_connection_checks_the_ca_file_as_save_does(store: Database, tmp_pa
         )
         for path in ("/sources/test", f"/sources/{source_id}/test"):
             tested = world.post(path, form, extra=htmx)
-            assert "The controller answered" in tested.text
+            assert "The system answered" in tested.text
             assert world.targets[-1].options["tls_ca_file"] == "lab-ca.pem"
 
 

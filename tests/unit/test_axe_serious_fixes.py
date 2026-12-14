@@ -19,6 +19,13 @@
   is drawn on in both themes, and the counts of the days after the replay cursor were faded
   to a third of their ink; the heat steps of the design token file are now checked against
   the track, and those counts are hidden until the cursor reaches their day.
+- The forms round: no text input stated the limit the server enforces and the check interval
+  carried no bounds; the credential pair looked like a sign-in to the browser; the delete box
+  showed its expected answer as a placeholder; removing the channel or a token fired at
+  once; "controller" named every kind of source; the sender-key page showed no example body;
+  the narrow table clipped the severity word to nothing; a long word could not wrap in the
+  details heading or the ledger; and the fifteen type links wrapped badly below the desktop
+  width.
 
 The templates render with synthetic fixture values; nothing here reads a database. The axe
 journeys themselves run in the browser e2e job of CI.
@@ -364,3 +371,69 @@ def test_the_days_after_the_replay_cursor_hide_their_counts() -> None:
     rules = {head.strip(): body for head, body in _rules(css)}
     assert rules[".replay-cell.is-after .heat-n"].strip() == "display: none;"
     assert "fill-opacity: 0.22" in rules[".replay-cell.is-after .heat"]  # the day stays
+
+
+# ---- the forms round: limits, confirmations, wrapping and the type tiles ----------------------
+
+
+def _rules_of(sheet: str) -> dict[str, str]:
+    css = _strip_comments((STATIC / sheet).read_text(encoding="utf-8"))
+    return {head.strip(): body for head, body in _rules(css)}
+
+
+def test_a_long_word_wraps_in_the_details_heading_and_the_ledger() -> None:
+    """A host name or MAC in the 32 px heading of a details page could not wrap and ran past
+    the page, and the ledger's nowrap held its sub-line on one line, so the table scrolled
+    sideways on a phone."""
+    app = _rules_of("app.css")
+    heading = app[".summary-head h1"]
+    assert re.search(r"overflow-wrap:\s*anywhere;", heading)
+    assert re.search(r"min-width:\s*0;", heading)
+    history = _rules_of("history.css")
+    assert "white-space" not in history[".ledger .ledger__mark"]  # the sub-line wraps
+    assert re.search(r"white-space:\s*nowrap;", history[".ledger .ledger__word"])
+
+
+def test_the_narrow_table_shows_the_severity_initial_in_place_of_the_clipped_word() -> None:
+    """Below 480 px the word of a severity badge was clipped to nothing, leaving the shape
+    and colour alone; the badge now carries the word's initial, which the narrow-cell rule
+    shows while the word stays clipped for screen readers."""
+    rules = _rules_of("app.css")
+    assert "display: none" in rules[".sev__initial"]
+    assert rules[".data-table .sev .sev__initial"].strip() == "display: inline;"
+    assert "clip" in rules[".data-table .sev .sev__label"]
+
+
+def test_the_type_choice_becomes_a_grid_of_tiles_below_the_desktop_width() -> None:
+    """Fifteen links in one rounded pill wrapped onto rows with no rule between the rows
+    and a stray left border at the start of each wrapped row; below 1024 px the same links
+    are tiles that each carry their own frame."""
+    css = _strip_comments((STATIC / "app.css").read_text(encoding="utf-8"))
+    # the narrow rule comes after the pill's, so the last pair of each selector is the tile one
+    tiles = [body for head, body in _rules(css) if head.strip() == ".type-switch"][-1]
+    assert re.search(r"display:\s*grid;", tiles)
+    assert re.search(r"grid-template-columns:\s*repeat\(auto-fill, minmax\(150px, 1fr\)\);", tiles)
+    assert "border: 0" in tiles  # the pill's frame is gone
+    tile = [
+        body
+        for head, body in _rules(css)
+        if re.sub(r"\s+", " ", head.strip()) == ".type-switch a, .type-switch a + a"
+    ][-1]
+    assert re.search(r"border:\s*1px solid var\(--border\);", tile)
+    assert re.search(r"border-radius:\s*var\(--radius-s\);", tile)
+
+
+def test_the_one_click_destructive_actions_are_confirm_steps() -> None:
+    """Removing the channel or revoking a token fired at once; both are two-step controls
+    now: the summary looks like the danger button and only the panel's Confirm button
+    posts."""
+    rules = _rules_of("settings.css")
+    summary = rules[".confirm-step > summary"]
+    assert re.search(r"border:\s*1px solid var\(--alert\);", summary)
+    assert re.search(r"color:\s*var\(--alert\);", summary)
+    assert "cursor: pointer" in summary and "list-style: none" in summary
+    hover = rules[".confirm-step > summary:hover"]
+    # the wash and the text of the danger button's hover, which the tint keeps readable
+    assert "var(--sev-critical-tint)" in hover and "var(--text)" in hover
+    panel = rules[".confirm-step__panel"]
+    assert "white-space: normal" in panel  # the action cell keeps its text on one line

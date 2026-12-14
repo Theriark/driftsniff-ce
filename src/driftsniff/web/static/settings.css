@@ -116,6 +116,64 @@
   color: var(--text-2);
 }
 
+/* the confirm step of a one-click destructive action (remove the channel, revoke a token):
+   the summary looks like the danger button it replaces, and the panel names the consequence
+   and holds the confirming button. Closing the step cancels, as the mute disclosure does */
+.confirm-step {
+  display: inline-block;
+}
+
+.confirm-step > summary {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--alert);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--alert);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.confirm-step > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* the wash and the text of the danger button's hover, which the tint keeps readable */
+.confirm-step > summary:hover {
+  background: var(--sev-critical-tint);
+  color: var(--text);
+}
+
+.confirm-step--small > summary {
+  height: 32px;
+  padding: 0 var(--sp-3);
+}
+
+.confirm-step__panel {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+  font-size: var(--fs-14);
+  max-width: 340px;
+  /* the action cell keeps its text on one line; the panel wraps like a normal block */
+  white-space: normal;
+}
+
+.confirm-step__panel p {
+  margin: 0;
+}
+
 .settings-empty {
   padding: var(--sp-4);
   border: 1px dashed var(--border);

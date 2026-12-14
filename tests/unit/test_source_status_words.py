@@ -105,7 +105,7 @@ def test_a_failed_test_connection_says_why_in_a_sentence() -> None:
 
 def test_a_failed_test_connection_without_a_reason_keeps_its_fixed_sentence() -> None:
     text = probe_panel(None)
-    assert "The controller could not be used. Nothing was stored." in text
+    assert "The system could not be used. Nothing was stored." in text
 
 
 # ---- the application -------------------------------------------------------------------------
