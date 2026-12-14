@@ -496,9 +496,11 @@ code,
   color: var(--alert);
 }
 
+/* the danger hover keeps its tint but takes the standard button text: the alert red on this
+   tint sat under the 4.5 to 1 text minimum in the light theme */
 .btn--danger:hover {
   background: var(--sev-critical-tint);
-  color: var(--alert);
+  color: var(--text);
 }
 
 .btn--small {

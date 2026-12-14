@@ -258,13 +258,16 @@
   stroke: var(--on-heat-1);
 }
 
-/* the days after the cursor while the replay runs: present, but behind the replayed ones */
+/* the days after the cursor while the replay runs: present, but behind the replayed ones.
+   Their counts are not printed: a count faded to a third of its ink sat under the 4.5 to 1
+   text minimum, and the number returns when the cursor reaches the day (the cell's tooltip
+   and the numbers table keep it meanwhile) */
 .replay-cell.is-after .heat {
   fill-opacity: 0.22;
 }
 
 .replay-cell.is-after .heat-n {
-  fill-opacity: 0.35;
+  display: none;
 }
 
 .replay-cell.is-after .heat-ring {
