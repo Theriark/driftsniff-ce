@@ -118,11 +118,6 @@ SEVERITY_WORDS: Final = {
     "critical": "Critical only",
 }
 SECURITY_WORDS: Final = {"starttls": "STARTTLS", "tls": "TLS"}
-ROLE_WORDS: Final = {
-    "viewer": "Viewer: reads every page",
-    "operator": "Operator: also runs checks and acknowledges changes",
-    "admin": "Admin: also changes sources, users and settings",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -360,7 +355,6 @@ async def render_settings(
         "securities": SMTP_SECURITIES,
         "security_words": SECURITY_WORDS,
         "default_ports": DEFAULT_PORTS,
-        "role_words": ROLE_WORDS,
         "size_text": size_text,
         "stamp_of": _stamp,
     }

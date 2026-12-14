@@ -12,11 +12,15 @@ Three things live here:
 * :func:`render_login` and :func:`render_setup` draw the two pre-session pages in every state
   (plain, signed out, failed, throttled, field errors).
 * :func:`handle_http_exception` is the application's handler for ``HTTPException``: for a
-  browser it turns a 401 into the sign-in redirect (or the setup page while no admin exists), a
-  403 into the not-allowed page and a 404 into the not-found page; for everyone else it is the
-  default JSON answer.
+  browser it turns a 401 into the sign-in redirect (or the setup page while no admin exists) and
+  any status with a page in ``STATUS_PAGES`` into that page (403, 404, 405, 500 and 503); for
+  everyone else it is the default JSON answer.
+* :func:`handle_unhandled_error` is the handler for ``Exception``: an unhandled error in a page
+  route gives a browser the designed 500 page, and the error is raised again afterwards so the
+  server still logs it.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 from urllib.parse import quote
@@ -27,7 +31,7 @@ from fastapi.exception_handlers import (
     request_validation_exception_handler,
 )
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 
@@ -55,6 +59,18 @@ STATUS_PAGES: Final = {
     404: (
         "Page not found",
         "There is nothing at this address. It may have been removed, or the link is wrong.",
+    ),
+    405: (
+        "This address cannot be opened",
+        "It answers only to a form. Go back and use the button or link that leads here.",
+    ),
+    500: (
+        "Something went wrong on the server",
+        "The page could not be built. Nothing was changed by opening it. Try again in a moment.",
+    ),
+    503: (
+        "This part is not available",
+        "This installation was started without it, so the page cannot be shown.",
     ),
 }
 
@@ -186,25 +202,44 @@ def render_setup(
     )
 
 
-def sign_in_target(path: str, *, admin_exists: bool) -> str:
+def sign_in_target(path: str, *, admin_exists: bool, method: str = "GET") -> str:
     """Where a browser without a session goes: the setup page first, else the sign-in page.
 
     The page it asked for is carried in ``next`` so the sign-in brings it back there, unless it
-    was the start page or not a local path.
+    was the start page, not a local path, or not a page request: a form post cannot be sent
+    back to, because its address answers only to that form (405), so signing in goes to the
+    start page instead.
     """
     if not admin_exists:
         return SETUP_PATH
+    if method.upper() not in ("GET", "HEAD"):
+        return LOGIN_PATH
     local = safe_next(path)
     if local == "/" or local != path:
         return LOGIN_PATH
     return f"{LOGIN_PATH}?next={quote(local, safe='/?=')}"
 
 
-def status_page(request: Request, principal: Principal | None, status: int) -> HTMLResponse:
-    """The designed not-allowed (403) or not-found (404) page."""
+def status_page(
+    request: Request,
+    principal: Principal | None,
+    status: int,
+    headers: Mapping[str, str] | None = None,
+) -> HTMLResponse:
+    """The designed page of a status in ``STATUS_PAGES`` (403, 404, 405, 500, 503).
+
+    ``headers`` are the headers the refusal carries (``Allow`` on a 405, ``Retry-After`` on a
+    503); the page keeps them, because a page instead of the JSON answer changes the body only.
+    """
     title, text = STATUS_PAGES[status]
     shell = shell_for(request, principal, title)
-    return page("status.html", shell, status=status, error=PageError(title, text))
+    return page(
+        "status.html",
+        shell,
+        status=status,
+        headers=dict(headers) if headers else None,
+        error=PageError(title, text),
+    )
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -230,11 +265,11 @@ async def handle_validation_error(request: Request, exc: Exception) -> Response:
 async def handle_http_exception(request: Request, exc: Exception) -> Response:
     """Pages for a browser, the default JSON answer for everyone else.
 
-    Registered for ``HTTPException`` (Starlette types the handler on ``Exception``, so anything
-    else is raised again unchanged). 401 sends the browser to sign in (or to the setup page
-    while no admin exists); 403 and 404 render their status page with the shell of whoever is
-    signed in. Every other status, every API path and every non-browser client get FastAPI's
-    own answer, unchanged.
+    Registered for ``HTTPException``. 401 sends the browser to sign in (or to the setup page
+    while no admin exists); any status with a page in ``STATUS_PAGES`` (403, 404, 405, 500 and
+    503) renders it with the shell of whoever is signed in and keeps the headers of the refusal
+    (``Allow`` on a 405). Every other status, every API path and every non-browser client get
+    FastAPI's own answer, unchanged.
     """
     if not isinstance(exc, StarletteHTTPException):
         raise exc
@@ -243,7 +278,9 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
     if wants_html(request) and is_page_path(path):
         if exc.status_code == 401 and auth is not None:
             admin_exists = await run_in_threadpool(auth.has_admin)
-            target = sign_in_target(current_path(request), admin_exists=admin_exists)
+            target = sign_in_target(
+                current_path(request), admin_exists=admin_exists, method=request.method
+            )
             return RedirectResponse(target, status_code=303)
         if exc.status_code in STATUS_PAGES:
             principal = None
@@ -251,5 +288,36 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
                 principal = await run_in_threadpool(
                     auth.authenticate, request.cookies.get(SESSION_COOKIE)
                 )
-            return status_page(request, principal, exc.status_code)
+            return status_page(request, principal, exc.status_code, exc.headers)
     return await http_exception_handler(request, exc)
+
+
+async def handle_unhandled_error(request: Request, exc: Exception) -> Response:
+    """An unhandled error: the designed 500 page for a browser, a plain-text 500 otherwise.
+
+    Registered for ``Exception``. Starlette raises the error again after this handler answers,
+    so the server still logs the traceback. An API path and every non-browser client get the
+    plain text "Internal Server Error", so the application owns the answer instead of leaving
+    it to the server's fallback (no body, no content type).
+    """
+    if wants_html(request) and is_page_path(request.url.path):
+        principal = None
+        auth: AuthService | None = request.app.state.auth
+        if auth is not None:
+            try:
+                principal = await run_in_threadpool(
+                    auth.authenticate, request.cookies.get(SESSION_COOKIE)
+                )
+            except Exception:
+                principal = None
+        response = status_page(request, principal, 500)
+        # this handler runs outside the hardening middleware (Starlette puts the handler of
+        # ``Exception`` in the outermost error middleware), so the page carries the security
+        # headers itself; the import stays local because the middleware imports this module
+        from driftsniff.web.csrf import NO_STORE, SECURITY_HEADERS
+
+        response.headers["Cache-Control"] = NO_STORE
+        for name, value in SECURITY_HEADERS.items():
+            response.headers[name] = value
+        return response
+    return PlainTextResponse("Internal Server Error", status_code=500)

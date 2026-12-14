@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from html.parser import HTMLParser
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 from starlette.requests import Request
@@ -19,6 +20,7 @@ from driftsniff.config import Settings
 from driftsniff.db.engine import Database
 from driftsniff.main import create_app
 from driftsniff.web.auth import SESSION_COOKIE, AuthService, make_password_hasher
+from driftsniff.web.csrf import NO_STORE, SECURITY_HEADERS
 from driftsniff.web.pages import sign_in_target, throttled_error, wants_html
 
 ORIGIN = "http://testserver"
@@ -144,6 +146,15 @@ def test_sign_in_target_keeps_a_local_next_and_prefers_setup() -> None:
     assert sign_in_target("https://evil.example/", admin_exists=True) == "/login"
     assert sign_in_target("//evil.example", admin_exists=True) == "/login"
     assert sign_in_target("/changes", admin_exists=False) == "/setup"
+
+
+def test_sign_in_target_drops_the_address_of_a_form_post() -> None:
+    # a form post cannot be sent back to: its address answers only to that form (405), so
+    # signing in lands on the start page instead of on a refusal
+    assert sign_in_target("/changes/7873/notes", admin_exists=True, method="POST") == "/login"
+    assert sign_in_target("/preferences/density", admin_exists=True, method="post") == "/login"
+    assert sign_in_target("/changes/7873/notes", admin_exists=True, method="PUT") == "/login"
+    assert sign_in_target("/changes/7873/notes", admin_exists=True, method="HEAD") != "/login"
 
 
 def test_throttled_error_names_the_wait() -> None:
@@ -352,6 +363,77 @@ def test_sign_out_confirms_on_the_sign_in_page(client: TestClient, auth: AuthSer
 
 
 # ---- status pages ----------------------------------------------------------------------------
+
+
+def test_a_form_post_without_a_session_signs_in_at_the_start_page_not_at_the_form(
+    client: TestClient, auth: AuthService
+) -> None:
+    # the session ended while the form was open: the post meets 401 and signs in without the
+    # form address in next, which would answer 405 after signing in and lose the page
+    complete_setup(client, auth)
+    client.cookies.clear()
+    response = client.post("/preferences/density", data={"density": "compact"}, headers=browser())
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+
+
+def test_a_browser_gets_designed_405_500_and_503_pages(
+    client: TestClient, auth: AuthService
+) -> None:
+    auth.create_user("vera", CORRECT, "viewer")
+    response = client.post("/login", data={"username": "vera", "password": CORRECT})
+    cookie = cookie_of(response)
+    client.cookies.clear()
+    # an address that answers only to a form, opened as a page: the page keeps the Allow header
+    # a 405 must carry, the same one the plain client gets
+    refused = client.get("/logout", headers=browser(cookie))
+    parsed = assert_page(refused, 405)
+    assert "This address cannot be opened" in "".join(parsed.text)
+    assert refused.headers["allow"] == client.get("/logout").headers["allow"] == "POST"
+    # a page whose service is not there (the client is built with auth only)
+    missing = assert_page(client.get("/sources", headers=browser(cookie)), 503)
+    assert "This part is not available" in "".join(missing.text)
+
+
+def boom() -> int:
+    raise RuntimeError("CANARY-a page could not be built")
+
+
+def app_with_boom(auth: AuthService) -> FastAPI:
+    app = create_app(Settings.from_env({"DRIFTSNIFF_BASE_URL": ORIGIN}), auth=auth)
+    app.add_api_route("/boom", boom, methods=["GET"], include_in_schema=False)
+    app.add_api_route("/api/v1/boom", boom, methods=["GET"], include_in_schema=False)
+    return app
+
+
+def test_an_unhandled_error_gives_a_browser_the_500_page_with_the_security_headers(
+    auth: AuthService,
+) -> None:
+    app = app_with_boom(auth)
+    with TestClient(
+        app, base_url=ORIGIN, follow_redirects=False, raise_server_exceptions=False
+    ) as raising:
+        response = raising.get("/boom", headers=browser())
+        broken = assert_page(response, 500)
+        assert "Something went wrong on the server" in "".join(broken.text)
+        # the handler runs outside the hardening middleware, so it sets these itself
+        assert response.headers["cache-control"] == NO_STORE
+        for name, value in SECURITY_HEADERS.items():
+            assert response.headers[name] == value, name
+        assert "CANARY-" not in response.text
+        # every other client, and any API path, gets the application's plain-text 500
+        for answer in (raising.get("/boom"), raising.get("/api/v1/boom", headers=browser())):
+            assert answer.status_code == 500
+            assert answer.headers["content-type"].startswith("text/plain")
+            assert answer.text == "Internal Server Error"
+
+
+def test_an_unhandled_error_still_propagates_so_the_server_logs_it(auth: AuthService) -> None:
+    app = app_with_boom(auth)
+    with TestClient(app, base_url=ORIGIN, follow_redirects=False) as strict:
+        for headers in (browser(), {}):
+            with pytest.raises(RuntimeError, match="a page could not be built"):
+                strict.get("/boom", headers=headers)
 
 
 def test_a_browser_gets_designed_not_found_and_not_allowed_pages(

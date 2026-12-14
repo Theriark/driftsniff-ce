@@ -461,7 +461,7 @@ async def add_enrichment(
     """Append an enrichment to a change. Needs the ``enrich`` scope.
 
     Append only: it never changes the severity or the status. The interface shows it under
-    "External analysis, not verified by the product", as escaped text.
+    "External analysis, not checked by driftsniff", as escaped text.
     """
     media_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if media_type != _JSON_TYPE:
