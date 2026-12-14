@@ -13,7 +13,7 @@
 {% from "components/driftline.html" import drift_line %}
 {% from "components/details.html" import time_tag %}
 {% from "components/charts.html" import posture_ring, trend_chart, bar_list %}
-{% block head %}{% if dashboard.driftlines %}<script type="module" src="{{ static_url('scenes.js') }}"></script>{% endif %}{% endblock %}
+{% block head %}{% if dashboard.driftlines %}<script type="module" src="{{ static_url('scenes.js') }}"></script>{% endif %}<script src="{{ static_url('driftline.js') }}" defer></script>{% endblock %}
 {% block content %}
 {# One timeline entry: text, the named target (a link when it has a page), the tail, the time. #}
 {% macro activity_entry(entry) -%}
@@ -65,8 +65,8 @@
       {% for row in dashboard.attention %}
       <li{% if row.critical %} class="is-critical"{% endif %}>
         {% if row.badge == "severity" %}{{ severity_badge(row.badge_value) }}{% else %}{{ status_badge(row.badge_value, row.badge_text) }}{% endif %}
-        <div class="what"><a href="{{ row.href }}" title="{{ row.title }}">{{ row.title }}</a><span class="where">{{ row.where }}</span></div>
-        <a class="btn btn--small" href="{{ row.action_href }}">{{ row.action_label }}</a>
+        <div class="what"><a href="{{ row.href }}">{{ row.title }}</a><span class="where">{{ row.where }}</span></div>
+        <a class="btn btn--small" href="{{ row.action_href }}">{{ row.action_label }}<span class="visually-hidden">: {{ row.title }}</span></a>
       </li>
       {% endfor %}
     </ul>
@@ -91,15 +91,15 @@
       <h2 id="lab-h" class="scene__title">Your lab</h2>
       <p class="scene__lead">Your sources as a lab: each device is a source. Its status lights show its worst open change (red critical, orange high, amber medium, blue low), green when nothing is open and dark when the source is failing or stale.</p>
       </div>
-      <button type="button" class="btn btn--small scene__toggle" hidden>Hide the 3D view</button>
+      <button type="button" class="btn btn--small scene__toggle" hidden aria-controls="lab-stage">3D view</button>
     </div>
-    <div class="scene__stage"></div>
+    <div class="scene__stage" id="lab-stage"></div>
     <div class="scene__tools" hidden>
       <button type="button" class="btn btn--small scene__turn-left">Turn left</button>
       <button type="button" class="btn btn--small scene__turn-right">Turn right</button>
       <button type="button" class="btn btn--small scene__reset">Reset view</button>
     </div>
-    <p class="scene__detail" aria-live="polite"></p>
+    <p class="scene__detail"><span class="scene__state" aria-live="polite"></span><span class="scene__hover" aria-live="off"></span></p>
   </div>
 </section>
 

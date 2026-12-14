@@ -74,7 +74,7 @@
       <div class="choice-grid">
         {% for resource in resources %}
         <div class="check">
-          <input id="res-{{ resource.name }}" name="resource" type="checkbox" value="{{ resource.name }}"{% if resource.checked %} checked{% endif %}>
+          <input id="res-{{ resource.name }}" name="resource" type="checkbox" value="{{ resource.name }}"{% if resource.checked %} checked{% endif %}{% if errors.get('resources') %} aria-invalid="true"{% endif %}>
           <label for="res-{{ resource.name }}">{{ resource.label }}</label>
         </div>
         {% endfor %}
@@ -85,7 +85,7 @@
 
   <section class="card form-card" id="tls" aria-labelledby="sec-tls">
     <h2 id="sec-tls">Certificate checks</h2>
-    <fieldset class="choices tls-modes">
+    <fieldset class="choices tls-modes"{% if errors.get('tls_mode') %} aria-describedby="tls-mode-error"{% endif %}>
       <legend>TLS mode</legend>
       {% for mode, label in tls_modes %}
       <div class="choice{% if mode == 'insecure' %} choice--risk{% endif %}">
@@ -112,8 +112,8 @@
         {% endif %}
       </div>
       {% endfor %}
+      {% if errors.get("tls_mode") %}<span class="error" id="tls-mode-error">{{ errors["tls_mode"] }}</span>{% endif %}
     </fieldset>
-    {% if errors.get("tls_mode") %}<span class="error">{{ errors["tls_mode"] }}</span>{% endif %}
   </section>
   {% endif %}
 

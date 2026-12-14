@@ -65,7 +65,7 @@
       <form class="objects__search" method="get" action="/configuration/{{ view.source.id }}" role="search" aria-label="Search {{ resource_label(view.selected_resource) | lower }}" hx-get="/configuration/{{ view.source.id }}" hx-target="#config-browser" hx-select="#config-browser" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#config-browser">
         <input type="hidden" name="resource" value="{{ view.selected_resource }}">
         {% if reading %}<input type="hidden" name="snapshot" value="{{ reading }}">{% endif %}
-        {{ search_box("config-q", "q", "Search names, keys, field paths and shown values", value=view.search, placeholder="Search this resource") }}
+        {{ search_box("config-q", "q", "Search this resource: names, keys, field paths and shown values", value=view.search, placeholder="Search this resource") }}
         <button class="btn" type="submit">Search</button>
       </form>
     </div>

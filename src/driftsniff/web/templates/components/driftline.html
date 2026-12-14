@@ -13,6 +13,7 @@
    scroller itself takes the keyboard focus (axe scrollable-region-focusable). #}
 {% macro drift_line(name, checks, id_prefix, href="", meta="", short=false, data=none) %}
 {% set marks = drift_marks(checks) %}
+{% set failed = marks | selectattr("kind", "equalto", "failed") | list | length %}
 {% set width = drift_width %}
 {% set linked = marks | selectattr("kind", "equalto", "change") | list | length > 0 %}
 <div class="driftline{% if short %} driftline--short{% endif %}"{% if data %}{% for key, value in data.items() %} data-{{ key }}="{{ value }}"{% endfor %}{% endif %}>
@@ -23,7 +24,7 @@
   <div class="driftline__strip"{% if not linked %} tabindex="0" role="group" aria-labelledby="{{ id_prefix }}-t"{% endif %}>
     <svg viewBox="0 0 {{ width }} {{ drift_height }}" role="{{ 'group' if linked else 'img' }}" aria-labelledby="{{ id_prefix }}-t {{ id_prefix }}-d">
       <title id="{{ id_prefix }}-t">Drift line of {{ name }}, last 30 days</title>
-      <desc id="{{ id_prefix }}-d">{{ checks | length }} checks. A thin tick is a check without change, a taller shape a check with changes, a hollow tick a failed or partial run.</desc>
+      <desc id="{{ id_prefix }}-d">{{ checks | length }} checks{% if failed %}, {{ failed }} failed or partial{% endif %}. A thin tick is a check without change, a taller shape a check with changes, a hollow tick a failed or partial run.</desc>
       <line class="axis" x1="0" y1="30" x2="{{ width }}" y2="30"/>
       {% for mark in marks %}
       {% if mark.kind == "ok" %}
@@ -40,5 +41,6 @@
     </svg>
     <div class="driftline__axis"><span>30 days ago</span><span>today</span></div>
   </div>
+  <p class="driftline__caption" hidden></p>
 </div>
 {%- endmacro %}

@@ -25,7 +25,7 @@
 {{ page_header("Changes", "Every detected change with its severity, rule and status. A muted path is hidden here but still stored.") }}
 
 <form class="filter-bar filter-bar--changes" method="get" action="/changes" role="search" aria-label="Filter changes">
-  {{ search_box("q", "q", "Search the summary and object names", value=filters.search, placeholder="Search changes") }}
+  {{ search_box("q", "q", "Search changes: summary and object names", value=filters.search, placeholder="Search changes") }}
   <details class="filter-more">
     <summary class="btn btn--quiet filter-more__toggle"><svg class="filter-more__chevron" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Filters{% if panel_count %} <span class="filter-more__count">{{ panel_count }}<span class="visually-hidden"> in use</span></span>{% endif %}</summary>
     <div class="filter-more__body">
@@ -69,7 +69,8 @@
   </p>
   {{ density_switch(shell.density, shell.path, shell.csrf_token) }}
 </div>
-<section class="card card--flush" aria-labelledby="changes-cap">
+<section class="card card--flush" aria-labelledby="changes-list-h">
+  <h2 id="changes-list-h" class="visually-hidden">The change list</h2>
   {% if listing.rows %}
   {% call data_table("Detected changes", [
       {"label": "Severity", "sort_href": sort_hrefs.severity, "sort_dir": "descending" if filters.sort == "severity" else none},
@@ -117,8 +118,10 @@
 
 {% if mutes %}
 <section class="section" aria-labelledby="mutes-h">
+  <h2 id="mutes-h">Muted paths, {{ mutes | length }}</h2>
   <details class="card mutes">
-    <summary><h2 id="mutes-h">Muted paths, {{ mutes | length }}</h2><span class="hint">A mute hides a path from this list for every source of its resource type; the items stay stored with their severity, and a critical item is never hidden.</span></summary>
+    <summary>Show the muted paths</summary>
+    <p class="hint">A mute hides a path from this list for every source of its resource type; the items stay stored with their severity, and a critical item is never hidden.</p>
     <div class="table-wrap">
       <table class="data-table">
         <caption class="visually-hidden">Muted paths</caption>
@@ -143,7 +146,7 @@
               <form method="post" action="/mutes/{{ mute.id }}/remove">
                 <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
                 <input type="hidden" name="next" value="{{ shell.path }}">
-                <button class="btn btn--small" type="submit">Unmute</button>
+                <button class="btn btn--small" type="submit">Unmute<span class="visually-hidden"> {{ mute.path_pattern }}</span></button>
               </form>
             </td>
             {% endif %}

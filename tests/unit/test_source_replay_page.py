@@ -16,6 +16,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -214,6 +215,22 @@ def test_the_3d_replay_is_a_hidden_block_that_loads_its_module(site: Site) -> No
     block = text.split('id="replay-scene"', 1)[1].split('<p class="scene__detail"', 1)[0]
     for part in ("scene__toggle", "scene__stage", "scene__turn-right", "scene__reset"):
         assert part in block
+    # the button keeps one name and carries its state over the stage; the caption line is two
+    # regions: state words are announced, hover words are not
+    assert 'aria-controls="replay-stage">3D view</button>' in block
+    assert '<div class="scene__stage" id="replay-stage"></div>' in block
+    assert '<span class="scene__state" aria-live="polite"></span>' in text
+    # the Play button says its state once: the label changes, aria-pressed is gone
+    (play,) = re.findall(r'<button class="btn btn--small replay-play"[^>]*>', text)
+    assert "aria-pressed" not in play
+    replay_js = (
+        Path(__file__).resolve().parents[2] / "src/driftsniff/web/static/replay.js"
+    ).read_text(encoding="utf-8")
+    assert 'setAttribute("aria-pressed"' not in replay_js
+    # the drift line caption script runs on this page too
+    assert (
+        f'<script src="{static_url("driftline.js")}" defer></script>' in text.split("</head>", 1)[0]
+    )
     # the scene reads the cells and the cursor of the map, and the source's type for its device
     assert "data-replay-cursor" in text and 'data-counts="' in text
     section = re.search(r'<section class="jump-target replay"[^>]*>', text)

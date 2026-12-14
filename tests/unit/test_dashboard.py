@@ -1366,6 +1366,27 @@ def test_the_lab_is_a_hidden_block_and_each_drift_line_carries_its_source(
     assert block.startswith(' data-scene="lab" hidden>')
     for part in ("scene__toggle", "scene__stage", "scene__turn-left", "scene__reset"):
         assert part in block
+    # the button keeps one name and carries its state: expanded or collapsed, over the stage
+    assert 'aria-controls="lab-stage">3D view</button>' in block
+    assert '<div class="scene__stage" id="lab-stage"></div>' in block
+    # the caption line is two regions: state words are announced, hover words are not
+    assert '<span class="scene__state" aria-live="polite"></span>' in block
+    assert '<span class="scene__hover" aria-live="off"></span>' in block
+    # the caption script of the drift lines runs on this page
+    assert f'<script src="{static_url("driftline.js")}" defer></script>' in head
+    # the script half of the 3D button: show() and hide() carry the state, not the name
+    scenes_js = (
+        Path(__file__).resolve().parents[2] / "src/driftsniff/web/static/scenes.js"
+    ).read_text(encoding="utf-8")
+    assert 'toggle.setAttribute("aria-expanded", "true");' in scenes_js
+    assert 'toggle.setAttribute("aria-expanded", "false");' in scenes_js
+    assert 'toggle.textContent = "Hide the 3D view";' not in scenes_js
+    # and the caption script writes the mark's words on pointer and focus alike
+    driftline_js = (
+        Path(__file__).resolve().parents[2] / "src/driftsniff/web/static/driftline.js"
+    ).read_text(encoding="utf-8")
+    assert '"pointerover"' in driftline_js and '"focusin"' in driftline_js
+    assert "driftline__caption" in driftline_js
     # every drift line row says what the lab draws: type, open items, worst open, health
     rows = {row.name: row for row in service.load().driftlines}
     lab = rows["lab-controller"]

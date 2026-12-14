@@ -43,6 +43,7 @@ from driftsniff.sources.service import SourceService
 from driftsniff.web.auth import SESSION_COOKIE, AuthService, make_password_hasher
 from driftsniff.web.routes_sources import PUSH_NOTICES, OnceKeys, parse_form
 from driftsniff.web.source_pages import SourcePages
+from driftsniff.web.templating import static_url
 
 ORIGIN = "http://testserver"
 MASTER = MasterKey(bytes(range(32)))
@@ -485,6 +486,11 @@ def test_the_list_shows_status_flags_last_check_version_and_drift_line(world: Wo
     assert "/sources/new" not in hrefs  # a viewer cannot add
     strips = [svg for svg in parsed.find("svg") if svg.get("role") in ("img", "group")]
     assert len(strips) == 3  # the two sources and the push source of the store fixture
+    # the drift line caption script runs on this page, as on the dashboard and a source page
+    assert (
+        f'<script src="{static_url("driftline.js")}" defer></script>'
+        in world.get("/sources").text.split("</head>", 1)[0]
+    )
     admin = assert_page(world.get("/sources"))
     assert {"class": "btn btn--primary", "href": "/sources/new"} in admin.find("a")
     listed = world.get("/sources", html=False).json()["sources"]
@@ -615,11 +621,27 @@ def test_form_errors_are_marked_on_their_fields_and_nothing_is_stored(world: Wor
     invalid = {a.get("name") for a in parsed.find("input") if a.get("aria-invalid") == "true"}
     assert {"name", "base_url", "credential", "interval_minutes", "tls_pin"} <= invalid
     assert "Turn on at least one resource." in parsed.joined()
+    # the resource checkboxes mark themselves and their group error is named and inside the
+    # fieldset; a radio-group error is linked the same way
+    boxes = [a for a in parsed.find("input") if a.get("name") == "resource"]
+    assert boxes and all(a.get("aria-invalid") == "true" for a in boxes)
+    assert 'aria-describedby="resources-help resources-error"' in response.text
+    assert (
+        '<span class="error" id="resources-error">Turn on at least one resource.</span>'
+        in response.text
+    )
     assert count_rows(world.store) == before
     xo = world.post(
         "/sources/new", unifi_form(type="xo", name="pool", credential_expires_on="31/12/2026")
     )
     assert "Enter the date as YYYY-MM-DD." in assert_page(xo, 422).joined()
+    # the TLS radio group is linked to its error the same way, and the error sits in the group
+    bogus = world.post("/sources/new", unifi_form(tls_mode="bogus"))
+    assert_page(bogus, 422)
+    assert 'aria-describedby="tls-mode-error"' in bogus.text
+    assert '<span class="error" id="tls-mode-error">Choose one of the four TLS modes.</span>' in (
+        bogus.text
+    )
     unknown = world.post("/sources/new", unifi_form(type="ldap"))
     assert unknown.status_code == 422
 

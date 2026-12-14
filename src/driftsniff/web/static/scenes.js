@@ -416,7 +416,7 @@ function buildStage(THREE, root, spec, data, options) {
     (event) => {
       event.preventDefault();
       lost = true;
-      options.say(WORDS.lost);
+      options.say(WORDS.lost, true);
     },
     { signal }
   );
@@ -1187,8 +1187,14 @@ async function start(root) {
   const toggle = root.querySelector(".scene__toggle");
   const tools = root.querySelector(".scene__tools");
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const say = (text) => {
-    detail.textContent = text;
+  // The line under the stage says two kinds of things: the name of the device under the
+  // pointer (written often, never announced: a moving mouse would talk over the user) and
+  // state messages (announced once, politely). Two spans, two live rules.
+  const say = (text, announce) => {
+    const state = detail.querySelector(".scene__state");
+    const hover = detail.querySelector(".scene__hover");
+    (announce ? state : hover).textContent = text;
+    (announce ? hover : state).textContent = "";
   };
   const options = { say, view: data.view, reducedMotion: () => motion.matches };
   let built = null;
@@ -1197,7 +1203,7 @@ async function start(root) {
 
   async function show() {
     root.classList.remove("is-closed");
-    toggle.textContent = "Hide the 3D view";
+    toggle.setAttribute("aria-expanded", "true");
     if (!library || !options.addons) {
       try {
         library = library || (await import(THREE_URL));
@@ -1206,7 +1212,7 @@ async function start(root) {
         const modules = await Promise.all(names.map((name) => import(ADDON_URLS[name])));
         options.addons = Object.fromEntries(names.map((name, i) => [name, modules[i][name]]));
       } catch (error) {
-        say(WORDS.noModule);
+        say(WORDS.noModule, true);
         return;
       }
     }
@@ -1222,7 +1228,7 @@ async function start(root) {
     } catch (error) {
       root.querySelectorAll(".scene__stage canvas").forEach((canvas) => canvas.remove());
       built = null;
-      say(WORDS.noWebGL);
+      say(WORDS.noWebGL, true);
       return;
     }
     tools.hidden = false;
@@ -1237,8 +1243,8 @@ async function start(root) {
     root.classList.add("is-closed");
     root.setAttribute("data-scene-state", "closed");
     tools.hidden = true;
-    toggle.textContent = "Show the 3D view";
-    say(WORDS.closed);
+    toggle.setAttribute("aria-expanded", "false");
+    say(WORDS.closed, true);
   }
 
   toggle.addEventListener("click", () => {

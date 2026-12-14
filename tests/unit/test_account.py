@@ -1,6 +1,7 @@
 """The Account page: shown name, picture, password and theme of the signed-in user."""
 
 import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -69,6 +70,17 @@ def test_the_page_shows_the_three_cards_and_the_menu_links_to_it(
     # the picture form shows only with script; no password is ever filled back in
     assert "data-account-picture" in page.text and "hidden" in page.text
     assert CORRECT not in page.text
+    # its errors announce (role="alert") and a status line says the upload is running,
+    # because focus stays on the button and a screen reader would otherwise hear nothing
+    assert (
+        '<span class="error" id="picture-error" role="alert" data-account-picture-error'
+        in page.text
+    )
+    assert '<span class="quiet" role="status" data-account-picture-status hidden>' in page.text
+    js = (Path(__file__).resolve().parents[2] / "src/driftsniff/web/static/account.js").read_text(
+        encoding="utf-8"
+    )
+    assert '"Uploading the picture…"' in js
 
 
 def test_a_name_is_saved_shown_in_the_sidebar_and_audited_without_its_value(
@@ -97,6 +109,9 @@ def test_a_name_too_long_or_with_control_characters_is_refused(
         response = client.post("/account/name", data={"display_name": value}, headers=headers)
         assert response.status_code == 422
         assert "The name was not saved" in response.text
+        # the banner carries the title only: the message is said once, by the field
+        # (the field renders the message with a capital and a full stop)
+        assert response.text.count("The name must") == 1
 
 
 def test_the_password_changes_and_every_other_session_ends(

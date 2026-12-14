@@ -19,7 +19,7 @@
 
 {# A time: relative words in the text, the exact UTC time in the title and the datetime. #}
 {% macro time_tag(when, now) %}
-<time datetime="{{ iso_utc(when) }}" title="{{ utc_label(when) }}">{{ relative_time(when, now) }}</time>
+<time datetime="{{ iso_utc(when) }}" title="{{ utc_label(when) }}">{{ relative_time(when, now) }}<span class="visually-hidden"> ({{ utc_label(when) }})</span></time>
 {%- endmacro %}
 
 {# The tab strip under a summary head: the parts of one thing, as

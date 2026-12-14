@@ -833,7 +833,8 @@ def test_definition_list_disclosure_and_time() -> None:
     time_tag = component("details.html", "time_tag")
     when = NOW - timedelta(hours=2)
     assert time_tag(when, NOW) == (
-        '<time datetime="2026-10-22T06:00:00Z" title="2026-10-22 06:00:00 UTC">2 hours ago</time>'
+        '<time datetime="2026-10-22T06:00:00Z" title="2026-10-22 06:00:00 UTC">'
+        '2 hours ago<span class="visually-hidden"> (2026-10-22 06:00:00 UTC)</span></time>'
     )
 
 
@@ -858,6 +859,10 @@ def test_drift_line_draws_every_check_kind_and_describes_itself() -> None:
     assert "to &lt;b&gt;x&lt;/b&gt;" in text
     assert "30 days ago" in text and "today" in text
     assert {"class": "driftline__name", "href": "/sources/1"} in parsed.find("a")
+    # the description counts the failed checks, and the caption line waits under the strip for
+    # the words of the mark under the pointer or the focus (driftline.js writes them)
+    assert "6 checks, 1 failed or partial." in text
+    assert parsed.find("p") == [{"class": "driftline__caption", "hidden": None}]
     short = drift("lab-controller", CHECKS, "dl2", short=True)
     assert "driftline driftline--short" in short and "driftline__name" not in short
 
@@ -1066,3 +1071,40 @@ def test_the_tab_order_of_the_top_bar_follows_its_visual_order() -> None:
     assert "order: 2;" in toggle
     account = tablet.split(".sidebar .user-menu {\n", 1)[1].split("}", 1)[0]
     assert "order: 3;" in account
+
+
+def test_the_probe_result_keeps_its_live_region_in_the_tree() -> None:
+    # the polite region was display:none until the first
+    # answer arrived, so a screen reader never announced the answer; the empty region is now
+    # hidden but present, so it exists before the swap
+    css = (TEMPLATES_DIR.parent / "static" / "app.css").read_text(encoding="utf-8")
+    block = css.split(".probe-result:empty {\n", 1)[1].split("}", 1)[0]
+    assert "display: none" not in block and "height: 0;" in block
+
+
+def test_the_search_labels_begin_with_their_visible_placeholder() -> None:
+    # the visible words (the placeholder) were not the
+    # start of the accessible name, so speech input could not reach the field (WCAG 2.5.3);
+    # the shell search is named in test_the_top_bar_searches..., here the two filter searches
+    forms = component("forms.html", "search_box")
+    assert "Search changes: summary and object names" in forms(
+        "q", "q", "Search changes: summary and object names", placeholder="Search changes"
+    )
+    assert "Search this resource: names, keys, field paths" in forms(
+        "config-q",
+        "q",
+        "Search this resource: names, keys, field paths and shown values",
+        placeholder="Search this resource",
+    )
+
+
+def test_the_bar_list_links_carry_no_title_that_repeats_their_text() -> None:
+    # a title equal to the link text is read twice by some screen readers, and its hover
+    # tooltip says nothing new
+    bars = component("charts.html", "bar_list")
+    rows = [
+        {"label": "Branch office gateway", "href": "/sources/1", "count": 3, "width_class": "w-10"}
+    ]
+    text = bars(rows, "By source")
+    assert '<a href="/sources/1">Branch office gateway</a>' in text
+    assert 'title="' not in text

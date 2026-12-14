@@ -5,9 +5,14 @@
 document.querySelectorAll("[data-account-picture]").forEach((form) => {
   const input = form.querySelector('input[type="file"]');
   const error = form.querySelector("[data-account-picture-error]");
+  const status = form.querySelector("[data-account-picture-status]");
   const button = form.querySelector('button[type="submit"]');
   const max = Number(form.getAttribute("data-max-bytes"));
   const say = (text) => {
+    if (text) {
+      status.hidden = true;
+      status.textContent = "";
+    }
     error.textContent = text;
     error.hidden = !text;
     input.setAttribute("aria-invalid", text ? "true" : "false");
@@ -33,6 +38,8 @@ document.querySelectorAll("[data-account-picture]").forEach((form) => {
     }
     say("");
     button.disabled = true;
+    status.textContent = "Uploading the picture…";
+    status.hidden = false;
     try {
       const response = await fetch(form.action, {
         method: "POST",
@@ -52,6 +59,8 @@ document.querySelectorAll("[data-account-picture]").forEach((form) => {
     } catch (failure) {
       say("The picture was not saved: the connection failed. Try again.");
     }
+    status.hidden = true;
+    status.textContent = "";
     button.disabled = false;
   });
 });
