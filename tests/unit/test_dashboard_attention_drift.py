@@ -94,14 +94,25 @@ def _row(title: str, **overrides: object) -> SimpleNamespace:
     return SimpleNamespace(**values)
 
 
-def test_an_attention_title_carries_its_full_text_as_a_title() -> None:
+def test_an_attention_title_is_its_own_text_and_the_action_names_its_row() -> None:
+    # the title attribute repeated the link text, so some screen readers said it twice and the
+    # hover tooltip said nothing new; the action link now carries the row title as hidden words
     long = "DEV-FIXTURE synthetic: nothing pushed for 11 hours, expected every 300 seconds"
     hostile = 'pilot "<b>" & co'
     status = _row(hostile, badge="status", badge_value="open", badge_text="Nothing pushed yet")
     parser = _Links()
     parser.feed(_attention_list([_row(long), status]))
-    titles = [(attrs.get("title"), text) for attrs, text in parser.links if attrs.get("title")]
-    assert titles == [(long, long), (hostile, hostile)]
+    plain = [(attrs.get("title"), text) for attrs, text in parser.links if attrs.get("title")]
+    assert plain == []  # no title repeats its link's text any more
+    actions = [
+        (text, attrs.get("href"))
+        for attrs, text in parser.links
+        if attrs.get("class") == "btn btn--small"
+    ]
+    assert actions == [
+        ("Review: " + long, "/changes/7"),
+        ("Review: " + hostile, "/changes/7"),
+    ]
 
 
 def test_the_attention_rows_share_the_columns_of_the_list() -> None:

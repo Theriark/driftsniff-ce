@@ -61,7 +61,7 @@
     <div class="replay-controls" data-replay-controls hidden>
       <div class="replay-buttons" role="group" aria-label="Replay">
         <button class="btn btn--small" type="button" data-replay-step="-1"><svg class="replay-back" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Previous day</button>
-        <button class="btn btn--small replay-play" type="button" data-replay-play aria-pressed="false">Play</button>
+        <button class="btn btn--small replay-play" type="button" data-replay-play>Play</button>
         <button class="btn btn--small" type="button" data-replay-step="1">Next day<svg width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg></button>
       </div>
       <div class="replay-scrub">
@@ -78,15 +78,15 @@
     <div class="scene scene--inset" id="replay-scene" data-scene="replay" hidden>
       <div class="scene__bar">
         <p class="scene__lead">The replay's day in 3D: this source's device, with every resource type that changed that day rising out of it as a card, larger with more change items, its stripe in the colour of its worst one; the device's lights show the day's worst change. Previous day, Next day, Play and the slider move it.</p>
-        <button type="button" class="btn btn--small scene__toggle" hidden>Hide the 3D view</button>
+        <button type="button" class="btn btn--small scene__toggle" hidden aria-controls="replay-stage">3D view</button>
       </div>
-      <div class="scene__stage"></div>
+      <div class="scene__stage" id="replay-stage"></div>
       <div class="scene__tools" hidden>
         <button type="button" class="btn btn--small scene__turn-left">Turn left</button>
         <button type="button" class="btn btn--small scene__turn-right">Turn right</button>
         <button type="button" class="btn btn--small scene__reset">Reset view</button>
       </div>
-      <p class="scene__detail" aria-live="polite"></p>
+      <p class="scene__detail"><span class="scene__state" aria-live="polite"></span><span class="scene__hover" aria-live="off"></span></p>
     </div>
 
     {# The names of the rows are a drawing of their own beside the scrolling cells, so a narrow

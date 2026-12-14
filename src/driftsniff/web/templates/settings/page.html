@@ -199,7 +199,7 @@
         <div class="settings-checks">
           {% for scope in token_scopes %}
           <div class="check">
-            <input id="token-scope-{{ scope }}" name="scopes" type="checkbox" value="{{ scope }}"{% if scope in chosen %} checked{% endif %}>
+            <input id="token-scope-{{ scope }}" name="scopes" type="checkbox" value="{{ scope }}"{% if scope in chosen %} checked{% endif %}{% if token_errors.get('scopes') %} aria-invalid="true"{% endif %}>
             <label for="token-scope-{{ scope }}">{{ scope | capitalize }}</label>
           </div>
           {% endfor %}
@@ -267,7 +267,7 @@
   <form class="settings-form" method="post" action="/notifications/channel" novalidate aria-labelledby="channel-h">
     <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
     <h3 id="channel-h">{{ "Change the channel" if channel else "Set a channel" }}</h3>
-    <fieldset class="choices channel-types">
+    <fieldset class="choices channel-types"{% if ch_errors.get('type') %} aria-describedby="ch-type-error"{% endif %}>
       <legend>Send through</legend>
       <div class="choice">
         <input id="ch-type-webhook" name="type" type="radio" value="webhook"{% if ch_type == "webhook" %} checked{% endif %} aria-describedby="ch-type-webhook-help">
@@ -301,8 +301,8 @@
           {{ text_field("ch-password", "password", "Password", type="password", help="Leave empty to keep the stored password for the same login.", error=ch_errors.get("password", ""), autocomplete="new-password") }}
         </div>
       </div>
+      {% if ch_errors.get("type") %}<span class="error" id="ch-type-error">{{ ch_errors["type"] }}</span>{% endif %}
     </fieldset>
-    {% if ch_errors.get("type") %}<p class="error">{{ ch_errors["type"] }}</p>{% endif %}
     <div class="settings-form__fields">
       {% set floor = ch_values.get("min_severity") or (channel.min_severity if channel else "high") %}
       <div class="field">

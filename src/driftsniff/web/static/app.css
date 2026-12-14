@@ -1457,6 +1457,13 @@ textarea.input {
   outline: none;
 }
 
+/* the caption of the strip: the words of the mark under the pointer or the focus, written by
+   driftline.js; a mark's text otherwise lives only in a hover tooltip */
+.driftline__caption {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-14);
+}
+
 .driftline--short {
   grid-template-columns: 1fr;
 }
@@ -3058,7 +3065,10 @@ textarea.input {
 }
 
 .probe-result:empty {
-  display: none;
+  /* hidden but present, so the polite live region exists before the first answer arrives
+     and a screen reader announces the answer */
+  height: 0;
+  overflow: hidden;
 }
 
 /* ---- additions (change list and change detail) -------------------------------- */

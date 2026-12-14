@@ -64,7 +64,7 @@ From the top:
   status lights show its worst open change (red critical, orange high, amber medium, blue low),
   green when nothing is open, and dark when the source is failing or stale. Point at a device to
   read it and select it to open the source;
-  turn the lab with Turn left, Turn right or a drag, and Reset view brings it back. Hide the 3D view puts it away in this browser
+  turn the lab with Turn left, Turn right or a drag, and Reset view brings it back. The 3D view button puts the view away in this browser
   until you show it again. A browser without WebGL 2 shows only the drift lines.
 - **Drift line, last 30 days.** One strip per source, today at the right end. A thin tick is a check
   with no change, a hollow tick a failed or partial check, and a coloured shape a change in the

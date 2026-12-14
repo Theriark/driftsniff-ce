@@ -615,6 +615,15 @@ def test_form_errors_are_marked_on_their_fields_and_nothing_is_stored(world: Wor
     invalid = {a.get("name") for a in parsed.find("input") if a.get("aria-invalid") == "true"}
     assert {"name", "base_url", "credential", "interval_minutes", "tls_pin"} <= invalid
     assert "Turn on at least one resource." in parsed.joined()
+    # the resource checkboxes mark themselves and their group error is named and inside the
+    # fieldset; a radio-group error is linked the same way (found by the accessibility review)
+    boxes = [a for a in parsed.find("input") if a.get("name") == "resource"]
+    assert boxes and all(a.get("aria-invalid") == "true" for a in boxes)
+    assert 'aria-describedby="resources-help resources-error"' in response.text
+    assert (
+        '<span class="error" id="resources-error">Turn on at least one resource.</span>'
+        in response.text
+    )
     assert count_rows(world.store) == before
     xo = world.post(
         "/sources/new", unifi_form(type="xo", name="pool", credential_expires_on="31/12/2026")

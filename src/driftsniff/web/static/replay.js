@@ -174,7 +174,6 @@
         window.clearInterval(timer);
         timer = null;
       }
-      play.setAttribute("aria-pressed", "false");
       play.textContent = "Play";
       panel.setAttribute("aria-live", "polite");
     }
@@ -188,7 +187,6 @@
       }
       // while the days run, the panel is not read out on every step; it is again on pause
       panel.setAttribute("aria-live", "off");
-      play.setAttribute("aria-pressed", "true");
       play.textContent = "Pause";
       timer = window.setInterval(function () {
         if (cursor >= days - 1) {

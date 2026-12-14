@@ -10,6 +10,7 @@
 {% from "components/forms.html" import select_field %}
 {% from "components/driftline.html" import drift_line %}
 {% from "components/details.html" import time_tag %}
+{% block head %}<script src="{{ static_url('driftline.js') }}" defer></script>{% endblock %}
 {% block banners %}
 {% if notice %}<div class="page-banner">{{ success_banner(notice[0], notice[1]) }}</div>{% endif %}
 {% endblock %}

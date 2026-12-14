@@ -160,6 +160,37 @@ def trend() -> SimpleNamespace:
     return SimpleNamespace(grid=grid, bars=[bar], days=[day], description="1 item on 24 Oct.")
 
 
+def test_the_posture_links_speak_in_words() -> None:
+    # found by the accessibility review: each posture link read as three fragments with no
+    # words ("Critical needs a decision now 3"); the visible fragments are now hidden from
+    # assistive technology and a full sentence names the link instead
+    posture = SimpleNamespace(
+        total=3,
+        counts=[
+            SimpleNamespace(
+                severity="critical",
+                label="Critical",
+                count=3,
+                share="needs a decision now",
+                href="/changes?status=open&severity=critical",
+            )
+        ],
+        segments=[],
+        description="3 open changes.",
+    )
+    html = render_macro(
+        '{% from "components/charts.html" import posture_ring %}'
+        "{{ posture_ring(posture, 'posture') }}",
+        posture=posture,
+    )
+    tree = parse(html)
+    (link,) = [a for a in tree.find("a") if a.get("href", "").startswith("/changes")]
+    assert link.get("aria-hidden") is None  # the link itself stays in the tree
+    hidden = [s for s in tree.find("span") if s.get("class") == "visually-hidden"]
+    assert hidden, html  # the sentence is there, as the link's accessible name
+    assert 'aria-hidden="true"' in html and "3 open critical changes, needs a decision now" in html
+
+
 def test_the_trend_chart_scroller_is_a_focusable_group_named_by_the_chart_title() -> None:
     tree = parse(
         render_macro(

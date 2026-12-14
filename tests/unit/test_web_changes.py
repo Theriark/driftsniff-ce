@@ -715,6 +715,11 @@ def test_a_mute_hides_the_change_from_the_list_and_an_unmute_shows_it_again(
     assert change_links(html) == []
     assert "1 change hidden by mutes" in listing.joined()
     assert "Muted paths, 1" in listing.joined() and "lab noise" in listing.joined()
+    # the heading is outside the disclosure, so it is a heading and not part of the button;
+    # the summary is short and the Unmute button names the path it removes
+    assert '<h2 id="mutes-h">Muted paths, 1</h2>' in html
+    assert ">Show the muted paths</summary>" in html
+    assert 'Unmute<span class="visually-hidden"> tlsVerify</span>' in html
     assert "Servers tlsVerify" in listing.joined()
     html, included = page(world, "/changes?muted=1")
     assert change_links(html) == [event_id]
@@ -813,3 +818,11 @@ def test_without_the_service_the_pages_answer_503(store: Database) -> None:
         assert world.get("/changes", html=False).status_code == 503
         assert world.get("/changes/1", html=False).status_code == 503
         assert world.post("/changes/1/notes", json={"note": "x"}, html=False).status_code == 503
+
+
+def test_the_search_fields_begin_with_their_visible_words(world: World) -> None:
+    # found by the accessibility review (WCAG 2.5.3): the label began with words the user
+    # cannot see, so saying "Search changes" did not reach the field
+    html, _parsed = page(world, "/changes")
+    assert 'for="q">Search changes: summary and object names</label>' in html
+    assert 'placeholder="Search changes"' in html

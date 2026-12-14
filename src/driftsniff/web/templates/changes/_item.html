@@ -44,7 +44,7 @@
   {% if can_operate and not item.muted %}
   {% if refusal is none %}
   <details class="disclosure item__mute">
-    <summary>Mute this path</summary>
+    <summary>Mute this path<span class="visually-hidden"> ({{ item_summary(item) }})</span></summary>
     <form method="post" action="/changes/items/{{ item.id }}/mute" class="form-row">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="event" value="{{ event_id }}">

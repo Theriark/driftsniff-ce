@@ -35,7 +35,7 @@
   <form class="settings-form" method="post" action="/account/name" novalidate aria-labelledby="name-h">
     <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
     <h3 id="name-h" class="visually-hidden">Display name</h3>
-    {% if errors.get("name") %}<div class="page-banner" tabindex="-1" autofocus>{{ banner("error", "The name was not saved", errors.get("name")) }}</div>{% endif %}
+    {% if errors.get("name") %}<div class="page-banner" tabindex="-1" autofocus>{{ banner("error", "The name was not saved") }}</div>{% endif %}
     <div class="settings-form__fields">
       {{ text_field("display-name", "display_name", "Display name", value=name_value, help="Shown in the sidebar. Empty shows your user name. At most " ~ max_name ~ " characters.", error=errors.get("name", ""), autocomplete="name") }}
     </div>
@@ -48,9 +48,9 @@
       <label for="picture">Picture</label>
       <input class="input" id="picture" name="picture" type="file" accept="image/png,image/jpeg,image/webp" required aria-describedby="picture-help picture-error">
       <span class="help" id="picture-help">PNG, JPEG or WebP, at most {{ max_picture_kb }} KB. Shown in a circle.</span>
-      <span class="error" id="picture-error" data-account-picture-error{% if not errors.get("picture") %} hidden{% endif %}>{{ errors.get("picture", "") }}</span>
+      <span class="error" id="picture-error" role="alert" data-account-picture-error{% if not errors.get("picture") %} hidden{% endif %}>{{ errors.get("picture", "") }}</span>
     </div>
-    <div class="form-row"><button class="btn" type="submit">Upload picture</button></div>
+    <div class="form-row"><button class="btn" type="submit">Upload picture</button><span class="quiet" role="status" data-account-picture-status hidden></span></div>
   </form>
   <noscript><p class="hint">Uploading a picture needs script in this browser.</p></noscript>
   {% if has_picture %}
