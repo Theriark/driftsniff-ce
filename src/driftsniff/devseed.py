@@ -1,9 +1,10 @@
-"""Development-only test accounts for browser checks.
+"""Test-installation accounts for browser checks.
 
-One account per role (admin, operator, viewer) lets the maintainers sign in to the Development
-site in a real browser. The passwords are not made here: the deployment controller generates them
-from the ``token24`` entries of ``deploy/dokploy.json`` and hands them to the container as
-``DRIFTSNIFF_DEV_<ROLE>_PASSWORD``. Rules, and why:
+One account per role (admin, operator, viewer) lets a person sign in to a test installation in a
+real browser. The passwords are not made here: the deployment generates them from the ``token24``
+entries of ``deploy/dokploy.json`` and hands them to the container as
+``DRIFTSNIFF_DEV_<ROLE>_PASSWORD``. The user name of each account is
+``DRIFTSNIFF_DEV_<ROLE>_USERNAME``, or the role itself when that is unset. Rules, and why:
 
 - At start-up the application seeds the accounts by itself, but only when all three password
   variables are set and the host of ``DRIFTSNIFF_BASE_URL`` is the Development host named by
@@ -15,6 +16,10 @@ from the ``token24`` entries of ``deploy/dokploy.json`` and hands them to the co
   it). ``--reset-passwords`` puts the configured passwords on accounts that already exist.
 - It is safe to run on every start: an account that exists is left alone, so users and data are
   preserved and a second run changes nothing.
+- It never adds a second account of a role: when any user already holds the role under another
+  name (an installation that has its own admin, operator or viewer), that role is skipped.
+  Without this rule the role-named accounts came back beside the installation's own users on
+  every start.
 - A password is never printed, logged, written to a file or put in an error message.
 """
 
@@ -40,6 +45,7 @@ from driftsniff.web.auth import (
     UsernameError,
     check_password_policy,
     make_password_hasher,
+    normalise_username,
     stamp,
 )
 
@@ -47,8 +53,9 @@ MARKER_VARIABLE: Final = "DRIFTSNIFF_DEV_SEED"
 MARKER_VALUE: Final = "development-only"
 ACTION_CREDENTIALS_RESET: Final = "user.credentials_reset"
 
-# The roles of the product, highest first. The user name of each account is the role itself; the
-# same names are the ``email`` and ``label`` of ``browserAccounts`` in deploy/dokploy.json.
+# The roles of the product, highest first. The user name of each account comes from
+# ``DRIFTSNIFF_DEV_<ROLE>_USERNAME`` and defaults to the role itself; the ``label`` of each entry
+# of ``browserAccounts`` in deploy/dokploy.json is the role, its ``email`` the user name.
 SEED_ROLES: Final = ("admin", "operator", "viewer")
 
 _LOCAL_HOSTS: Final = ("localhost", "127.0.0.1", "::1")
@@ -76,11 +83,36 @@ class SeedReport:
     reset: tuple[str, ...]
     existing: tuple[str, ...]
     differing: tuple[str, ...] = ()
+    skipped: tuple[str, ...] = ()
 
 
-def username_for(role: str) -> str:
-    """The user name of a role's test account (the role itself)."""
-    return role
+def username_for(role: str, env: Mapping[str, str] | None = None) -> str:
+    """The user name of a role's test account: its ``_USERNAME`` variable, else the role."""
+    configured = "" if env is None else env.get(username_variable_for(role), "")
+    return configured.strip().lower() or role
+
+
+def username_variable_for(role: str) -> str:
+    """The environment variable that holds the user name of a role's test account."""
+    return f"DRIFTSNIFF_DEV_{role.upper()}_USERNAME"
+
+
+def usernames_from_env(env: Mapping[str, str]) -> dict[str, str]:
+    """The user name of every role, checked against the user name rules; DevSeedError otherwise.
+
+    Two roles may not share a name, so one user can never be seeded as two roles.
+    """
+    found = {role: username_for(role, env) for role in SEED_ROLES}
+    for role, name in found.items():
+        try:
+            normalise_username(name)
+        except UsernameError as error:
+            raise DevSeedError(
+                f"{username_variable_for(role)} does not meet the user name rules: {error}"
+            ) from error
+    if len(set(found.values())) != len(found):
+        raise DevSeedError("the Development user names must differ between the roles")
+    return found
 
 
 def password_variable_for(role: str) -> str:
@@ -148,40 +180,47 @@ def seed_dev_accounts(
     database: Database,
     passwords: Mapping[str, str],
     *,
+    usernames: Mapping[str, str] | None = None,
     reset_passwords: bool = False,
     hasher: PasswordHasher | None = None,
 ) -> SeedReport:
     """Create the missing test accounts with the configured passwords.
 
-    An account that exists is left alone; with ``reset_passwords`` its password is replaced by the
-    configured one, a lock and a disabled flag are cleared and its sessions end. The database must
-    be migrated. A user name that exists with another role stops the run before any change.
+    ``usernames`` maps each role to its account's user name (default: the role itself). An
+    account that exists is left alone; with ``reset_passwords`` its password is replaced by the
+    configured one, a lock and a disabled flag are cleared and its sessions end. A role that
+    another user already holds under a different name is skipped, so the seed never adds a
+    second account of a role. The database must be migrated. A user name that exists with
+    another role stops the run before any change.
     """
+    names = {role: role for role in SEED_ROLES} if usernames is None else dict(usernames)
     hasher = make_password_hasher() if hasher is None else hasher
     auth = AuthService(database, hasher=hasher)
-    found = _existing_accounts(database)
+    found = _existing_accounts(database, names)
+    held = _held_roles(database)
     for role in SEED_ROLES:
         row = found.get(role)
         if row is not None and row[1] != role:
-            raise DevSeedError(
-                f"the user {username_for(role)} exists with another role; not changed"
-            )
+            raise DevSeedError(f"the user {names[role]} exists with another role; not changed")
     created: list[str] = []
     reset: list[str] = []
     existing: list[str] = []
     differing: list[str] = []
+    skipped: list[str] = []
     for role in SEED_ROLES:
         row = found.get(role)
-        if row is None:
+        if row is None and role in held:
+            skipped.append(role)
+        elif row is None:
             try:
-                auth.create_user(username_for(role), passwords[role], role)
+                auth.create_user(names[role], passwords[role], role)
             except UsernameError as error:
                 raise DevSeedError(
-                    f"the user {username_for(role)} appeared while seeding; run it again"
+                    f"the user {names[role]} appeared while seeding; run it again"
                 ) from error
             created.append(role)
         elif reset_passwords:
-            _reset_password(database, hasher, row[0], username_for(role), passwords[role])
+            _reset_password(database, hasher, row[0], names[role], passwords[role])
             reset.append(role)
         else:
             existing.append(role)
@@ -192,6 +231,7 @@ def seed_dev_accounts(
         reset=tuple(reset),
         existing=tuple(existing),
         differing=tuple(differing),
+        skipped=tuple(skipped),
     )
 
 
@@ -210,7 +250,8 @@ def seed_at_startup(
         return None
     try:
         check_development_startup(settings)
-        report = seed_dev_accounts(database, passwords_from_env(env))
+        names = usernames_from_env(env)
+        report = seed_dev_accounts(database, passwords_from_env(env), usernames=names)
     except DevSeedRefusedError:
         _LOG.warning("development test accounts not seeded: this is not a Development address")
         return None
@@ -218,21 +259,27 @@ def seed_at_startup(
         _LOG.error("development test accounts not seeded: %s", error)
         return None
     for role in report.created:
-        _LOG.info("development test account %s created", username_for(role))
+        _LOG.info("development test account %s created", names[role])
+    for role in report.skipped:
+        _LOG.info(
+            "development test account for the role %s not created: another user holds it", role
+        )
     for role in report.differing:
         _LOG.warning(
             "development test account %s exists with another password than configured; "
             "run `driftsniff seed-dev-accounts --reset-passwords` to replace it",
-            username_for(role),
+            names[role],
         )
     if not report.created:
         _LOG.info("development test accounts already exist, unchanged")
     return report
 
 
-def _existing_accounts(database: Database) -> dict[str, tuple[int, str, str]]:
+def _existing_accounts(
+    database: Database, usernames: Mapping[str, str]
+) -> dict[str, tuple[int, str, str]]:
     """The seed accounts that exist, by role: ``(user id, stored role, password hash)``."""
-    names = {username_for(role): role for role in SEED_ROLES}
+    names = {name: role for role, name in usernames.items()}
     query = sa.select(users.c.id, users.c.username, users.c.role, users.c.password_hash)
     query = query.where(users.c.username.in_(list(names)))
     with database.read() as connection:
@@ -240,6 +287,13 @@ def _existing_accounts(database: Database) -> dict[str, tuple[int, str, str]]:
     return {
         names[row.username]: (int(row.id), str(row.role), str(row.password_hash)) for row in rows
     }
+
+
+def _held_roles(database: Database) -> frozenset[str]:
+    """The roles some user already holds, disabled users included (they stay that role's)."""
+    with database.read() as connection:
+        rows = connection.execute(sa.select(users.c.role).distinct()).all()
+    return frozenset(str(row.role) for row in rows)
 
 
 def _matches(hasher: PasswordHasher, stored_hash: str, password: str) -> bool:

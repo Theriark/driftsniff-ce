@@ -42,7 +42,8 @@ at start.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DRIFTSNIFF_DEV_HOST_SUFFIX` | unset | The host name of the test installation, or a domain above it, without a scheme, port or path (for example `dev.example.com`). Only when the host of `DRIFTSNIFF_BASE_URL` is that name or ends in `.` and that name does a start create the accounts below and one labelled push source with sample changes. Unset: never. |
-| `DRIFTSNIFF_DEV_ADMIN_PASSWORD`, `DRIFTSNIFF_DEV_OPERATOR_PASSWORD`, `DRIFTSNIFF_DEV_VIEWER_PASSWORD` | unset | The passwords (at least 12 characters) of the accounts `admin`, `operator` and `viewer`. The start creates them only when all three are set and the address passes the check above; an account that already exists is left alone. |
+| `DRIFTSNIFF_DEV_ADMIN_PASSWORD`, `DRIFTSNIFF_DEV_OPERATOR_PASSWORD`, `DRIFTSNIFF_DEV_VIEWER_PASSWORD` | unset | The passwords (at least 12 characters) of the three test accounts, one per role. The start creates them only when all three are set and the address passes the check above; an account that already exists is left alone. |
+| `DRIFTSNIFF_DEV_ADMIN_USERNAME`, `DRIFTSNIFF_DEV_OPERATOR_USERNAME`, `DRIFTSNIFF_DEV_VIEWER_USERNAME` | the role name (`admin`, `operator`, `viewer`) | The user name of each test account, under the usual user name rules (3 to 64 characters: letters, digits and `. _ @ + -`); the three must differ. A role that another user already holds under a different name is skipped: the start never adds a second admin, operator or viewer beside the installation's own users. |
 | `DRIFTSNIFF_DEV_SEED` | unset | Must be `development-only` for the manual command `python -m driftsniff seed-dev-accounts [--reset-passwords]`, which also accepts a `localhost` address. Nothing at start reads it. |
 
 When the passwords are set but the address check refuses, the start creates nothing and logs one

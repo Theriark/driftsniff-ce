@@ -13,8 +13,8 @@
     {"name": "DRIFTSNIFF_DEV_VIEWER_PASSWORD", "kind": "token24"}
   ],
   "browserAccounts": [
-    {"email": "admin", "label": "admin", "passwordEnv": "DRIFTSNIFF_DEV_ADMIN_PASSWORD"},
-    {"email": "operator", "label": "operator", "passwordEnv": "DRIFTSNIFF_DEV_OPERATOR_PASSWORD"},
-    {"email": "viewer", "label": "viewer", "passwordEnv": "DRIFTSNIFF_DEV_VIEWER_PASSWORD"}
+    {"email": "marta.silva", "label": "admin", "passwordEnv": "DRIFTSNIFF_DEV_ADMIN_PASSWORD"},
+    {"email": "rui.costa", "label": "operator", "passwordEnv": "DRIFTSNIFF_DEV_OPERATOR_PASSWORD"},
+    {"email": "ines.ramos", "label": "viewer", "passwordEnv": "DRIFTSNIFF_DEV_VIEWER_PASSWORD"}
   ]
 }
