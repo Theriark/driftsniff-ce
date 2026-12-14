@@ -80,7 +80,4 @@ Select **Add source**, then **Make sender key** on the source page and give the 
 It is shown once. The sender then posts the configuration as in the [API
 guide](../api-guide.md#push-a-configuration).
 
-The screenshots show the forms empty: no source was added on the Development site for this
-tutorial.
-
 **Next:** [Add a user and make an API token](04-add-a-user.md).

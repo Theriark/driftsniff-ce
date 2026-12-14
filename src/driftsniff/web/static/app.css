@@ -285,7 +285,7 @@ code,
   top: var(--sp-2);
 }
 
-/* ---- app shell (UI revision) ------------------------------------------------ */
+/* ---- app shell ------------------------------------------------------------- */
 
 /* Signed in, the body is a grid: the sidebar on the left for the full height, and a column of
    top bar, page and footer. Below 1024 px the sidebar folds into a bar above the column and its
@@ -3210,7 +3210,7 @@ textarea.input {
   gap: var(--sp-1);
 }
 
-/* ---- data views (UI revision) ---------------------------------------------- */
+/* ---- data views ------------------------------------------------------------ */
 
 /* The change list's filter bar: the search, the Filters disclosure and Apply share one row.
    The form is a size container. Narrow, the Filters toggle opens the fields as a panel under

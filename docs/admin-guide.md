@@ -1,9 +1,6 @@
 # Admin guide
 
-For Driftsniff CE 27.0.0. Everything here needs the admin role.
-
-Screenshots taken on the Development site, synthetic data, with three test accounts named after
-their roles.
+For driftsniff CE 27.0.0. Everything here needs the admin role. Screenshots show driftsniff CE 27.0.0 with sample data.
 
 ## Sources
 

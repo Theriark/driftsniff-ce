@@ -1,4 +1,4 @@
-"""The detail pages of the UI revision: a summary head,
+"""The detail pages of the interface: a summary head,
 the tabs under it and the side panel.
 
 - One source reads as one thing: its page (Overview, with Coverage and Runs as parts of it), its

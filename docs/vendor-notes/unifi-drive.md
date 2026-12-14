@@ -31,7 +31,7 @@ All sources were read on **2026-11-12**.
 ## What was not done, and why
 
 - No collector, factory branch, `resources_of` branch, resource labels, type table or rule pack.
-  The resources the task asked for (storage pools and volumes, shared drives and member
+  The resources a UniFi Drive source would read (storage pools and volumes, shared drives and member
   permissions, users with access, backup and sync tasks, SMB/NFS service settings) have no
   documented endpoint, field name, answer shape or auth scope to verify against.
 - No fake API. A fake would have to invent the vendor's paths and shapes, and the tests

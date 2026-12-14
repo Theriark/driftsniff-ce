@@ -31,7 +31,7 @@ tool descriptions written by third parties. None is the vendor's own reference.
 ## Statements
 
 Status values: **verified 10.6.109** (checked against the real controller of S5 on 2026-11-13),
-**plan** (decided by our own plan, not a vendor fact), **unverified** (reported by a secondary
+**design** (a driftsniff design choice, not a vendor fact), **unverified** (reported by a secondary
 source, not checked), **unknown** (no source at all; the table makes a placeholder choice).
 
 | # | Statement | Source | Date read | Status |

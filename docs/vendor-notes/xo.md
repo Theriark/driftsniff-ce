@@ -49,9 +49,9 @@ All sources were read on **2026-10-22**.
 
 | Id | Source | What it was used for |
 |---|---|---|
-| S1 | driftsniff development plan, the Xen Orchestra section | Every collection, kept field, ignored field, excluded collection and design decision below |
+| S1 | driftsniff design notes, the Xen Orchestra section | Every collection, kept field, ignored field, excluded collection and design decision below |
 | S2 | the first skeleton of `rules/types/xo.yaml` | The starting field list and the names of the backup job settings |
-| S3 | Maintainer decision of 2026-10-22 | Drop the derived resource `backup-job-settings`; the settings are nested fields of `backup-jobs` |
+| S3 | Design decision | No derived resource `backup-job-settings`; the settings are nested fields of `backup-jobs` |
 | S4 | Our own reading of how a REST interface of this kind is laid out (no document) | The REST prefix, the credential endpoint and the marker of a built in template (statements 15 to 17) |
 
 Neither source is a vendor document. Statements whose status is *plan* are our own design
@@ -145,8 +145,8 @@ that does arrive is still unclassified or secret.
    requests the marker `isDefaultTemplate` for `vm-templates` only and drops the templates where it
    is true, with a test; the marker is unverified (statement 17, open item 3). The table classes
    the marker ignore.
-4. **No derived resource for the backup job settings** (maintainer decision, S3). The settings names
-   of the plan are nested fields of `backup-jobs`. The collector asks for `settings` whole, so a
+4. **No derived resource for the backup job settings** (design decision, S3). The settings names
+   of S1 are nested fields of `backup-jobs`. The collector asks for `settings` whole, so a
    key that the table does not name (for example one keyed by a schedule id) arrives, is scanned for
    secrets with every other value, and shows as a fingerprint until it is classified.
 5. **Ignore class names that are not listed.** The plan also names "driver fields" and

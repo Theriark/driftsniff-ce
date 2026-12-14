@@ -1,6 +1,6 @@
 # Operations
 
-For Driftsniff CE 27.0.0. How to check that driftsniff runs, keep its data safe, upgrade
+For driftsniff CE 27.0.0. How to check that driftsniff runs, keep its data safe, upgrade
 it and roll it back. The commands assume the `compose.yaml` of this repository; the service is
 called `driftsniff`.
 
@@ -77,6 +77,3 @@ result of the last run is on the Settings page and in the dashboard's Activity.
 Run the previous image digest again with `docker compose up -d`. Nothing is rebuilt. The data is
 not rolled back: if the newer image migrated the database to a format the older image cannot read,
 restore the backup you took before the upgrade, with its master key.
-
-The maintainers' own Development and Stage sites follow the same rule with their own workflows;
-see [ci-cd.md](ci-cd.md).

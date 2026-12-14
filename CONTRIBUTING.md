@@ -8,6 +8,15 @@ Every commit must carry a `Signed-off-by:` line (the Developer Certificate of Or
 Add it with `git commit -s`. By signing off you confirm that you wrote the change or have the right
 to submit it under the MIT licence of this repository.
 
+## Commit messages and pull requests
+
+- Write commit messages, pull request titles and pull request descriptions in plain words: say
+  what changes and why, so a reader who never saw any other system understands it.
+- Do not put ticket keys from other trackers, internal role or team names, or personal names in
+  them. Link a GitHub issue of this repository when there is one.
+- Commits of the project itself use the project's GitHub noreply author, never a person's own
+  mail address.
+
 ## Branch flow
 
 1. Create a branch from `development`, named `feat/<short-description>` (or `fix/<short-description>`

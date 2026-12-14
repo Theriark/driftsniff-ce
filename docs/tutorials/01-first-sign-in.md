@@ -26,9 +26,6 @@ Open the address of driftsniff in your browser. With no admin yet, it opens the 
 Submit. You are signed in and the code no longer works. From now on the setup page answers "Page
 not found".
 
-The setup page is not shown here: the Development site already has its admins, so the page
-cannot be opened there any more.
-
 ## Step 3: Sign in later
 
 Next time, the address opens the sign-in page. Enter the user name and the password and select

@@ -48,7 +48,7 @@ All sources were read on **2026-11-12**.
 
 ## Not covered
 
-No source read for this task names a read-only call for these, so the collector does not read them
+No source read so far names a read-only call for these, so the collector does not read them
 and the rule pack has no rules for them:
 
 - users and user groups (including "user added to administrators" and "admin account enabled");
@@ -60,7 +60,7 @@ The only user CGI found (`/cgi-bin/priv/privRequest.cgi?subfunc=user`) appears i
 **deletes** users; its read form is unknown. Guessing it is not acceptable for a read-only tool. To
 add these resources, first capture the requests the QTS web interface makes on a lab NAS (browser
 developer tools, administrator signed in, read-only pages only), record them here with the date and
-firmware, then add the resources, type tables and the rules the plan asked for (Telnet on critical,
+firmware, then add the resources, type tables and these rules (Telnet on critical,
 SSH on high, admin account enabled high, administrators membership critical, myQNAPcloud / UPnP
 high, share guest access critical).
 

@@ -27,7 +27,7 @@ and shown; the values in them start with `CANARY-`.
   reordered set is no change.
 - Rows 6 and 13 name a setting of a backup job. In the test-only tables and in the shipped table
   they are plain nested fields of `backup-jobs` (`settings.reportRecipients`,
-  `settings.exportRetention`); there is no derived resource (a maintainer decision of 22 October 2026).
+  `settings.exportRetention`); there is no derived resource.
 
 ## The type coverage check
 

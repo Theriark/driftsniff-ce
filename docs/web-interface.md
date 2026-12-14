@@ -102,8 +102,7 @@ other answer. The route is listed in the route table as public.
 Every stylesheet and script link of the templates is written with `static_url()`
 (`web/templating.py`), which adds the build as `?v=<first 12 characters of the commit>` (the
 release version when the commit is unknown). A proxy in front of the app may keep a static file
-for hours (the one in front of the Development site kept them four hours on 14 November 2026);
-with the build in the address, a new image's pages never use an older build's kept stylesheet or script. The 3D module
+for hours; with the build in the address, a new image's pages never use an older build's kept stylesheet or script. The 3D module
 reads its own `?v=` and puts it on the model addresses. glTF, `.bin` and WebP are served as
 `model/gltf+json`, `application/octet-stream` and `image/webp`.
 
@@ -301,7 +300,7 @@ The resources in `resources_off` are not listed by the collector, so they are ne
 (Inventory) and, for an admin, Settings (Admin); see section 2. The dashboard's empty state offers
 Add source to an admin only and tells anyone else that an admin adds sources.
 
-**Checks.** `tests/unit/test_web_sources.py` (the three acceptance checks: the credential canary
+**Checks.** `tests/unit/test_web_sources.py` (the credential canary
 over every page and answer, the coverage rows against the stored rows for every status, the
 typed-name delete; plus roles, forms, TLS confirmation, test connection storing nothing, run
 now and enable or disable), `tests/unit/test_source_probe.py`, `tests/unit/test_source_options.py`
@@ -360,7 +359,7 @@ strip. (2) No bulk acknowledge and no CSV export: no service exists behind them.
 managed from the change list, the only place they apply. (4) The status filter defaults to all
 changes (the service's default); the dashboard links set `status=open` themselves.
 
-**Checks.** `tests/unit/test_web_changes.py` (the three acceptance checks through the real
+**Checks.** `tests/unit/test_web_changes.py` (through the real
 application: the XSS payloads of the security suite in notes, names and enrichments render
 escaped on both pages; every item shows its rule id and rationale; acknowledging twice keeps
 both rows; plus the filters, the pager, the floor select, the role rules, the refused texts,
@@ -412,7 +411,7 @@ operator sees neither the entry nor the Admin group, and their storage card is a
 because the page would answer 403 (`NAV_ADMIN_ONLY` in `web/templating.py`, `Stat.admin_only` in
 `web/dashboard.py`).
 
-**Checks.** `tests/security/test_settings_pages.py`: the seven acceptance checks of the settings page
+**Checks.** `tests/security/test_settings_pages.py`: the settings page
 through the real application (who gets the page; a token shown once and only its prefix afterwards; the
 channel without path, query or password and a blocked address marked; retention 29, 366 and text
 refused, 30 and 365 kept; users added, disabled and enabled; CSRF on every form, escaping, no

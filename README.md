@@ -1,12 +1,12 @@
-# Driftsniff CE
+# driftsniff CE
 
-Driftsniff Community Edition (CE) is a self-hosted tool that records changes to the configuration
+driftsniff Community Edition (CE) is a self-hosted tool that records changes to the configuration
 of your network, virtualisation, storage, home automation and monitoring systems, keeps the before
 and after values, and gives each change an explainable risk label.
 
 It reads UniFi Network, UniFi Protect, Xen Orchestra, Proxmox VE, Portainer, TrueNAS, Synology DSM, QNAP, Redfish BMCs (iDRAC, iLO, Supermicro), Home Assistant, Grafana, Prometheus, Zabbix and Checkmk, and takes configurations that a sender pushes to it.
 
-> **Driftsniff CE 27.0.0, the first release.** Run the image
+> **driftsniff CE 27.0.0, the first release.** Run the image
 > `ghcr.io/theriark/driftsniff-ce:27.0.0` or build it from this repository. What it contains and
 > its known limits are in the [release notes](docs/release-notes/v27.0.0.md); every change is in
 > the [changelog](CHANGELOG.md).
@@ -16,8 +16,7 @@ It reads UniFi Network, UniFi Protect, Xen Orchestra, Proxmox VE, Portainer, Tru
 
 ![The driftsniff dashboard at 1440 px: four stat cards, open changes by severity, and the Needs attention list with a critical change at the top](docs/images/dashboard-1440.png)
 
-*The dashboard on the Development site, signed in as an admin, light theme, 1440 px wide. Every
-name and value on it is synthetic test data.*
+*The dashboard, signed in as an admin, light theme, 1440 px wide. Screenshots show driftsniff CE 27.0.0 with sample data.*
 
 ## What it does
 
