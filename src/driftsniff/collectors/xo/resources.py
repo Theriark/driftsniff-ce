@@ -2,9 +2,9 @@
 
 Every path, name and the cookie below is **unverified**: they come from statements 1, 2, 4 and 7
 of docs/vendor-notes/xo.md and, for the REST prefix and the credential endpoint, from our own
-reading of how such an interface is usually laid out. The vendor reference was not read and no lab
-Xen Orchestra exists (Phase 0 tests X1 to X4 are open). When the vendor reference arrives, correct
-this module and nothing else has to change.
+reading of how such an interface is usually laid out. The vendor reference was not read, so these
+names are not yet confirmed against it. When the vendor reference arrives, correct this module and
+nothing else has to change.
 
 The request for a collection carries an explicit field list. The list is built from the type table
 of the collection (:func:`field_list`): the first segment of every field that is not ignore class,
