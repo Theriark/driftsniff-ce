@@ -284,9 +284,9 @@ or past. A form may hold up to 64 fields (`MAX_FORM_FIELDS`, shared with the CSR
 KB bound is unchanged): the XO form has a box for each of its 20 resources.
 
 **Coverage panel.** One row per resource of the type in the collector's order, then any stored
-row of another resource. A stored row is printed as stored: `200`; `403, stale` with the time it
-became stale; `404, not on this version`; `Error` (or `HTTP 502` for another status) with the
-stale time. A resource turned off says Off, one never read says Not read yet. An XO resource
+row of another resource. A stored row is printed in words with its status in brackets:
+`Answered`; `No permission (403)` with the time it became stale; `Not on this version (404)`;
+`Failed` (or `Failed (502)` for another status) with the stale time. A resource turned off says Off, one never read says Not read yet. An XO resource
 whose type table lists `hidden_by_xo` fields names them: hidden by XO, changes not observable.
 
 **Test connection.** `driftsniff.sources.probe` asks a collector for the version, the

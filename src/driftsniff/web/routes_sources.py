@@ -499,7 +499,7 @@ def _parse_polled(
         values.base_url = base_url
         parsed.base_url = base_url
     elif current is None:
-        parsed.errors["base_url"] = "Enter the address of the controller, starting with https://."
+        parsed.errors["base_url"] = "Enter the address of the system, starting with https://."
     else:
         values.base_url = current.base_url or ""
     credential = fields.get("credential", "")

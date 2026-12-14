@@ -3,7 +3,7 @@
 ``XoClient`` is a :class:`~driftsniff.collectors.base.Collector` for the REST interface of Xen
 Orchestra (XO). The paths, the cookie name, the field names and the credential endpoint are
 **unverified** (docs/vendor-notes/xo.md; the vendor reference was not read and no lab XO exists).
-The behaviour below is the plan's and does not depend on them.
+The behaviour below is by design and does not depend on them.
 
 * The session credential travels in one cookie, ``authenticationToken``, and nowhere else: never as
   basic credentials, never in a query string, a log line or an error text. This module logs
@@ -218,7 +218,7 @@ class XoClient(Collector):
         return None
 
     def resources(self) -> Sequence[ResourceSpec]:
-        """The collections the client reads: those of the plan that have a type table."""
+        """The collections the client reads: those of the collection list that have a type table."""
         return [
             ResourceSpec(name, f"{REST_PREFIX}{collection_path(name)}")
             for name in COLLECTIONS

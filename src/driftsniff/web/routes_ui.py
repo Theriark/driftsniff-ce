@@ -180,7 +180,9 @@ async def dashboard(
     if service is None:
         data = Dashboard(now=datetime.now(UTC), has_sources=False)
     else:
-        data = await run_in_threadpool(service.load)
+        # a viewer cannot acknowledge, so its Needs attention rows open the change instead
+        can_acknowledge = user.role != "viewer"
+        data = await run_in_threadpool(lambda: service.load(can_acknowledge=can_acknowledge))
     shell = shell_for(request, user, "Dashboard", "dashboard")
     return page("dashboard.html", shell, dashboard=data)
 

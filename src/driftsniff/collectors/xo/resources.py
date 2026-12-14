@@ -1,14 +1,14 @@
 """The Xen Orchestra collections the collector reads and how it asks for them.
 
-Every path, name and the cookie below is **unverified**: they come from the plan (statements 1, 2, 4
-and 7 of docs/vendor-notes/xo.md) and, for the REST prefix and the credential endpoint, from our own
+Every path, name and the cookie below is **unverified**: they come from statements 1, 2, 4 and 7
+of docs/vendor-notes/xo.md and, for the REST prefix and the credential endpoint, from our own
 reading of how such an interface is usually laid out. The vendor reference was not read and no lab
 Xen Orchestra exists (Phase 0 tests X1 to X4 are open). When the vendor reference arrives, correct
 this module and nothing else has to change.
 
 The request for a collection carries an explicit field list. The list is built from the type table
 of the collection (:func:`field_list`): the first segment of every field that is not ignore class,
-so a collection that has no type table, and every collection the plan excludes, can never be
+so a collection that has no type table, and every excluded collection, can never be
 requested. A whole nested object (``memory``, ``settings``) is asked for by its first segment; the
 ignore class fields inside it are dropped by the normaliser, and a field the table does not name
 stays unclassified (shown as a fingerprint) until it is classified.
@@ -28,7 +28,7 @@ COOKIE_NAME: Final = "authenticationToken"
 PROBE_PATH: Final = "/pools?fields=id&ndjson=true"
 TOKEN_PATH: Final = "/users/me/authentication_tokens"  # noqa: S105 - a URL path, not a password
 
-# Collections the plan never requests. None of them has a type table.
+# Collections the client never requests. None of them has a type table.
 EXCLUDED_COLLECTIONS: Final = (
     "tasks",
     "alarms",

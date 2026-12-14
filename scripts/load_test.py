@@ -116,7 +116,7 @@ class LoadTestError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class FixtureSpec:
-    """The size of the fixture; the defaults are the plan's (1,000, 2,000 and 90 days)."""
+    """The size of the fixture; the defaults are the measured targets (1,000, 2,000 and 90 days)."""
 
     objects: int = 1000
     changes: int = 2000
@@ -370,7 +370,7 @@ def polls(spec: FixtureSpec, now: datetime) -> Iterator[Poll]:
     """The baseline and then ``days * polls_per_day`` polls, the last one at ``now``.
 
     Two polls of each day (the first and the third of four) find changes; the other polls differ
-    only in the volatile counters. The planned changes add up to ``spec.changes``.
+    only in the volatile counters. The intended changes add up to ``spec.changes``.
     """
     counts = resource_counts(spec.objects)
     document = base_document(counts)

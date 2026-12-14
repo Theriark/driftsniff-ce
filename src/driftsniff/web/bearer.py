@@ -91,11 +91,13 @@ class TokenInputError(TokenError, ValueError):
 class TokenRejectedError(TokenError):
     """The presented token is missing, malformed, unknown, expired, revoked or its user is off.
 
-    ``reason`` is for the audit log only; the answer to the client never tells it.
+    ``reason`` is for the audit log only. The answer tells only whether a token was sent at all
+    (the client knows that already); which check a sent token failed is never told.
     """
 
     def __init__(self, reason: str) -> None:
-        super().__init__("the API token is not valid")
+        missing = reason == "missing"
+        super().__init__("the API token is missing" if missing else "the API token is not valid")
         self.reason = reason
 
 

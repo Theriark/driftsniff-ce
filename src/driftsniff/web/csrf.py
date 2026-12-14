@@ -72,7 +72,7 @@ _TOO_LARGE: Final = "the request body is too large"
 # The page a browser gets when a form post carries no CSRF value or an old one (a form left open
 # past its session, or a page loaded before the user signed in again).
 EXPIRED_TITLE: Final = "This form expired"
-EXPIRED_TEXT: Final = "This form expired. Reload the page and try again."
+EXPIRED_TEXT: Final = "Go back, reload the page and send the form again."
 
 
 class _BodyTooLargeError(Exception):

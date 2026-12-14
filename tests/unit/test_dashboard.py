@@ -803,6 +803,15 @@ def test_a_source_goes_stale_after_three_intervals_and_partial_after_a_partial_r
     assert health[expiring].kind == "warn"
 
 
+def test_a_viewer_opens_the_change_instead_of_the_acknowledge_form(
+    service: DashboardService, seeded: dict[str, int]
+) -> None:
+    # a viewer cannot acknowledge, so "Review" pointing at #acknowledge led nowhere useful
+    event = service.load(can_acknowledge=False).attention[0]
+    assert event.badge == "severity"
+    assert (event.action_label, event.action_href) == ("Open", f"/changes/{seeded['critical']}")
+
+
 def test_the_attention_list_puts_critical_events_first_then_the_sources(
     service: DashboardService, seeded: dict[str, int]
 ) -> None:

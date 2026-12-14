@@ -313,14 +313,14 @@ AUDIT_VERBS: Final = {
     "source.enable": "enabled source",
     "source.disable": "disabled source",
     "source.delete": "deleted source",
-    "source.push_key": "made a new push key for source",
+    "source.push_key": "made a new sender key for source",
     "source.allow_plain_http": "allowed plain http on source",
     "source.tls_insecure_enabled": "switched certificate checks off on source",
     "notification.channel_saved": "saved the notification channel",
     "notification.channel_removed": "removed the notification channel",
     "notification.test": "sent a test notification",
     "notification.signing_key_shown": "viewed the webhook signing key",
-    "retention.run": "ran the retention job",
+    "retention.run": "ran the daily clean-up",
     "user.credentials_reset": "reset the credentials of user",
     "mute.added": "muted a path of",
     "mute.removed": "removed a mute of",
@@ -774,7 +774,7 @@ def _source_health(
     if not row.enabled:
         kind, reason = "open", "Disabled"
     elif state == STATE_UNSUPPORTED:
-        kind, reason = "unsupported", "The controller version is below the supported floor"
+        kind, reason = "unsupported", "The system runs a version older than driftsniff supports"
     elif last_run is not None and last_run.status == "failed":
         streak = f"{check} failed"
         if failed_streak > 1:
@@ -863,7 +863,7 @@ def _source_attention(health: SourceHealth) -> list[Attention]:
                 "Insecure TLS",
                 f"{health.name} runs with certificate checks off",
                 health.href,
-                "Every check trusts whatever certificate the controller presents",
+                "Every check trusts whatever certificate the system presents",
                 "Fix TLS",
                 health.href + "#tls",
             )
@@ -902,8 +902,12 @@ class DashboardService:
         self._db = database
         self._clock = clock
 
-    def load(self) -> Dashboard:
-        """The dashboard as of now; an installation without sources gets the empty state."""
+    def load(self, *, can_acknowledge: bool = True) -> Dashboard:
+        """The dashboard as of now; an installation without sources gets the empty state.
+
+        ``can_acknowledge`` is False for a viewer: a change row of Needs attention then opens the
+        change instead of pointing at an acknowledge form the viewer cannot use.
+        """
         now = self._clock()
         today = now.date()
         with self._db.read() as connection:
@@ -932,7 +936,7 @@ class DashboardService:
                 _source_health(row, last_runs.get(int(row.id)), streaks.get(int(row.id), 0), now)
                 for row in source_rows
             )
-            attention = _attention(connection, names, health, now)
+            attention = _attention(connection, names, health, now, can_acknowledge)
             shown_events = sum(1 for row in attention if row.badge == "severity")
             urgent_open = open_events.get("critical", 0) + open_events.get("high", 0)
             trend = _trend(connection, now)
@@ -1144,7 +1148,11 @@ def _posture(open_events: Mapping[str, int]) -> Posture:
 
 
 def _attention(
-    connection: Connection, names: Mapping[int, str], health: Sequence[SourceHealth], now: datetime
+    connection: Connection,
+    names: Mapping[int, str],
+    health: Sequence[SourceHealth],
+    now: datetime,
+    can_acknowledge: bool = True,
 ) -> tuple[Attention, ...]:
     severity_rank = sa.case((change_events.c.max_severity == "critical", 0), else_=1)
     rows = connection.execute(
@@ -1175,8 +1183,8 @@ def _attention(
                 str(row.summary),
                 f"/changes/{int(row.id)}",
                 f"{source}, detected {window_text(start, end, now)}",
-                "Review",
-                f"/changes/{int(row.id)}#acknowledge",
+                "Review" if can_acknowledge else "Open",
+                f"/changes/{int(row.id)}" + ("#acknowledge" if can_acknowledge else ""),
                 critical=severity == "critical",
             )
         )

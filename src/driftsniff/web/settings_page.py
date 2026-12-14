@@ -233,7 +233,11 @@ def retention_meter(days: int) -> Meter:
 def channel_failure(message: str) -> Failure:
     """A refused channel: the field the rule names is marked, the rule is the message."""
     head, _, rest = message.partition(" ")
-    if head in CHANNEL_FIELD_LABELS and rest:
+    if head.endswith(":") and head[:-1] in CHANNEL_FIELD_LABELS and rest:
+        # "to_addresses: "x" is not a mail address": the field is marked, the entry is named
+        fields = {head[:-1]: _sentence(rest)}
+        text = rest
+    elif head in CHANNEL_FIELD_LABELS and rest:
         text = f"{CHANNEL_FIELD_LABELS[head]} {rest}"
         fields = {head: _sentence(text)}
     else:

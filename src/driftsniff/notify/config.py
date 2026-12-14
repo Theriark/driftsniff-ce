@@ -29,6 +29,8 @@ SMTP_SECURITIES: Final = (SECURITY_STARTTLS, SECURITY_TLS)
 DEFAULT_PORTS: Final = {SECURITY_STARTTLS: 587, SECURITY_TLS: 465}
 
 MAX_URL_CHARS: Final = 2048
+# A refused mail address is named in the message, shortened so a pasted text cannot flood it.
+_SHOWN_ADDRESS_CHARS: Final = 80
 MAX_HOST_CHARS: Final = 253
 MAX_LOGIN_CHARS: Final = 256
 MAX_ADDRESS_CHARS: Final = 254
@@ -77,8 +79,10 @@ def _blocked_literal(host: str) -> bool:
 def validate_webhook_url(url: str) -> str:
     """The URL to store, or ChannelConfigError. http and https are allowed (self-hosted use)."""
     cleaned = url.strip()
-    if not cleaned or len(cleaned) > MAX_URL_CHARS:
-        raise ChannelConfigError(f"url must have 1 to {MAX_URL_CHARS} characters")
+    if not cleaned:
+        raise ChannelConfigError("url is empty: enter the full address, starting with https://")
+    if len(cleaned) > MAX_URL_CHARS:
+        raise ChannelConfigError(f"url must have at most {MAX_URL_CHARS} characters")
     if any(ord(char) < 0x21 or ord(char) == 0x7F for char in cleaned):
         raise ChannelConfigError("url must not contain spaces or control characters")
     try:
@@ -106,7 +110,12 @@ def _mail_address(text: str, field_name: str) -> str:
         or not cleaned.isprintable()
         or _MAIL_ADDRESS.fullmatch(cleaned) is None
     ):
-        raise ChannelConfigError(f"{field_name} is not a mail address")
+        shown = (
+            cleaned
+            if len(cleaned) <= _SHOWN_ADDRESS_CHARS
+            else cleaned[:_SHOWN_ADDRESS_CHARS] + "…"
+        )
+        raise ChannelConfigError(f'{field_name}: "{shown}" is not a mail address')
     return cleaned
 
 
@@ -118,10 +127,9 @@ def _recipients(text: str) -> tuple[str, ...]:
     for part in parts:
         try:
             seen[_mail_address(part, "to_addresses")] = None
-        except ChannelConfigError:
-            raise ChannelConfigError(
-                "to_addresses must hold only mail addresses, separated by commas"
-            ) from None
+        except ChannelConfigError as error:
+            # name the entry that is wrong, and how entries are separated
+            raise ChannelConfigError(f"{error}; separate the addresses with commas") from None
     return tuple(seen)
 
 

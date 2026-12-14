@@ -15,7 +15,7 @@ three calls:
 ``fetch`` hands over raw objects. Redaction, normalisation and keying happen in the pipeline, so
 no collector can forget them.
 
-Limits (the numbers of the plan): 30 seconds per request, 200 MB per response body enforced while
+Limits: 30 seconds per request, 200 MB per response body enforced while
 the body streams, redirects never followed. Retries (three, after 1, 2 and 4 seconds, on server
 errors and timeouts) and the five minute limit per run belong to the pipeline.
 

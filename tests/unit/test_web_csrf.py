@@ -140,7 +140,7 @@ def test_an_expired_form_post_of_a_browser_gets_the_designed_page(
     response = client.post("/probe/write", headers=headers, content=f"{CSRF_FIELD}=old-value")
     assert response.status_code == 403
     assert response.headers["content-type"].startswith("text/html")
-    assert "This form expired. Reload the page and try again." in response.text
+    assert "Go back, reload the page and send the form again." in response.text
     assert "old-value" not in response.text
     assert response.headers["Content-Security-Policy"] == CONTENT_SECURITY_POLICY
 

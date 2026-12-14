@@ -140,7 +140,7 @@ def test_the_password_changes_and_every_other_session_ends(
                 "new_password": NEW,
                 "confirm_password": NEW,
             },
-            "The current password is not right.",
+            "The current password is wrong.",
         ),
         (
             {"current_password": CORRECT, "new_password": "short", "confirm_password": "short"},

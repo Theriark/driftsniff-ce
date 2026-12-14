@@ -654,7 +654,7 @@ class AuthService:
             ).scalar_one()
         if len(current) > MAX_PASSWORD_CHARS or not self._verify(stored, current):
             self._throttle.record_failure(key)
-            raise AccountInputError("password", "the current password is not right")
+            raise AccountInputError("password", "the current password is wrong")
         try:
             check_password_policy(new)
         except PasswordPolicyError as error:

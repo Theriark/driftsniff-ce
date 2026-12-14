@@ -95,9 +95,9 @@ class Settings:
     port: int
     # The old master key during a rekey (DRIFTSNIFF_OLD_KEY_FILE); None otherwise.
     old_key_file: Path | None = None
-    # DRIFTSNIFF_DEV_HOST_SUFFIX: the host name (or a domain above it) of a Development site.
-    # Only a DRIFTSNIFF_BASE_URL host equal to it or ending in "." + it gets the Development test
-    # accounts and the synthetic fixture at start-up. None (the default): never at start-up.
+    # DRIFTSNIFF_DEV_HOST_SUFFIX: the host name (or a domain above it) of a test installation.
+    # Only a DRIFTSNIFF_BASE_URL host equal to it or ending in "." + it gets the test accounts
+    # and the synthetic fixture at start-up. None (the default): never at start-up.
     dev_host_suffix: str | None = None
 
     @classmethod

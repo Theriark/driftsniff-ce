@@ -3,7 +3,7 @@
 ``UnifiClient`` is a :class:`~driftsniff.collectors.base.Collector` for the integration API of the
 UniFi Network application (docs/unifi-client.md has the user view). The header name, the
 resource paths and the firewall ordering shape were verified against UniFi Network 10.6.109 on
-2026-11-13 (docs/vendor-notes/unifi.md); the rest of the behaviour below is the plan's.
+2026-11-13 (docs/vendor-notes/unifi.md); the rest of the behaviour below is by design.
 
 * The API key travels in one request header, ``X-API-KEY``, and nowhere else: never in a query
   string, a log line or an error text. This module logs nothing, and every error text is fixed.
