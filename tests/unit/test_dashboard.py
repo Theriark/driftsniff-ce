@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from driftsniff.changes.filters import parse_filters
-from driftsniff.changes.queries import ChangeQueries
+from driftsniff.changes.queries import ChangeQueries, worst_items
 from driftsniff.config import Settings
 from driftsniff.db.engine import Database, database_path
 from driftsniff.db.migrate import upgrade_to_head
@@ -452,7 +452,9 @@ def test_text_helpers() -> None:
     start, end = NOW - timedelta(hours=2), NOW - timedelta(hours=1)
     assert window_text(start, end, NOW) == "between 10:00 and 11:00 UTC today"
     earlier = NOW - timedelta(days=1)
-    assert window_text(earlier, earlier, NOW) == "between 12:00 and 12:00 UTC on 2026-10-21"
+    # one moment reads "at", never "between 12:00 and 12:00"
+    assert window_text(earlier, earlier, NOW) == "at 12:00 UTC on 2026-10-21"
+    assert window_text(NOW, NOW, NOW) == f"at {NOW:%H:%M} UTC today"
     assert window_text(earlier, NOW, NOW) == "between 2026-10-21 12:00 and 2026-10-22 12:00 UTC"
     assert parse_stamp("2026-10-22T08:00:00Z") == datetime(2026, 10, 22, 8, tzinfo=UTC)
     assert [silent_text(s) for s in (90, 5400, 7200, 100_000, 300_000)] == [
@@ -812,6 +814,23 @@ def test_a_viewer_opens_the_change_instead_of_the_acknowledge_form(
     assert (event.action_label, event.action_href) == ("Open", f"/changes/{seeded['critical']}")
 
 
+def test_the_leading_item_is_the_most_severe_then_the_first_stored(store: Database) -> None:
+    # source 1 is the store fixture's own push source
+    stored_first = add_event(
+        store,
+        1,
+        at(hours=-1),
+        "critical",
+        [("networks", "low"), ("policies", "critical"), ("wlans", "critical")],
+    )
+    tie = add_event(store, 1, at(hours=-2), "high", [("dns", "high"), ("vpn", "high")])
+    with store.read() as connection:
+        worst = worst_items(connection, [stored_first, tie])
+    assert worst[stored_first].resource == "policies"
+    assert worst[tie].resource == "dns"
+    assert worst[stored_first].object_name == "obj"
+
+
 def test_the_attention_list_puts_critical_events_first_then_the_sources(
     service: DashboardService, seeded: dict[str, int]
 ) -> None:
@@ -827,7 +846,8 @@ def test_the_attention_list_puts_critical_events_first_then_the_sources(
     ]
     event = attention[0]
     assert event.critical and event.href == f"/changes/{seeded['critical']}"
-    assert event.title == "3 changes in 2 resource types, highest severity critical"
+    # the title names the most severe item (the first critical one) and counts the rest
+    assert event.title == "Name changed on obj, and 2 more"
     assert event.where == "lab-controller, detected between 10:00 and 11:00 UTC today"
     assert (event.action_label, event.action_href) == (
         "Review",
@@ -992,8 +1012,7 @@ def test_the_activity_timeline_is_newest_first_without_bodies_or_noise(
     # an acknowledgement or a note names the source of its change
     assert texts[0] == f"ada added a note to change {seeded['critical']} on lab-controller"
     assert texts[1] == "Check of lab-controller failed: no answer within 30 seconds"
-    critical_text = "Critical change on lab-controller: 3 changes in 2 resource types, "
-    assert critical_text + "highest severity critical" in texts
+    assert "Critical change on lab-controller: Name changed on obj, and 2 more" in texts
     assert f"ada acknowledged change {seeded['high']} on office-xo" in texts
     assert "ada added source office-xo" in texts
     assert "system ran the retention job" not in texts  # older than the 20 newest entries

@@ -59,6 +59,17 @@ class ChangeFilters:
 
 
 @dataclass(frozen=True, slots=True)
+class WorstItem:
+    """The item that leads a change: the most severe one, the first stored on a tie."""
+
+    resource: str
+    path: str
+    change_kind: str
+    object_name: str | None
+    field_class: str
+
+
+@dataclass(frozen=True, slots=True)
 class ChangeRow:
     """One change in a list, and the head of a change detail."""
 
@@ -76,6 +87,8 @@ class ChangeRow:
     acknowledgement_count: int = 0
     note_count: int = 0
     enrichment_count: int = 0
+    # The item the title names; None for a change without stored items.
+    worst: WorstItem | None = None
 
 
 @dataclass(frozen=True, slots=True)

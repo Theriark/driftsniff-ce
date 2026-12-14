@@ -49,6 +49,7 @@ from driftsniff.web.change_pages import (
     STATUS_LABELS,
     ChangePages,
     Choice,
+    change_title,
     count_words,
     display_value,
     field_label,
@@ -266,7 +267,8 @@ def _detail_page(
     start, end = parse_stamp(change.window_start), parse_stamp(change.window_end)
     objects = count_words(len(detail.groups), "object")
     items = count_words(change.item_count, "item")
-    shell = shell_for(request, user, change.summary, "changes")
+    title = change_title(change.summary, change.worst, change.item_count)
+    shell = shell_for(request, user, title, "changes")
     return page(
         "changes/detail.html",
         shell,

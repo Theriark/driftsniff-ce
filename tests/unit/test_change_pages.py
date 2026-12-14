@@ -77,7 +77,7 @@ def item(**changes: Any) -> ItemView:
         ("", "Whole object"),
         ("some_odd_fieldName", "Some odd field name"),
         ("HA_enabled", "High availability"),
-        ("settings/mgmt/ssh-enabled", "Ssh enabled"),
+        ("settings/mgmt/ssh-enabled", "SSH enabled"),
         ("x_passphrase", "Passphrase"),
         ("securityConfiguration.type", "Security type"),
         ("clientIsolationEnabled", "Client isolation"),

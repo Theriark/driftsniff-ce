@@ -23,6 +23,7 @@ from typing import Any, Final
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from driftsniff import __version__
+from driftsniff.changes.titles import change_title
 from driftsniff.sources.service import MAX_NAME_CHARS as SOURCE_NAME_CHARS
 from driftsniff.web.auth import MAX_PASSWORD_CHARS, MAX_USERNAME_CHARS, MIN_USERNAME_CHARS
 from driftsniff.web.bearer import MAX_NAME_CHARS as TOKEN_NAME_CHARS
@@ -414,6 +415,7 @@ def make_environment() -> Environment:
         username_min=MIN_USERNAME_CHARS,
         username_max=MAX_USERNAME_CHARS,
         number=number,
+        change_title=change_title,
         sentence=sentence,
         initials=initials,
         relative_time=relative_time,

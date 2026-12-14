@@ -23,6 +23,12 @@ import sqlalchemy as sa
 
 from driftsniff.changes.actions import ChangeActions
 from driftsniff.changes.queries import ChangeQueries
+
+# The words of a change live in driftsniff.changes.titles so the dashboard shares them; the
+# page modules and the tests keep importing them from here.
+from driftsniff.changes.titles import change_title as change_title
+from driftsniff.changes.titles import field_label as field_label
+from driftsniff.changes.titles import kind_label as kind_label
 from driftsniff.changes.views import ChangeFilters, ChangePageView, ItemView, MoveView
 from driftsniff.db.engine import Database
 from driftsniff.db.tables import SEVERITIES, change_items, sources
@@ -51,71 +57,6 @@ STATUS_LABELS: Final = {"open": "Open", "acknowledged": "Acknowledged"}
 SORT_LABELS: Final = {"newest": "Newest first", "oldest": "Oldest first", "severity": "Severity"}
 
 # What a change kind did, in one word (the stored kinds of driftsniff.core.diff).
-KIND_LABELS: Final = {
-    "added": "Added",
-    "removed": "Removed",
-    "modified": "Changed",
-    "moved": "Moved",
-    "order_changed": "Order changed",
-    "schema_drift": "New fields",
-}
-
-# Readable labels of the field names both type tables keep (our own table, nothing ported).
-# The last segment of a path is looked up here; a name that is not here is spelled out.
-FIELD_LABELS: Final = {
-    "": "Whole object",
-    "securityConfiguration.type": "Security type",
-    "securityConfiguration.passphrase": "Passphrase",
-    "network.networkId": "Network",
-    "clientIsolationEnabled": "Client isolation",
-    "hideName": "Hidden name",
-    "broadcastingFrequenciesGHz": "Frequencies",
-    "name": "Name",
-    "name_label": "Name",
-    "name_description": "Description",
-    "description": "Description",
-    "enabled": "Enabled",
-    "security": "Security",
-    "security_type": "Security type",
-    "passphrase": "Passphrase",
-    "x_passphrase": "Passphrase",
-    "hidden": "Hidden",
-    "band": "Band",
-    "vlan": "VLAN",
-    "action": "Action",
-    "position": "Position",
-    "order": "Order",
-    "mtu": "MTU",
-    "MTU": "MTU",
-    "secureBoot": "Secure boot",
-    "auto_poweron": "Auto power on",
-    "high_availability": "High availability",
-    "HA_enabled": "High availability",
-    "permission": "Permission",
-    "email": "Email",
-    "username": "User name",
-    "allowUnauthorized": "Allow unauthorized certificates",
-    "readOnly": "Read only",
-    "retention": "Retention",
-    "reportRecipients": "Report recipients",
-    "cron": "Schedule",
-    "timezone": "Time zone",
-    "remotes": "Backup repositories",
-    "supplementalPacks": "Supplemental packs",
-    "version": "Version",
-    "firmware": "Firmware",
-    "model": "Model",
-    "tags": "Tags",
-    "notes": "Notes",
-    "shared_secret": "Shared secret",
-    "x_shared_secret": "Shared secret",
-    "psk": "Pre-shared key",
-    "ip": "IP address",
-    "subnet": "Subnet",
-    "gateway": "Gateway",
-    "dns": "DNS servers",
-}
-
 PAGER_WINDOW: Final = 2
 
 
@@ -124,48 +65,6 @@ def _utc_now() -> datetime:
 
 
 # ---- words ------------------------------------------------------------------------------------
-
-
-def _spell_out(name: str) -> str:
-    """A field name as words: ``secureBoot`` and ``secure_boot`` both read Secure boot."""
-    letters: list[str] = []
-    previous = ""
-    for character in name:
-        if character in "_-":
-            letters.append(" ")
-        elif character.isupper() and previous and (previous.islower() or previous.isdigit()):
-            letters.append(" " + character.lower())
-        else:
-            letters.append(character)
-        previous = character
-    words = " ".join("".join(letters).split())
-    return words[:1].upper() + words[1:]
-
-
-def field_label(path: str) -> str:
-    """The readable label of a field path (the last segment names the field).
-
-    A list member such as ``dns.1`` reads as its list field with the position; a whole-object
-    item (empty path) reads Whole object; a path of several paths (schema drift) is left to
-    :func:`item_summary`.
-    """
-    clean = path.strip()
-    if clean in FIELD_LABELS:
-        return FIELD_LABELS[clean]
-    segments = [part for part in clean.replace("/", ".").split(".") if part]
-    if not segments:
-        return FIELD_LABELS[""]
-    last = segments[-1]
-    if last.isdigit() and len(segments) > 1:
-        return f"{field_label('.'.join(segments[:-1]))}, entry {int(last) + 1}"
-    if last in FIELD_LABELS:
-        return FIELD_LABELS[last]
-    return _spell_out(last) or clean
-
-
-def kind_label(change_kind: str) -> str:
-    """What the item did, in one or two words; an unknown kind is spelled out."""
-    return KIND_LABELS.get(change_kind, _spell_out(change_kind))
 
 
 def move_text(move: MoveView) -> str:

@@ -839,7 +839,8 @@ def test_the_changes_entry_of_the_navigation_is_current_on_both_pages(world: Wor
         current = [attrs.get("href") for attrs in parsed.find("a") if attrs.get("aria-current")]
         assert current == ["/changes"], path
     html, detail = page(world, f"/changes/{event_id}", role="viewer")
-    assert "<title>Network renamed, driftsniff</title>" in html
+    # the page title is the change's title: its leading item, not the stored summary
+    assert "<title>Name changed, driftsniff</title>" in html
     crumbs = [attrs for attrs in detail.find("nav") if attrs.get("aria-label") == "Breadcrumb"]
     assert crumbs and "Changes / lab-controller / Change 1" in detail.joined()
 

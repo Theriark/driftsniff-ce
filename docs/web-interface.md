@@ -344,10 +344,19 @@ change API, see changes-service.md); the muted paths are therefore listed under 
 disclosure, with Unmute for an operator. A viewer sees no control. The empty state (no change
 at all) sends to the sources; a filter that matches nothing says so with a clear link.
 
-**The detail.** The summary head shows the severity and status badges, the summary, the
-detection window written as between two UTC times (never who changed it), the counts and the
-rule pack. Items are grouped by object; each item is an evidence block: severity shape, the
-readable field label and what happened (`FIELD_LABELS` and `KIND_LABELS`, our own tables), the
+**The title of a change.** The list, the detail heading, the page title, Needs attention and the
+activity list name a change by its leading item: the most severe one, the first stored on a tie
+(`worst_items` in `changes/queries.py`, one window query per page), for example "Passwd min
+length changed on zabbix-authentication, and 2 more" (`change_title` in `changes/titles.py`). A
+whole added or removed object reads "office-wlan added". The stored summary ("3 changes in 3
+resource types, highest severity critical") stays as it is for the change API, the notification
+message and the search box, and names a change that has no stored item. Field labels write known
+short names in capitals (VLAN ID, MAC address, SSID, URL; `ACRONYMS`).
+
+**The detail.** The summary head shows the severity and status badges, the title, the
+detection window written as between two UTC times, or "at" one time when the window is a single
+moment (never who changed it), the counts and the rule pack. Items are grouped by object; each item is an evidence block: severity shape, the
+readable field label and what happened (`FIELD_LABELS` and `KIND_LABELS` in `changes/titles.py`, our own tables), the
 rule id, then the before and after pair on neutral tints with the differing part boxed
 (`split_difference`), or the two fingerprints of a secret (values never travel, see the service layer),
 or an order move in words (`move_text`: X moved from after A to before B), then the rationale

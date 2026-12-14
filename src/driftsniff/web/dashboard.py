@@ -32,6 +32,8 @@ from urllib.parse import quote
 import sqlalchemy as sa
 from sqlalchemy import Connection
 
+from driftsniff.changes.queries import worst_items
+from driftsniff.changes.titles import change_title
 from driftsniff.collectors.tls import OPTION_INSECURE
 from driftsniff.db.engine import Database
 from driftsniff.db.tables import (
@@ -601,7 +603,15 @@ def day_label(day: date, today: date) -> str:
 
 
 def window_text(start: datetime, end: datetime, now: datetime) -> str:
-    """The detection window as words: between 06:40 and 07:10 UTC today, or with the dates."""
+    """The detection window as words: between 06:40 and 07:10 UTC today, or with the dates.
+
+    A window that is one moment (the first check of a source has no earlier one) reads "at"
+    that time, never "between 12:59 and 12:59".
+    """
+    if start.replace(second=0, microsecond=0) == end.replace(second=0, microsecond=0):
+        if end.date() == now.date():
+            return f"at {end:%H:%M} UTC today"
+        return f"at {end:%H:%M} UTC on {end:%Y-%m-%d}"
     if start.date() == end.date() == now.date():
         return f"between {start:%H:%M} and {end:%H:%M} UTC today"
     if start.date() == end.date():
@@ -1161,6 +1171,7 @@ def _attention(
             change_events.c.source_id,
             change_events.c.max_severity,
             change_events.c.summary,
+            change_events.c.item_count,
             change_events.c.window_start,
             change_events.c.window_end,
         )
@@ -1169,6 +1180,7 @@ def _attention(
         .order_by(severity_rank, change_events.c.created_at.desc(), change_events.c.id.desc())
         .limit(ATTENTION_EVENTS)
     ).all()
+    worst = worst_items(connection, [int(row.id) for row in rows])
     result: list[Attention] = []
     for row in rows:
         severity = str(row.max_severity)
@@ -1180,7 +1192,7 @@ def _attention(
                 "severity",
                 severity,
                 SEVERITY_LABELS[severity],
-                str(row.summary),
+                change_title(str(row.summary), worst.get(int(row.id)), int(row.item_count)),
                 f"/changes/{int(row.id)}",
                 f"{source}, detected {window_text(start, end, now)}",
                 "Review" if can_acknowledge else "Open",
@@ -1410,10 +1422,12 @@ def _activity(connection: Connection, names: Mapping[int, str]) -> tuple[Activit
             change_events.c.created_at,
             change_events.c.max_severity,
             change_events.c.summary,
+            change_events.c.item_count,
         )
         .order_by(change_events.c.created_at.desc(), change_events.c.id.desc())
         .limit(ACTIVITY_LIMIT)
     ).all()
+    worst = worst_items(connection, [int(row.id) for row in event_rows])
     for event_row in event_rows:
         severity = str(event_row.max_severity)
         source = names.get(int(event_row.source_id), "a removed source")
@@ -1423,7 +1437,10 @@ def _activity(connection: Connection, names: Mapping[int, str]) -> tuple[Activit
                 "",
                 f"{SEVERITY_LABELS[severity]} change",
                 f"/changes/{int(event_row.id)}",
-                f" on {source}: {event_row.summary}",
+                f" on {source}: "
+                + change_title(
+                    str(event_row.summary), worst.get(int(event_row.id)), int(event_row.item_count)
+                ),
                 parse_stamp(str(event_row.created_at)),
             )
         )
