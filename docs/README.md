@@ -61,9 +61,9 @@ The engineering notes of each part. They describe how the code works and which t
 | Storage and settings | [database.md](database.md), [retention-and-backup.md](retention-and-backup.md), [settings.md](settings.md) |
 | Build, test and deploy | [ci-cd.md](ci-cd.md), [canary-harness.md](canary-harness.md) |
 
-The design mock-ups of the web interface are HTML files in the `docs/mockups/` folder of the source
-repository. They are kept there as design history and are not part of the published documentation
-package; the screenshots in this documentation show the built product.
+The design mock-ups of the web interface are HTML files in the `docs/mockups/` folder of this
+repository. They are published with the source as design history — an older sketch of the
+interface, not the product; the screenshots in this documentation show the built product.
 
 ## Screenshots
 
