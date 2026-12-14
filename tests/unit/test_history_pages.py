@@ -218,6 +218,9 @@ def test_the_picker_links_each_source_to_both_pages() -> None:
         assert {f"/{mode}/2", f"/{mode}/3", f"{other}/2"} <= hrefs
         assert "No reading yet" in parsed.joined() and "disabled" in parsed.joined()
         assert XSS not in text and "&lt;script&gt;" in text
+        # the newest reading and the link to the other page stand under the name too, so a
+        # phone that drops their columns keeps the row's when and its other page
+        assert "Newest reading" in parsed.joined()
 
 
 def test_an_empty_picker_offers_add_source_only_to_an_admin() -> None:
@@ -278,6 +281,9 @@ def test_the_ledger_marks_a_baseline_and_the_current_reading_in_words() -> None:
     assert "4.2 KB" in words and "9.0.114" in words
     # the version column is named for every kind of source, not the UniFi word alone
     assert "System version" in words and "Controller version" not in words
+    # and the version stands under the reading's word too, so a phone that drops the column
+    # still sees which system version made the reading
+    assert "System 9.0.114" in words
 
 
 def test_the_history_offers_run_now_and_edit_by_role() -> None:

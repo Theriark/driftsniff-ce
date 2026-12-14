@@ -23,7 +23,7 @@
     <tbody>
       {% for row in rows %}
       <tr>
-        <th scope="row">{{ row.label }}{% if row.hidden_by_xo %}<span class="sub hidden-by-xo">Hidden by XO: {{ row.hidden_by_xo | join(", ") }}, changes not observable</span>{% endif %}</th>
+        <th scope="row">{{ row.label }}{% if row.note or row.stale_since %}<span class="row-sub-m">{{ row.note }}{% if row.stale_since %} Stale since {{ time_tag(row.stale_since, now) }}.{% endif %}</span>{% endif %}{% if row.hidden_by_xo %}<span class="sub hidden-by-xo">Hidden by XO: {{ row.hidden_by_xo | join(", ") }}, changes not observable</span>{% endif %}</th>
         <td>{{ status_badge(row.kind, row.text) }}</td>
         <td class="num count">{% if row.object_count is none %}none{% else %}{{ number(row.object_count) }}{% endif %}</td>
         {% if stored %}<td class="col-hide-s">{% if row.last_ok_at %}{{ time_tag(row.last_ok_at, now) }}{% else %}none{% endif %}</td>{% endif %}

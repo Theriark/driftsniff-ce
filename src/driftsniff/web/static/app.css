@@ -2123,6 +2123,19 @@ textarea.input {
   font-size: var(--fs-14);
 }
 
+/* the sub lines that stand in for a column the narrow screens drop, so the row keeps its
+   facts: row-sub-m for a column that goes below the desktop width (the coverage note, a
+   token's life), row-sub-s for one that goes below 480 px (a source's last attempt and
+   version, a mute's reason, the picker's newest reading, a reading's system version), and
+   a row-sub-s inside a row-sub-m joins its parent line only on the phone, where the column
+   the inner segment stands for has dropped as well (a token's scopes: their column still
+   shows between 480 and 1023 px) */
+.data-table .row-sub-m,
+.data-table .row-sub-s,
+.data-table .row-sub-m .row-sub-s {
+  display: none;
+}
+
 /* below the desktop width the table scrolls with the page, not inside a box */
 @media (max-width: 1023px) {
   .table-wrap {
@@ -2131,6 +2144,11 @@ textarea.input {
 
   .data-table .col-hide-m {
     display: none;
+  }
+
+  .data-table .row-sub-m {
+    display: block;
+    margin-top: var(--sp-1);
   }
 
   /* tablet width: tighter cells and a wrapping Change column, so the table fits its card
@@ -2151,6 +2169,16 @@ textarea.input {
   .data-table .col-hide-s,
   .data-table .select-col {
     display: none;
+  }
+
+  .data-table .row-sub-s {
+    display: block;
+    margin-top: var(--sp-1);
+  }
+
+  /* the token's scopes join the sub line here: their column dropped with the others */
+  .data-table .row-sub-m .row-sub-s {
+    display: inline;
   }
 
   .data-table th,

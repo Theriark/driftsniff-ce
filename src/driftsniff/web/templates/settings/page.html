@@ -168,7 +168,10 @@
       <tbody>
         {% for token in tokens %}
         <tr>
-          <th scope="row" class="settings-name"><span>{{ token.name }}</span><code class="settings-sub">{{ token.prefix }}</code></th>
+          {# the sub stands in for the columns the narrow screens drop: the expiry and the
+             last use below the desktop width, the scopes below 480 px, where their column
+             goes too (between 480 and 1023 px the Scopes column is still on screen) #}
+          <th scope="row" class="settings-name"><span>{{ token.name }}</span><code class="settings-sub">{{ token.prefix }}</code><span class="row-sub-m"><span class="row-sub-s">{{ token.scopes | map("capitalize") | join(", ") }} · </span>{{ "expires " ~ time_tag(token.expires, now) if token.expires else "does not expire" }} · last used {{ time_tag(token.last_used, now) if token.last_used else "never" }}</span></th>
           <td class="col-hide-s"><code>{{ token.prefix }}</code></td>
           <td class="col-hide-s">{{ token.scopes | map("capitalize") | join(", ") }}</td>
           <td>{% if token.status == "active" %}{{ status_badge("ok", "Active") }}{% elif token.status == "expired" %}{{ status_badge("stale", "Expired") }}{% else %}{{ status_badge("open", "Revoked") }}{% endif %}</td>

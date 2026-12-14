@@ -362,6 +362,15 @@ def test_the_tokens_tab_counts_the_tokens_its_table_lists(kit: Kit) -> None:
     assert tab is not None and int(tab.group(1).replace(",", "")) == listed
 
 
+def test_a_tokens_scopes_and_life_stand_under_its_name(kit: Kit) -> None:
+    """Below the desktop width a token's Last used and Expires columns are gone, and below
+    480 px the Scopes with them; the sub line under the token name keeps all three."""
+    text = html(show(kit, kit.new_session("admin"))).text()
+    assert "Read, Enrich · does not expire · last used never" in text
+    assert "Read · does not expire · last used never" in text
+    assert "Enrich · does not expire · last used never" in text
+
+
 # ---- 3. the notification channel --------------------------------------------------------------
 
 

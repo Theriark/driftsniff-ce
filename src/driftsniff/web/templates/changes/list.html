@@ -137,7 +137,8 @@
         <tbody>
           {% for mute in mutes %}
           <tr>
-            <td>{{ resource_label(mute.resource) }}</td>
+            {# the sub stands in for the Reason column, which a phone drops #}
+            <td>{{ resource_label(mute.resource) }}<span class="row-sub-s">{{ mute.reason if mute.reason else "No reason given" }}</span></td>
             <td class="mono">{{ mute.path_pattern }}</td>
             <td class="col-hide-s">{% if mute.reason %}{{ mute.reason }}{% else %}<span class="sub">No reason given</span>{% endif %}</td>
             <td class="col-hide-s">{{ mute.author }}, {{ time_tag(parse_stamp(mute.created_at), now) }}</td>

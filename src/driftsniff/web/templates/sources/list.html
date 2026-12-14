@@ -52,7 +52,9 @@
       {"label": "Drift line, last 30 days", "class": "col-hide-m"}], density=shell.density, caption_id="sources-cap") %}
   {% for row in shown %}
   <tr>
-    <th scope="row" class="primary-cell"><a href="{{ row.health.href }}">{{ row.health.name }}</a><span class="sub">{{ row.type_label }}{% if not row.health.enabled %}, disabled{% endif %}</span></th>
+    {# the sub stands in for the Last attempt and Version columns, which a phone drops: the
+       last attempt tells whether a source still checks #}
+    <th scope="row" class="primary-cell"><a href="{{ row.health.href }}">{{ row.health.name }}</a><span class="sub">{{ row.type_label }}{% if not row.health.enabled %}, disabled{% endif %}</span><span class="row-sub-s">{% if row.last_attempt %}Last attempt {{ time_tag(row.last_attempt, listing.now) }}{% else %}{{ "Nothing pushed yet" if row.health.type == "push" else "No check yet" }}{% endif %}{% if row.health.version %} · version {{ row.health.version }}{% endif %}</span></th>
     <td>
       <div class="badges">{{ status_badge(row.health.kind, row.status_text) }}{% for badge in row.badges %} {{ status_badge(badge.kind, badge.text) }}{% endfor %}</div>
       {% if row.health.reason != row.status_text %}<span class="sub">{{ row.health.reason }}</span>{% endif %}
