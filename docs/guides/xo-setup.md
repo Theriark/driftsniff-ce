@@ -81,7 +81,7 @@ platform. Use it only when you need the changes that mode (b) cannot see, and th
 Create a normal (non-admin) user and give it an ACL role that can only view, on the pools, hosts,
 VMs, networks and storage you want watched. Then create the credential from that user.
 
-**The coverage is narrower, and the missing part matters.** In the plan, a read-only role is
+**The coverage is narrower, and the missing part matters.** By design, a read-only role is
 expected to get `403` on four collections (this was not tested, so it is an expectation, not a
 result):
 
@@ -90,9 +90,9 @@ result):
 | `users` | XO users, their permission level, groups and sign-in methods | a user promoted to admin |
 | `groups` | XO groups, their members and ACL roles | a change of the roles of a group |
 | `servers` | the connections from XO to hosts | a server set to read-write, or certificate checks switched off |
-| `backup-repositories` | the backup remotes (shown as `remotes` in the plan) | a change of the backup destination |
+| `backup-repositories` | the backup remotes (shown as `remotes` in the design) | a change of the backup destination |
 
-These are some of the most security-sensitive changes driftsniff can report (the plan rates them
+These are some of the most security-sensitive changes driftsniff can report (the design rates them
 high or critical). In mode (b) they **cannot be observed**, and driftsniff shows `403` for them in
 the coverage panel and marks them stale. Their objects are **not** reported as removed.
 

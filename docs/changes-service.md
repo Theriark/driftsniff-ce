@@ -106,7 +106,7 @@ depend on a mute. `ChangeQueries` is the first place that applies it.
 
 The routes are the interface slice's, in `src/driftsniff/web/routes_changes.py` (see
 `docs/web-interface.md` section 11). They are rows of `ROUTE_TABLE` in
-`tests/security/routekit.py`; `PLANNED_ROUTES` keeps the plan's rows and
+`tests/security/routekit.py`; `PLANNED_ROUTES` keeps the same rows and
 `tests/security/test_planned_routes.py` checks that each one is a route with the planned access.
 
 | Method and path | Access |

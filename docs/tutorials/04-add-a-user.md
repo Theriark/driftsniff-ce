@@ -44,8 +44,4 @@ The script sends the token in the `Authorization` header with the word `Bearer`;
 [API guide](../api-guide.md). When the script is retired or the token may have leaked, select
 **Revoke** on its row. A revoked token stops at once, for good.
 
-The screenshot shows the forms before they are submitted: no user or token was made on
-the Development site for this tutorial. The rows in the token list are revoked test tokens of
-earlier checks.
-
 **Next:** [Read the history and the configuration of a source](05-history-and-configuration.md).

@@ -13,7 +13,9 @@ driftsniff keeps everything in one SQLite file, `driftsniff.db`, inside the data
 ## Migrations
 
 The schema is created and upgraded by numbered Alembic revisions that ship inside the package
-(`driftsniff/db/migrations/versions`).
+(`driftsniff/db/migrations/versions`). A revision file keeps the name it shipped with, even one
+that mentions a past internal project phase: renaming a migration would break every installed
+database that already recorded it.
 
 - `python -m driftsniff migrate` upgrades the database to the newest revision (it creates the
   file when it does not exist). The upgrade runs in one transaction: it is applied completely

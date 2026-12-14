@@ -18,7 +18,7 @@ slice.
 Nothing here writes. A read writes no audit event (the audit log records changes made by people and
 by the system, not what a viewer looked at), and no route needs more than the viewer role.
 
-## The plan's two checks
+## The two checks
 
 | Check | Test |
 |---|---|
@@ -178,7 +178,7 @@ push), a reading without objects, a resource without objects, a search without a
 Clear the search). Loading: the skeleton of the HTMX swap. Error: a damaged store is a designed
 500 page with Try again; an unknown source is the designed 404.
 
-**Decisions where the plan is silent.** (1) Changes found links to the change list of the
+**Decisions the design leaves open.** (1) Changes found links to the change list of the
 source filtered to that reading (`/changes?source=N&snapshot=M`), so it lists only the changes
 that reading found. The Baseline, Current or Reading word of a row opens the configuration that
 reading stored (`/configuration/{source_id}?snapshot=M`). (2) The search keeps the

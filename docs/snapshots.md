@@ -52,5 +52,5 @@ refers to are never removed.
 
 ## Schema revision
 
-Migration `0002` adds the two size columns to `runs`. The session table of the authentication
-phase is migration `0003` (see [auth.md](auth.md)).
+Migration `0002` adds the two size columns to `runs`. The session table is added by migration `0003`
+(see [auth.md](auth.md)).

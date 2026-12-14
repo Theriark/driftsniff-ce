@@ -1,7 +1,6 @@
-# Driftsniff CE documentation
+# driftsniff CE documentation
 
-Documentation for **Driftsniff CE 27.0.0**. Screenshots taken on the Development site, synthetic
-data.
+Documentation for **driftsniff CE 27.0.0**. Screenshots show driftsniff CE 27.0.0 with sample data.
 
 ## For people who use driftsniff
 
@@ -13,13 +12,8 @@ data.
 | [Admin guide](admin-guide.md) | add sources, users, API tokens and a notification channel; set retention |
 | [API guide](api-guide.md) | read changes and attach notes from a script, or push a configuration |
 | [Operations](operations.md) | check health, back up, restore, upgrade and roll back |
-| [Release notes 27.0.0](release-notes/v27.0.0.md) | see what the release contains, what changed since the last candidate, and its known limits |
+| [Release notes 27.0.0](release-notes/v27.0.0.md) | see what the first release contains, how to install and upgrade it, and its known limits |
 | [Changelog](../CHANGELOG.md) | see every notable change by version |
-| [Release notes v27.0.0-rc.5 (superseded)](release-notes/v27.0.0-rc.5.md) | history only: the candidate tagged `v27.0.0-rc.5`, superseded by 27.0.0 |
-| [Release notes v27.0.0-rc.4 (superseded)](release-notes/v27.0.0-rc.4.md) | history only: the label of candidate `63eaa6ad`, never tagged |
-| [Release notes v27.0.0-rc.3 (superseded)](release-notes/v27.0.0-rc.3.md) | history only: the label of the previous candidate `51051220`, never tagged; its push form hint was wrong |
-| [Release notes v27.0.0-rc.2 (superseded)](release-notes/v27.0.0-rc.2.md) | history only: an earlier label of candidate `51051220`, never tagged; its push example was wrong |
-| [Release notes v27.0.0-rc.1 (superseded)](release-notes/v27.0.0-rc.1.md) | history only: the first label of candidate `51051220`, never tagged |
 
 ## Tutorials
 
@@ -73,7 +67,4 @@ package; the screenshots in this documentation show the built product.
 
 ## Screenshots
 
-All screenshots are in the `images` folder next to this file. They were taken on the Development
-site on 27 November 2026, on the 27.0.0 build, and hold synthetic test data and simulated sources
-only. Solid black boxes hide one account row and five test token names on the Settings page and the
-address of a simulated source; nothing is blurred.
+All screenshots are in the `images` folder next to this file. Screenshots show driftsniff CE 27.0.0 with sample data.

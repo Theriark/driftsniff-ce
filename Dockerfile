@@ -1,4 +1,4 @@
-# Driftsniff CE container image.
+# driftsniff CE container image.
 #
 # Stage one downloads wheels for the hash-locked requirements (--require-hashes, binary wheels
 # only, so no compiler is needed). Stage two upgrades the Debian packages that have security fixes

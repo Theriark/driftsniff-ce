@@ -2,8 +2,7 @@
 
 The read-only view of recorded changes and the one write an outside program may make: append an
 enrichment. Code: `driftsniff/enrich/api.py` (routes and storage), `driftsniff/enrich/models.py`
-(shapes and limits). The `enrichments` table has existed since migration `0001`; this task adds no
-migration. Tokens and scopes are in `docs/api-access.md`.
+(shapes and limits). The `enrichments` table has existed since migration `0001`. Tokens and scopes are in `docs/api-access.md`.
 
 | Route | Scope | Does |
 |---|---|---|
@@ -33,7 +32,7 @@ last page. Paging is by event id, so a change recorded while you page does not s
 Each entry holds `id`, `source` (`id`, `name`), `severity`, `status`, `summary`, `item_count`,
 `window_start`, `window_end`, `created_at` and `rule_pack_version`.
 
-The plan says the list and the detail both "return an event with its items". The list leaves the
+Both the list and the detail "return an event with its items". The list leaves the
 items out on purpose: a page of 100 changes could otherwise hold hundreds of thousands of items.
 Read the items of one change with `GET /api/v1/changes/{id}`.
 
@@ -75,7 +74,7 @@ Any other field is refused. The answer is **201** with `id`, `provider_label`, `
 | Answer | When |
 |---|---|
 | 404 | no such change |
-| 409 | the change already holds 100 enrichments (a limit this task adds, so a leaked token cannot fill the database) |
+| 409 | the change already holds 100 enrichments (a limit, so a leaked token cannot fill the database) |
 | 413 | the request is over 64 KB, or the payload is over 32 KB |
 | 415 | the body is not `application/json` |
 | 422 | a field breaks its rule, the JSON is invalid, or the payload is too deep |

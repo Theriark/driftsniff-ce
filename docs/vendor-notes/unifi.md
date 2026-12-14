@@ -25,19 +25,19 @@ tool descriptions written by third parties. None is the vendor's own reference.
 | S1 | Art-of-WiFi, "unifi network application api client", https://github.com/Art-of-WiFi/unifi-network-application-api-client | Version range, endpoint groups, some field names |
 | S2 | "unifi get firewall policy ordering", https://glama.ai/mcp/servers/owine/unifi-network-mcp/tools/unifi_get_firewall_policy_ordering | Shape of the policy ordering answer |
 | S3 | Search result summaries (the pages themselves were not opened) for https://glama.ai/mcp/servers/owine/unifi-network-mcp/tools/unifi_list_firewall_policies and https://docs.rs/crate/unifly/0.9.0 | Field list of a firewall policy, endpoint paths |
-| S4 | driftsniff development plan, the UniFi section | The list of resources and the fields to keep, the collection modes, the version floor |
+| S4 | driftsniff design notes, the UniFi section | The list of resources and the fields to keep, the collection modes, the version floor |
 | S5 | First real reading, 2026-11-13: a UDM Pro Max running UniFi Network 10.6.109, read by a local driftsniff stack through the integration API with an API key made by an owner account. A field path list with value types, enum values and counts was written from it; no values of free text fields were recorded | Header, paths, shapes, ordering behaviour, which secrets are returned |
 
 ## Statements
 
 Status values: **verified 10.6.109** (checked against the real controller of S5 on 2026-11-13),
-**plan** (decided by our own plan, not a vendor fact), **unverified** (reported by a secondary
+**design** (a driftsniff design choice, not a vendor fact), **unverified** (reported by a secondary
 source, not checked), **unknown** (no source at all; the table makes a placeholder choice).
 
 | # | Statement | Source | Date read | Status |
 |---|---|---|---|---|
 | 1 | The interface is the integration API of the UniFi Network application, with paths below a `/v1/` prefix. | S1, S3, S5 | 2026-11-13 | verified 10.6.109 |
-| 2 | The client library states it covers application version 10.1.84 and later and was tested against newer versions. Our supported floor is 10.1.84. | S1; S4 for the floor | 2026-10-21 | floor: plan; library claim: unverified |
+| 2 | The client library states it covers application version 10.1.84 and later and was tested against newer versions. Our supported floor is 10.1.84. | S1; S4 for the floor | 2026-10-21 | floor: design; library claim: unverified |
 | 3 | Access uses an API key created in the application (settings, integrations), not a user name and password. | S1, S5 | 2026-11-13 | verified 10.6.109 |
 | 4 | The key travels in a request header named `X-API-KEY`. | S4, S5 | 2026-11-13 | verified 10.6.109 |
 | 5 | Resources exist for sites, networks, WiFi broadcasts, firewall zones, firewall policies, ACL rules, DNS policies, traffic matching lists, WANs, site-to-site VPN tunnels, VPN servers, RADIUS profiles, device tags and devices. | S1, S4, S5 | 2026-11-13 | verified 10.6.109: all fourteen paths answered 200 |
@@ -47,13 +47,13 @@ source, not checked), **unknown** (no source at all; the table makes a placehold
 | 9 | Firewall policy order is given per pair of (source zone, destination zone). The answer holds two lists of policy ids: those evaluated before the system defined rules and those after them. **The lists name only the policies whose origin is `USER_DEFINED`** (72 of 265 on the S5 controller); `SYSTEM_DEFINED` and `DERIVED` policies are never listed. | S2, S5 | 2026-11-13 | verified 10.6.109 |
 | 10 | ACL rules come in an address based kind and a MAC based kind and have `type`, `name`, `action`, `sourceFilter`, `destinationFilter` and `protocolFilter`, and an ordering list. | S1 | 2026-10-21 | unverified |
 | 11 | The device list has `name`, `model`, `macAddress`, `ipAddress`, `firmwareVersion`, `firmwareUpdatable`, `state` (seen: `ONLINE`), `supported`, and `features` and `interfaces` as lists of words. It has no statistics, uptime or radio channel. | S1, S5 | 2026-11-13 | verified 10.6.109 |
-| 12 | Firewall policies and ACL rules are first match lists, so their order is part of the configuration. | S4 (design decision) | 2026-10-21 | plan |
-| 13 | DNS server lists are ordered. | S4 (design decision) | 2026-10-21 | plan |
+| 12 | Firewall policies and ACL rules are first match lists, so their order is part of the configuration. | S4 (design decision) | 2026-10-21 | design |
+| 13 | DNS server lists are ordered. | S4 (design decision) | 2026-10-21 | design |
 | 14 | No credential is returned in clear: WiFi broadcasts carry only the security type and no passphrase; RADIUS profiles carry no shared secret; VPN servers and tunnels carry no key. The table keeps secret entries for those three kinds anyway, in case another version returns them. | S5 | 2026-11-13 | verified 10.6.109 for an owner made key |
 | 15 | A key inherits the role of its creator, and a view only role is enough to read every resource above. | S4 (setup guide, tests U2 and U3) | 2026-11-13 | unverified: the S5 key was made by an owner account, so View Only was not tried |
 | 16 | The ordering of firewall policies is asked per pair of zones with the query names `sourceFirewallZoneId` and `destinationFirewallZoneId` at `<site>/firewall/policies/ordering`, and answers with an object `orderedFirewallPolicyIds` that holds the lists `beforeSystemDefined` and `afterSystemDefined`. | S2, S5 | 2026-11-13 | verified 10.6.109 |
 | 17 | The ordering of ACL rules is one list per site at `<site>/acl-rules/ordering`, in an object `orderedAclRuleIds`. | S1 (an ordering list exists), names: no source | 2026-10-22 | unverified: the S5 controller had no ACL rules |
-| 18 | Device fields that change by themselves: `state` and `firmwareUpdatable` (ignore class). The radio channel of golden row 5 is not in the device list. | S4, S5 | 2026-11-13 | verified 10.6.109 for the fields; volatility: plan |
+| 18 | Device fields that change by themselves: `state` and `firmwareUpdatable` (ignore class). The radio channel of golden row 5 is not in the device list. | S4, S5 | 2026-11-13 | verified 10.6.109 for the fields; volatility: design |
 
 ## The type table
 
@@ -83,7 +83,7 @@ any unclassified path. Paths the old table had but the real API does not return 
 | `unifi-device-tags` | set | `name`, `deviceIds` (set) | unverified (no objects on S5) |
 | `unifi-devices` | set | statement 11; `state` and `firmwareUpdatable` are ignore; `features` and `interfaces` are sets | verified 10.6.109 |
 
-"Floors" means the security floors of the plan: `added`, `modified` and `moved` are high
+"Floors" means the security floors of the design: `added`, `modified` and `moved` are high
 and `removed` is critical. Firewall policies and WiFi broadcasts have no floor for a modified object
 (since 2026-11-13), so that their packs can rate a rename low or medium; every field that changes
 what traffic or which clients are allowed has its own high rule. A floor applies to the kind of the
@@ -142,7 +142,7 @@ fingerprint only).
 
 ## Site settings
 
-The plan asks for site level settings "where the API offers them". None of the sources names a site
+The design reads site level settings "where the API offers them". None of the sources names a site
 settings endpoint, so there is nothing to classify. The table holds only the key so that golden row
 7 can later be pointed at it. Status: unknown. If the vendor reference shows no such
 endpoint, delete the resource in the same change that maps row 7.
@@ -151,8 +151,8 @@ endpoint, delete the resource in the same change that maps row 7.
 
 1. The vendor reference for the fields of ACL rules and device tags, and for versions other
    than 10.6.109 (the floor band of the tests assumes the 10.6.109 shapes).
-2. The lab tests U2 and U3 of the plan (statement 15): a key made by a View Only account, and
-   whether it reads every resource. The S5 key was made by an owner account.
+2. The lab check of statement 15: a key made by a View Only account, and whether it reads
+   every resource. The S5 key was made by an owner account.
 3. Which base path answered on S5 (direct or console proxy) was not recorded with the field list.
 
 The contract tests use synthetic fixtures in the 10.6.109 shapes with the `CANARY-` prefix.
@@ -162,6 +162,5 @@ The contract tests use synthetic fixtures in the 10.6.109 shapes with the `CANAR
 - `ALLOWED_OPTIONS` of the source options grows when a collector needs a new option.
 - Settled: `serve` builds the collector factory and the scheduler (`sources/wiring.py`).
 - The scheduler has no test of a timer firing while a Run now run is in progress.
-- The decision about the derived resource `backup-job-settings` was taken by the maintainers
-  (2026-10-22): there is no derived resource, the settings are nested fields of `backup-jobs`
-  (see docs/vendor-notes/xo.md).
+- There is no derived resource `backup-job-settings`: the settings are nested fields of
+  `backup-jobs` (see docs/vendor-notes/xo.md).

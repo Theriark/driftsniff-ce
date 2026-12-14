@@ -31,7 +31,7 @@ All sources were read on **2026-11-12**.
 ## What was not done, and why
 
 - No collector, factory branch, `resources_of` branch, resource labels, type table or rule pack.
-  The resources the task asked for (storage pools and volumes, shared drives and member
+  The resources a UniFi Drive source would read (storage pools and volumes, shared drives and member
   permissions, users with access, backup and sync tasks, SMB/NFS service settings) have no
   documented endpoint, field name, answer shape or auth scope to verify against.
 - No fake API. A fake would have to invent the vendor's paths and shapes, and the tests
@@ -47,8 +47,8 @@ Any one of these, checked again at the time:
    or the Site Manager connector (V3) names Drive as a documented application.
 2. Ubiquiti documents a Drive integration API elsewhere (for example in the console's Integrations
    page or a release note) with paths, answer shapes and a read-only API key scope.
-3. The maintainers explicitly accept a collector on undocumented local endpoints, with a lab UNAS to
-   verify every path and field, every statement marked UNVERIFIED, and a firmware version floor.
-   Without that decision this note's default holds.
+3. A collector on undocumented local endpoints is accepted, with a lab UNAS to verify every path
+   and field, every statement marked UNVERIFIED, and a firmware version floor. Until then this
+   note's default holds.
 
 Re-check V1 and V2 first; they are the vendor's own complete index.

@@ -143,6 +143,6 @@ class, never an address, a password or message text.
 
 ## Limits
 
-- One channel at a time (webhook or SMTP), as in the plan.
+- One channel at a time (webhook or SMTP), by design.
 - There is no per-channel signing key and no option to trust a private CA for a webhook.
 - A process that stops during the retry schedule does not resume it after a restart.

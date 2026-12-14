@@ -1,6 +1,6 @@
 # Security model
 
-Threat-model review of Driftsniff CE, written against `development` at commit `0ff6a65bc9a18544254f750def31edcd8efae3f2`. Each control names the test that proves it. A control with no test, or with a known weakness, is in the gap list. Test names were located by reading the test files; the review did not run the suite, so CI on the pull request is the execution evidence.
+Threat model of driftsniff CE 27.0.0. Each control names the test that proves it. A control with no test, or with a known weakness, is listed under Known limits. The tests run in CI on every change.
 
 ## What is sensitive
 
@@ -82,7 +82,7 @@ Policy: private and loopback targets are allowed on purpose. Link-local `169.254
 | TLS verified by default; `ca_file`, pinned and insecure are explicit; a pin mismatch sends nothing | `contract/test_tls.py` |
 | Probe never prints the credential | `test_source_probe.py` |
 
-Collector rebinding is closed for UniFi and Xen Orchestra (gap G1, fixed).
+Collector rebinding is closed for UniFi and Xen Orchestra.
 
 #### Secrets handling (`secrets/`)
 
@@ -124,13 +124,12 @@ Collector rebinding is closed for UniFi and Xen Orchestra (gap G1, fixed).
 | Retention pruning | `test_retention.py` |
 | Audit events without secret values | `test_settings_service.py::test_an_added_user_is_listed_without_a_hash_and_audited_with_the_admin_as_actor`, `test_each_retention_change_writes_one_audit_event_with_old_and_new` |
 
-## Gaps and review notes
+## Known limits
 
-No high finding is open. These gaps are listed here and are not fixed by this document.
+No high-severity weakness is known in 27.0.0. These limits are known and documented.
 
 | Id | Severity | Gap | Fix |
 |---|---|---|---|
-| G1 | Medium | **Fixed.** Xen Orchestra and UniFi clients resolved a name once, checked the answers, then connected by name (DNS rebinding window). Now `probe()` resolves once (`collectors/resolve.py::pin_address`), refuses a blocked answer and pins the first answer; every connection of the run goes to that address (`collectors/tls.py::AddressPin`, `AddressBackend`) in all four TLS modes, while the name stays the TLS host name, SNI and `Host`. A new probe is a new lookup; with no pinned address a connection fails closed. | Test: `contract/test_collector_pinning.py::test_unifi_connects_to_the_first_answer_and_never_uses_a_later_one` and `test_xo_connects_to_the_first_answer_and_never_uses_a_later_one` (a name that does not exist in DNS; the second answer is the metadata address and is never used). |
 | G2 | Low | With `DRIFTSNIFF_TRUSTED_PROXY=true` uvicorn uses `forwarded_allow_ips=*` (`cli.py`). If the port is reachable by anything but the proxy, `X-Forwarded-For` (resets the per-address throttle; per-user throttle and lock remain) and `X-Forwarded-Proto` are forgeable. Default compose binds 127.0.0.1, trusted proxy off. No test. | Proxy list from a setting; document that the port must not be exposed. |
 | G3 | Low | Anyone knowing a user name can lock that user for 15 minutes, including the only admin. Throttle is in memory, single worker, 4096 keys (eviction possible; stored lock unaffected). | Accept for CE and document; optional CLI unlock. |
 | G4 | Low | gitleaks runs only in CI: no documented local command or pre-commit config; commit scan only on pull requests, a push to `development` scans files only. `.gitleaksignore` has three exact-commit entries for synthetic fixtures with reasons; reviewed, acceptable. | Document a local command or pre-commit config; scan pushed commits. |
@@ -142,5 +141,4 @@ No high finding is open. These gaps are listed here and are not fixed by this do
 | G10 | Low | Backups hold the full configuration history and encrypted credentials; no automated test restores a backup and starts from it. | Add a restore test; document backup storage. |
 | G11 | Info | The scanner is a safety net: non-secret-shaped values in free text are stored as they are. | Covered by the sensitivity statement. |
 
-An independent security review can be requested by the maintainers; G2 deserves it; the G1 change
-is to be reviewed once CI is green.
+Report a suspected vulnerability privately, as [SECURITY.md](../SECURITY.md) describes.

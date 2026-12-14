@@ -1,6 +1,6 @@
 # Configuration
 
-For Driftsniff CE 27.0.0. driftsniff reads its settings from `DRIFTSNIFF_` environment
+For driftsniff CE 27.0.0. driftsniff reads its settings from `DRIFTSNIFF_` environment
 variables at start. An invalid value stops the start with a message that names the setting. No
 setting holds a secret: source credentials are entered in the web interface and stored encrypted,
 and the master key is a file on the key volume.
@@ -32,17 +32,17 @@ or in `.env` does not reach the container. The rekey in [key-management.md](key-
 passes it to the one-off `rekey` command with `-e`, and adds it to the `environment` list of the
 service only until the rekey has finished its clean collection cycle.
 
-## Development-only settings
+## Settings for a test installation
 
-These settings exist so the maintainers can test the product in a real browser on their
-Development site. Leave them unset on every other installation: with
-`DRIFTSNIFF_DEV_HOST_SUFFIX` unset, the application never creates test accounts or synthetic data
+These settings fill a test installation with sign-in accounts and sample data, for trying the
+product in a browser. Leave them unset on every other installation: with
+`DRIFTSNIFF_DEV_HOST_SUFFIX` unset, the application never creates these accounts or sample data
 at start.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DRIFTSNIFF_DEV_HOST_SUFFIX` | unset | The host name of the Development site, or a domain above it, without a scheme, port or path (for example `dev.example.com`). Only when the host of `DRIFTSNIFF_BASE_URL` is that name or ends in `.` and that name does a start create the test accounts below and one labelled push source with synthetic changes. Unset: never. |
-| `DRIFTSNIFF_DEV_ADMIN_PASSWORD`, `DRIFTSNIFF_DEV_OPERATOR_PASSWORD`, `DRIFTSNIFF_DEV_VIEWER_PASSWORD` | unset | The passwords (at least 12 characters) of the test accounts `admin`, `operator` and `viewer`. The start creates them only when all three are set and the address passes the check above; an account that already exists is left alone. |
+| `DRIFTSNIFF_DEV_HOST_SUFFIX` | unset | The host name of the test installation, or a domain above it, without a scheme, port or path (for example `dev.example.com`). Only when the host of `DRIFTSNIFF_BASE_URL` is that name or ends in `.` and that name does a start create the accounts below and one labelled push source with sample changes. Unset: never. |
+| `DRIFTSNIFF_DEV_ADMIN_PASSWORD`, `DRIFTSNIFF_DEV_OPERATOR_PASSWORD`, `DRIFTSNIFF_DEV_VIEWER_PASSWORD` | unset | The passwords (at least 12 characters) of the accounts `admin`, `operator` and `viewer`. The start creates them only when all three are set and the address passes the check above; an account that already exists is left alone. |
 | `DRIFTSNIFF_DEV_SEED` | unset | Must be `development-only` for the manual command `python -m driftsniff seed-dev-accounts [--reset-passwords]`, which also accepts a `localhost` address. Nothing at start reads it. |
 
 When the passwords are set but the address check refuses, the start creates nothing and logs one

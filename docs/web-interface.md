@@ -102,8 +102,7 @@ other answer. The route is listed in the route table as public.
 Every stylesheet and script link of the templates is written with `static_url()`
 (`web/templating.py`), which adds the build as `?v=<first 12 characters of the commit>` (the
 release version when the commit is unknown). A proxy in front of the app may keep a static file
-for hours (the one in front of the Development site kept them four hours on 14 November 2026);
-with the build in the address, a new image's pages never use an older build's kept stylesheet or script. The 3D module
+for hours; with the build in the address, a new image's pages never use an older build's kept stylesheet or script. The 3D module
 reads its own `?v=` and puts it on the model addresses. glTF, `.bin` and WebP are served as
 `model/gltf+json`, `application/octet-stream` and `image/webp`.
 
@@ -195,11 +194,11 @@ instead of No check yet, "push failed", "nothing pushed for", and pushes instead
 its drift line. `SourceHealth.last_attempt` is the end of the newest finished run, failed or
 not, so the sources pages show a last attempt that agrees with a Failing status
 (a failed run does not move `last_checked_at`).
-The `state` words are read as the plan names them; no collector writes them, so these two
+The `state` words are read as the design names them; no collector writes them, so these two
 kinds never come from the stored state on a real installation. A source still shows Credential
 expiring as a flag when its entered expiry date is 14 days away or past (section 10).
 
-**Decisions where the plan is silent.** (1) The drift line is one mark per check up to 31
+**Decisions the design leaves open.** (1) The drift line is one mark per check up to 31
 checks in 30 days; a source checked more often (the default interval is five minutes, so most
 polled sources) gets one mark per UTC day that had a check, carrying the worst outcome of that
 day: a change mark in the colour and shape of the day's highest event, else a hollow tick for
@@ -224,7 +223,7 @@ card); the queries on a seeded database (stat cards, posture, every source healt
 failing streak, the drift line per check and per day, the trend table, the breakdowns, the
 activity order and exclusions); the page as a browser (every section and chart with its title
 and description, one primary action, the hostile source name escaped, the canaries absent, the
-empty state without sources); and the plan's timing check: with 1,000 objects, 600 runs, 100
+empty state without sources); and the timing check: with 1,000 objects, 600 runs, 100
 events and 2,000 items the page renders in under 500 ms (measured on the second request, after
 the template cache is warm). The route table is unchanged (`GET /` was already listed).
 
@@ -301,7 +300,7 @@ The resources in `resources_off` are not listed by the collector, so they are ne
 (Inventory) and, for an admin, Settings (Admin); see section 2. The dashboard's empty state offers
 Add source to an admin only and tells anyone else that an admin adds sources.
 
-**Checks.** `tests/unit/test_web_sources.py` (the three acceptance checks: the credential canary
+**Checks.** `tests/unit/test_web_sources.py` (the credential canary
 over every page and answer, the coverage rows against the stored rows for every status, the
 typed-name delete; plus roles, forms, TLS confirmation, test connection storing nothing, run
 now and enable or disable), `tests/unit/test_source_probe.py`, `tests/unit/test_source_options.py`
@@ -354,13 +353,13 @@ kept; the reason never quotes the text (slice A's rule). Enrichments print under
 analysis, not verified by the product" as text, with the attached data as JSON text in a
 disclosure.
 
-**Decisions where the plan is silent.** (1) No drift line on the change detail until the
+**Decisions the design leaves open.** (1) No drift line on the change detail until the
 edge alignment of the drift line at 390 px is settled; the source link leads to the
 strip. (2) No bulk acknowledge and no CSV export: no service exists behind them. (3) Mutes are
 managed from the change list, the only place they apply. (4) The status filter defaults to all
 changes (the service's default); the dashboard links set `status=open` themselves.
 
-**Checks.** `tests/unit/test_web_changes.py` (the three acceptance checks through the real
+**Checks.** `tests/unit/test_web_changes.py` (through the real
 application: the XSS payloads of the security suite in notes, names and enrichments render
 escaped on both pages; every item shows its rule id and rationale; acknowledging twice keeps
 both rows; plus the filters, the pager, the floor select, the role rules, the refused texts,
@@ -401,7 +400,7 @@ shows the plain page instead of posting again (without script the browser asks f
 handler as `PUT`) and removed with `POST /notifications/channel/remove` (as `DELETE`); both are
 admin rows of the route table.
 
-**Decisions where the plan is silent.** (1) The cards are ordered by how often an admin needs
+**Decisions the design leaves open.** (1) The cards are ordered by how often an admin needs
 them (users first), not by the order of the routes. (2) Role change, password reset and user
 delete have no route (slice A), so the page offers none. (3) On a phone the role and the token
 start move under the name instead of widening the table.
@@ -412,7 +411,7 @@ operator sees neither the entry nor the Admin group, and their storage card is a
 because the page would answer 403 (`NAV_ADMIN_ONLY` in `web/templating.py`, `Stat.admin_only` in
 `web/dashboard.py`).
 
-**Checks.** `tests/security/test_settings_pages.py`: the seven acceptance checks of the settings page
+**Checks.** `tests/security/test_settings_pages.py`: the settings page
 through the real application (who gets the page; a token shown once and only its prefix afterwards; the
 channel without path, query or password and a blocked address marked; retention 29, 366 and text
 refused, 30 and 365 kept; users added, disabled and enabled; CSRF on every form, escaping, no

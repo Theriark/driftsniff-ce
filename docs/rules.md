@@ -249,8 +249,7 @@ rationale and a test with one matching and one near-miss input
   There is no catch-all `**` rule: the engine matches on the path only, so one would also swallow
   the fields that are not in the table.
 - The settings of a backup job are nested fields of `backup-jobs` (`settings.exportRetention`,
-  `settings.reportRecipients` and the others the plan lists). There is no derived resource (a
-  maintainer decision of 22 October 2026). A type table names only fixed field paths, so
+  `settings.reportRecipients` and the others the table lists). There is no derived resource. A type table names only fixed field paths, so
   a settings key that is not named stays unclassified (a fingerprint) until a maintainer classifies
   it and a reviewer agrees; docs/vendor-notes/xo.md has the open items.
 - The values that Xen Orchestra hides (a server password or token, the credential part of a

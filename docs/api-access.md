@@ -1,6 +1,6 @@
 # API tokens
 
-How programs get access to the `/api/v1` routes of Driftsniff CE. The code is in
+How programs get access to the `/api/v1` routes of driftsniff CE. The code is in
 `driftsniff/web/bearer.py` (rules and storage), `driftsniff/web/routes_api.py` (the admin routes)
 and `driftsniff/web/deps.py` (`require_token`). The table `api_tokens` exists since migration
 `0001`.
@@ -47,7 +47,7 @@ routes refuse a request that carries the session cookie (`docs/csrf-and-headers.
 are never mixed.
 
 The tokens of a **disabled user** stop working at once and work again when the user is enabled
-again. (The plan does not say this; it follows the rule that a disabled user loses all access.)
+again. (This follows the rule that a disabled user loses all access.)
 
 A route of `/api/v1` asks for a scope with `Depends(require_read_token)` or
 `Depends(require_enrich_token)` from `driftsniff.web.deps`, which return the `TokenPrincipal`

@@ -1,4 +1,4 @@
-"""The data view parts of the UI revision: the date range, the filter chips and
+"""The data view parts of the interface: the date range, the filter chips and
 the stylesheet rules of the change list's filter bar and of links in a table.
 
 The macros are rendered with the Jinja environment directly, the way ``test_templates.py``
@@ -86,6 +86,6 @@ def test_the_filters_panel_joins_the_row_only_where_the_browser_can_and_the_bar_
 
 
 def test_a_link_in_a_table_body_is_underlined_before_it_is_hovered() -> None:
-    # UI revision G6: a source name on the change and source lists did not read as a link
+    # a source name on the change and source lists must read as a link
     block = stylesheet().split(".data-table tbody a:not(.btn) {\n", 1)[1].split("}", 1)[0]
     assert "text-decoration-line: underline;" in block

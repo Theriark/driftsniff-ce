@@ -1,9 +1,9 @@
 # Tutorials
 
-For Driftsniff CE 27.0.0.
+For driftsniff CE 27.0.0.
 
 Step-by-step walk-throughs. Each step has a screenshot at 1440 px unless the caption says
-otherwise. Screenshots taken on the Development site, synthetic data.
+otherwise. Screenshots show driftsniff CE 27.0.0 with sample data.
 
 | Tutorial | Role you need | Time |
 |---|---|---|
