@@ -146,6 +146,15 @@ def test_sign_in_target_keeps_a_local_next_and_prefers_setup() -> None:
     assert sign_in_target("/changes", admin_exists=False) == "/setup"
 
 
+def test_sign_in_target_drops_the_address_of_a_form_post() -> None:
+    # a form post cannot be sent back to: its address answers only to that form (405), so
+    # signing in lands on the start page instead of on a refusal
+    assert sign_in_target("/changes/7873/notes", admin_exists=True, method="POST") == "/login"
+    assert sign_in_target("/preferences/density", admin_exists=True, method="post") == "/login"
+    assert sign_in_target("/changes/7873/notes", admin_exists=True, method="PUT") == "/login"
+    assert sign_in_target("/changes/7873/notes", admin_exists=True, method="HEAD") != "/login"
+
+
 def test_throttled_error_names_the_wait() -> None:
     assert throttled_error(1).text.startswith("Wait 1 second,")
     assert throttled_error(8).text.startswith("Wait 8 seconds,")
@@ -352,6 +361,48 @@ def test_sign_out_confirms_on_the_sign_in_page(client: TestClient, auth: AuthSer
 
 
 # ---- status pages ----------------------------------------------------------------------------
+
+
+def test_a_form_post_without_a_session_signs_in_at_the_start_page_not_at_the_form(
+    client: TestClient, auth: AuthService
+) -> None:
+    # the session ended while the form was open: the post meets 401 and signs in without the
+    # form address in next, which would answer 405 after signing in and lose the page
+    complete_setup(client, auth)
+    client.cookies.clear()
+    response = client.post("/preferences/density", data={"density": "compact"}, headers=browser())
+    assert response.status_code == 303
+    assert response.headers["location"] == "/login"
+
+
+def test_a_browser_gets_designed_405_500_and_503_pages(
+    client: TestClient, auth: AuthService
+) -> None:
+    auth.create_user("vera", CORRECT, "viewer")
+    response = client.post("/login", data={"username": "vera", "password": CORRECT})
+    cookie = cookie_of(response)
+    client.cookies.clear()
+    # an address that answers only to a form, opened as a page
+    refused = assert_page(client.get("/logout", headers=browser(cookie)), 405)
+    assert "This address cannot be opened" in "".join(refused.text)
+    # a page whose service is not there (the client is built with auth only)
+    missing = assert_page(client.get("/sources", headers=browser(cookie)), 503)
+    assert "This part is being restarted" in "".join(missing.text)
+
+    # an unhandled error in a page route: the designed 500 page, and the error still raised
+    def boom() -> int:
+        raise RuntimeError("a page could not be built")
+
+    app = create_app(Settings.from_env({"DRIFTSNIFF_BASE_URL": ORIGIN}), auth=auth)
+    app.add_api_route("/boom", boom, methods=["GET"], include_in_schema=False)
+    raising = TestClient(
+        app, base_url=ORIGIN, follow_redirects=False, raise_server_exceptions=False
+    )
+    with raising:
+        broken = assert_page(raising.get("/boom", headers=browser(cookie)), 500)
+        assert "Something went wrong on the server" in "".join(broken.text)
+        plain = raising.get("/boom")
+        assert plain.status_code == 500
 
 
 def test_a_browser_gets_designed_not_found_and_not_allowed_pages(

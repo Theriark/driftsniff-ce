@@ -143,11 +143,15 @@ request without it (the test client, curl, scripts, the API) keeps the JSON answ
 | `GET /account`, `POST /account/name`, `/account/password`, `/account/theme`, `/account/picture`, `/account/picture/remove`, `GET /account/picture/{user_id}` | signed in (any role), each on their own account | the Account page from the user menu: display name, picture, password and theme (`docs/auth.md`, Account). A saved form answers 303 to `/account?done=...`; a refused one draws the page again with the form marked (422, 429 while the password form must wait). The picture is the request body with the CSRF value in the header (`static/account.js`) and answers JSON. |
 
 **Status pages.** The application's `HTTPException` handler (`handle_http_exception`) turns,
-for a browser and outside `/api/v1`, a 401 into the sign-in redirect above, a 403 into the
-"Your role does not allow this" page and a 404 into the "Page not found" page, both with the
-shell of whoever is signed in and one action back to the start. Every other status, every API
-path and every non-browser client get FastAPI's own JSON answer. The refusals the hardening
-middleware writes itself (wrong origin, missing CSRF value, oversized body) stay JSON.
+for a browser and outside `/api/v1`, a 401 into the sign-in redirect above and a 403, 404, 405,
+500 or 503 into its page in `STATUS_PAGES` ("Your role does not allow this", "Page not found",
+"This address cannot be opened", "Something went wrong on the server", "This part is being
+restarted"), each with the shell of whoever is signed in and one action back to the start. The
+`Exception` handler (`handle_unhandled_error`) gives a browser the same 500 page for an
+unhandled error; the error is raised again afterwards, so the server still logs it. Every other
+status, every API path and every non-browser client get FastAPI's own JSON answer. The refusals
+the hardening middleware writes itself (wrong origin, missing CSRF value, oversized body) stay
+JSON.
 
 **Composition.** Both pre-session pages are the designed empty state as a screen: the ferret
 mark on the guide's light rounded tile (`.mark-tile`, also added to the `empty_state` macro so
@@ -161,7 +165,8 @@ a label, `autocomplete` and, where there is a rule, help text that stays when th
 working admin session on the dashboard, then the setup page is 404 for a browser and for a plain
 client), every failure state of both forms, the generic error with the user name escaped and
 the password never echoed, the wait banner with `Retry-After`, `next` kept only for a local
-path, sign-out confirmation, the 403 and 404 pages, and the JSON answers of plain clients. The
+path, sign-out confirmation, the status pages (403, 404, 405, 500 and 503), and the JSON
+answers of plain clients. The
 route table lists `GET /`, `GET /setup` and `GET /login`.
 
 ## 9. The dashboard

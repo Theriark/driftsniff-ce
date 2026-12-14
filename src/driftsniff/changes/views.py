@@ -28,7 +28,6 @@ SORTS: Final = ("newest", "oldest", "severity")
 PAGE_SIZE: Final = 50
 FINGERPRINT_SHOWN_CHARS: Final = 12
 
-EXTERNAL_ANALYSIS_HEADING: Final = "External analysis, not verified by the product"
 # Stored items from before rules carried an id have neither; the view says so instead of blank.
 UNRATED_RULE_ID: Final = "unrated"
 UNRATED_RATIONALE: Final = "No rule rationale was stored with this item."
@@ -164,7 +163,7 @@ class NoteRow:
 
 @dataclass(frozen=True, slots=True)
 class EnrichmentRow:
-    """Text an external program appended. Shown under ``EXTERNAL_ANALYSIS_HEADING``."""
+    """Text an external program appended, under the "External analysis" heading of the page."""
 
     id: int
     provider_label: str

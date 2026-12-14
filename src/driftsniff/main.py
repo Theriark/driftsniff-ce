@@ -34,7 +34,11 @@ from driftsniff.web.bearer import TokenService
 from driftsniff.web.change_pages import ChangePages
 from driftsniff.web.csrf import BrowserHardeningMiddleware
 from driftsniff.web.dashboard import DashboardService
-from driftsniff.web.pages import handle_http_exception, handle_validation_error
+from driftsniff.web.pages import (
+    handle_http_exception,
+    handle_unhandled_error,
+    handle_validation_error,
+)
 from driftsniff.web.replay import ReplayService
 from driftsniff.web.routes_ui import router as ui_router
 from driftsniff.web.settings_service import SettingsService
@@ -152,6 +156,7 @@ def create_app(
     app.add_middleware(BrowserHardeningMiddleware)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(Exception, handle_unhandled_error)
     app.include_router(ui_router)
     app.include_router(routes_sources.router)
     app.include_router(routes_changes.router)
