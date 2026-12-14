@@ -50,7 +50,7 @@ HOSTILE = "a'<b>\"c"
 ADMIN = Shell(
     title="Changes",
     nav_current="changes",
-    user_name="r.marques",
+    user_name="admin",
     user_role="admin",
     csrf_token=CSRF,
     density="compact",
@@ -367,7 +367,7 @@ def test_the_signed_out_shell_keeps_the_plain_header_without_sidebar_or_search()
 
 def test_the_user_menu_shows_the_name_and_the_role_at_the_foot_of_the_sidebar() -> None:
     text = page(ADMIN)
-    assert '<span class="user-name">r.marques</span>' in text
+    assert '<span class="user-name">admin</span>' in text
     assert '<span class="user-role"><span class="visually-hidden">, </span>admin</span>' in text
     sidebar = text.split('<header class="sidebar">', 1)[1].split("</header>", 1)[0]
     assert sidebar.index('class="nav"') < sidebar.index('class="user-menu"')
@@ -400,13 +400,30 @@ def test_the_shell_header_uses_the_horizontal_logo_at_48_px_with_a_dark_source()
 
 def test_the_shell_user_menu_names_the_user_and_signs_out_with_the_csrf_value() -> None:
     text = page(ADMIN)
-    assert "Signed in as r.marques, admin" in text
-    assert '<span class="avatar" aria-hidden="true">RM</span>' in text
+    assert "Signed in as admin, admin" in text
+    assert '<span class="avatar" aria-hidden="true">AD</span>' in text
     assert "env-badge" not in text
     parsed = Parsed(text)
     forms = parsed.find("form")
     assert {"method": "post", "action": "/logout"} in forms
     assert {"type": "hidden", "name": "csrf_token", "value": CSRF} in parsed.find("input")
+
+
+def test_the_mock_ups_sign_in_as_the_demo_admin_with_a_neutral_token_example() -> None:
+    """The mock-ups carried a signed-in user with the shape of a real person's account (an
+    initial, a dot, a surname — and the same shape survived the first sweep in a mute line
+    and a change note) and a real-format token prefix; they sign in as the demo admin now,
+    the avatar drawn by the same initials rule, and the token example is a placeholder. The
+    shape itself is pinned absent, so no byline of that form can come back."""
+    mockups = Path(__file__).resolve().parents[2] / "docs" / "mockups"
+    for name in ("states", "changes", "change-detail", "dashboard", "source"):
+        html = (mockups / f"{name}.html").read_text(encoding="utf-8")
+        assert '<span class="avatar" aria-hidden="true">AD</span>' in html, name
+        assert '<span class="user-name">admin</span>' in html, name
+        assert "r.marques" not in html and ">RM<" not in html, name
+        assert re.search(r"\b[a-z]\.[a-z]{2,}\b", html) is None, name
+    dashboard = (mockups / "dashboard.html").read_text(encoding="utf-8")
+    assert "admin created API token <code>ds_xxxx</code>" in dashboard
 
 
 def test_the_shell_sends_the_csrf_value_in_the_htmx_header_and_configures_htmx() -> None:
@@ -958,8 +975,8 @@ def test_the_page_change_is_asked_for_only_without_reduced_motion() -> None:
 
 
 def test_initials() -> None:
-    assert initials("r.marques") == "RM"
-    assert initials("ana silva") == "AS"
+    assert initials("branch.gw") == "BG"
+    assert initials("demo user") == "DU"
     assert initials("ops") == "OP"
     assert initials("") == "?"
 
