@@ -321,7 +321,11 @@ def test_the_location_trail_names_the_group_and_links_back_from_a_page_below() -
 
 def test_the_top_bar_searches_the_changes_with_a_labelled_get_form() -> None:
     parsed = Parsed(page(ADMIN))
-    assert parsed.find("search") == [{"class": "topbar__search"}]
+    assert parsed.find("search") == [{"class": "topbar__search", "aria-label": "Search changes"}]
+    # the bar itself is a landmark, so its crumbs, search and action belong to a region
+    assert [d for d in parsed.find("div") if d.get("class") == "topbar"] == [
+        {"class": "topbar", "role": "region", "aria-label": "Top bar"}
+    ]
     assert {"method": "get", "action": "/changes"} in parsed.find("form")
     field = next(attrs for attrs in parsed.find("input") if attrs.get("id") == "shell-q")
     assert field["name"] == "q" and field["type"] == "search"
@@ -1029,3 +1033,36 @@ def test_render_uses_one_shared_environment() -> None:
     assert environment() is environment()
     # A macro-only template renders to nothing but whitespace; render still goes through.
     assert render("page_header.html", NOBODY).strip() == ""
+
+
+def test_escape_closes_the_change_list_floating_filters_panel_too() -> None:
+    # the panel opened over the table and closed on neither Escape nor a click outside,
+    # because the key handler knew only the shell's two menus
+    js = (TEMPLATES_DIR.parent / "static" / "menus.js").read_text(encoding="utf-8")
+    assert (
+        'document.querySelectorAll("details.user-menu[open], details.menu-toggle[open], '
+        'details.filter-more[open]")' in js
+    )
+
+
+def test_the_focus_ring_is_drawn_inside_the_clipping_switches() -> None:
+    # .segmented and .type-switch clip their overflow, so the
+    # global ring (offset 2px) was cut where a button or link met the pill's edge and the
+    # density switch and the source type links showed almost no keyboard focus; both now draw
+    # the ring inside themselves, as the replay window links already do (replay.css)
+    css = (TEMPLATES_DIR.parent / "static" / "app.css").read_text(encoding="utf-8")
+    for selector in (".segmented button:focus-visible", ".type-switch a:focus-visible"):
+        block = css.split(selector + " {\n", 1)[1].split("}", 1)[0]
+        assert "outline-offset: -3px;" in block, selector
+
+
+def test_the_tab_order_of_the_top_bar_follows_its_visual_order() -> None:
+    # below 1024 px the bar showed logo, account, menu button,
+    # but the keyboard reached the menu button only after the account; the orders now match the
+    # DOM (logo, menu button, account), so the two orders agree
+    css = (TEMPLATES_DIR.parent / "static" / "app.css").read_text(encoding="utf-8")
+    tablet = css.split("@media (max-width: 1023px) {\n", 1)[1].split("@media", 1)[0]
+    toggle = tablet.split(".menu-toggle {\n", 1)[1].split("}", 1)[0]
+    assert "order: 2;" in toggle
+    account = tablet.split(".sidebar .user-menu {\n", 1)[1].split("}", 1)[0]
+    assert "order: 3;" in account

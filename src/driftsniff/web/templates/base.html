@@ -78,7 +78,7 @@
 </header>
 {% set location = nav_location(shell) %}
 {% set action = topbar_action(shell) %}
-<div class="topbar">
+<div class="topbar" role="region" aria-label="Top bar">
   {% if location %}
   <nav class="crumbs" aria-label="Location">
     <span class="crumbs__group">{{ location.group }}</span>
@@ -88,7 +88,7 @@
   {% endif %}
   {# a page with its own change search (the change list) empties this block #}
   {% block topbar_search %}
-  <search class="topbar__search">
+  <search class="topbar__search" aria-label="Search changes">
     <form method="get" action="/changes">
       <svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
       <label class="visually-hidden" for="shell-q">Search changes</label>

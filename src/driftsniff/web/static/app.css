@@ -630,7 +630,7 @@ code,
       "foot";
   }
 
-  /* the sidebar becomes the bar at the top: logo, account, the navigation toggle */
+  /* the sidebar becomes the bar at the top: logo, the navigation toggle, the account */
   .sidebar {
     height: var(--header-h);
     overflow: visible;
@@ -647,7 +647,7 @@ code,
   }
 
   .sidebar .user-menu {
-    order: 2;
+    order: 3;
     margin: 0 0 0 auto;
     padding: 0;
     border-top: 0;
@@ -663,7 +663,7 @@ code,
 
   .menu-toggle {
     display: inline-flex;
-    order: 3;
+    order: 2;
   }
 
   .menu-toggle > summary {
@@ -1092,6 +1092,11 @@ textarea.input {
 .segmented button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
+}
+
+/* the pill clips its overflow, so the global ring would be cut at its edge: draw it inside */
+.segmented button:focus-visible {
+  outline-offset: -3px;
 }
 
 /* ---- cards ----------------------------------------------------------------------------- */
@@ -2895,6 +2900,11 @@ textarea.input {
 .type-switch a:hover:not([aria-current="page"]) {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* the pill clips its overflow, so the global ring would be cut at its edge: draw it inside */
+.type-switch a:focus-visible {
+  outline-offset: -3px;
 }
 
 /* the add and edit forms: one card per part, the actions under the last one */
