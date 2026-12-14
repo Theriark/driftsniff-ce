@@ -11,6 +11,14 @@
   tab or menu entry for 120 ms on a colour scheme change while its text colour switched at
   once, so axe measured light text on a still-light button. Colour transitions now sit on the
   hover rules only.
+- Contrast: a muted change item faded to 0.72 opacity and its severity badge fell under the
+  4.5 to 1 text minimum; the row is marked out by a dashed left rule in the colour of its
+  muted tag and keeps full-strength text. The danger button hover kept the alert red on the
+  critical tint, under the minimum in the light theme, and now takes the standard button
+  text on the same tint. The lightest replay heat step sat under 3 to 1 against the track it
+  is drawn on in both themes, and the counts of the days after the replay cursor were faded
+  to a third of their ink; the heat steps of the design token file are now checked against
+  the track, and those counts are hidden until the cursor reaches their day.
 
 The templates render with synthetic fixture values; nothing here reads a database. The axe
 journeys themselves run in the browser e2e job of CI.
@@ -318,3 +326,41 @@ def test_the_hover_rules_keep_their_fade() -> None:
         for selector in selectors:
             assert re.search(r"var\(--t-fast\)", rules[selector]), (sheet, selector)
             assert _faded_properties(rules[selector]) & COLOUR_PROPERTIES, (sheet, selector)
+
+
+# ---- the contrast round: muted items, danger hover, replay heat -------------------------------
+
+
+def test_a_muted_item_is_marked_by_a_dashed_rule_not_by_fading() -> None:
+    """A muted change item faded everything on the row to 0.72 opacity, which pulled its
+    severity badge under the 4.5 to 1 text minimum; the row steps back with a dashed left
+    rule in the colour of its muted tag instead, and the text keeps its full strength."""
+    css = _strip_comments((STATIC / "app.css").read_text(encoding="utf-8"))
+    rules = {head.strip(): body for head, body in _rules(css)}
+    muted = rules[".item--muted"]
+    assert "opacity" not in muted
+    assert re.search(r"border-left:\s*1px dashed var\(--slate\)", muted)
+    assert re.search(r"padding-left:\s*var\(--sp-3\)", muted)
+    # the left rule is the muted marking of the row, so it matches the tag's dashed frame
+    assert re.search(r"border:\s*1px dashed var\(--slate\)", rules[".item__muted"])
+
+
+def test_the_danger_hover_keeps_the_wash_but_not_the_alert_text() -> None:
+    """The alert red on the critical tint measured under the 4.5 to 1 text minimum in the
+    light theme, so the danger hover takes the standard button text on the same tint."""
+    css = _strip_comments((STATIC / "app.css").read_text(encoding="utf-8"))
+    rules = {head.strip(): body for head, body in _rules(css)}
+    hover = rules[".btn--danger:hover"]
+    assert "var(--sev-critical-tint)" in hover  # the wash stays
+    assert re.search(r"color:\s*var\(--text\)", hover)
+    assert "var(--alert)" not in hover
+
+
+def test_the_days_after_the_replay_cursor_hide_their_counts() -> None:
+    """A count faded to a third of its ink cannot pass the 4.5 to 1 text minimum, so the
+    days after the replay cursor show their dimmed cell but not their number; the count
+    returns when the cursor reaches the day, and the tooltip and the numbers table keep it."""
+    css = _strip_comments((STATIC / "replay.css").read_text(encoding="utf-8"))
+    rules = {head.strip(): body for head, body in _rules(css)}
+    assert rules[".replay-cell.is-after .heat-n"].strip() == "display: none;"
+    assert "fill-opacity: 0.22" in rules[".replay-cell.is-after .heat"]  # the day stays

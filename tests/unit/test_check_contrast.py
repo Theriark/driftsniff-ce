@@ -222,6 +222,19 @@ def test_the_committed_tokens_keep_the_brand_colours_and_the_dark_theme() -> Non
                 assert (role, theme) in foregrounds, f"{theme} token {role} has no contrast check"
 
 
+def test_the_heat_steps_are_checked_against_the_track_they_sit_on() -> None:
+    """A heat cell is drawn on the replay track, not on the card: a step once passed the
+    check against the card while failing on the track it is drawn on."""
+    _, checks = load_tokens(TOKENS)
+    heat = [check for check in checks if check.foreground.startswith("heat-")]
+    assert {(check.theme, check.foreground) for check in heat} == {
+        (theme, f"heat-{step}") for theme in ("light", "dark") for step in range(1, 5)
+    }
+    for check in heat:
+        assert check.background == "surface-2"
+        assert check.minimum == 3.0
+
+
 @pytest.mark.parametrize("stylesheet", [THEME_CSS, APP_CSS], ids=["theme.css", "app.css"])
 def test_the_stylesheets_copy_the_token_values(stylesheet: Path) -> None:
     """The mock-up theme and the shipped app.css both carry the JSON values."""

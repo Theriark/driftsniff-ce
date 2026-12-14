@@ -29,7 +29,7 @@
   --sev-critical: #C8342B;
   --on-critical: #F5F5F0;
   /* the ink density steps of the change replay heat map and the counts printed on them */
-  --heat-1: #8D8D95;
+  --heat-1: #85858D;
   --heat-2: #65656E;
   --heat-3: #42424A;
   --heat-4: #1E1E24;
@@ -113,11 +113,11 @@
     --sev-high: #EB9068;
     --sev-critical: #E8665D;
     --on-critical: #1E1E24;
-    --heat-1: #6C6C75;
+    --heat-1: #73737C;
     --heat-2: #9A9AA2;
     --heat-3: #C7C7C8;
     --heat-4: #F5F5F0;
-    --on-heat-1: #F5F5F0;
+    --on-heat-1: #FFFFFF;
     --on-heat: #1E1E24;
     --sev-low-tint: #262C38;
     --sev-medium-tint: #332B14;
@@ -151,11 +151,11 @@
   --sev-high: #EB9068;
   --sev-critical: #E8665D;
   --on-critical: #1E1E24;
-  --heat-1: #6C6C75;
+  --heat-1: #73737C;
   --heat-2: #9A9AA2;
   --heat-3: #C7C7C8;
   --heat-4: #F5F5F0;
-  --on-heat-1: #F5F5F0;
+  --on-heat-1: #FFFFFF;
   --on-heat: #1E1E24;
   --sev-low-tint: #262C38;
   --sev-medium-tint: #332B14;
@@ -958,9 +958,11 @@ code,
   color: var(--alert);
 }
 
+/* the danger hover keeps its tint but takes the standard button text: the alert red on this
+   tint sat under the 4.5 to 1 text minimum in the light theme */
 .btn--danger:hover {
   background: var(--sev-critical-tint);
-  color: var(--alert);
+  color: var(--text);
 }
 
 .btn--small {
@@ -3106,9 +3108,12 @@ textarea.input {
   overflow-wrap: anywhere;
 }
 
-/* a muted item stays readable but steps back; the word says why */
+/* a muted item steps back with a dashed left rule in the colour of its muted tag; the text
+   and the badges keep their full strength, because a 0.72 opacity faded them under the
+   4.5 to 1 text minimum */
 .item--muted {
-  opacity: 0.72;
+  border-left: 1px dashed var(--slate);
+  padding-left: var(--sp-3);
 }
 
 .item__muted {
