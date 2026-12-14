@@ -161,7 +161,7 @@ def trend() -> SimpleNamespace:
 
 
 def test_the_posture_links_speak_in_words() -> None:
-    # found by the accessibility review: each posture link read as three fragments with no
+    # each posture link read as three fragments with no
     # words ("Critical needs a decision now 3"); the visible fragments are now hidden from
     # assistive technology and a full sentence names the link instead
     posture = SimpleNamespace(

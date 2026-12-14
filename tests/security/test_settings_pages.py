@@ -624,6 +624,17 @@ def test_every_number_field_carries_the_bounds_the_server_checks(kit: Kit) -> No
     assert (MIN_STORAGE_WARNING_GB, MAX_STORAGE_WARNING_GB) == (1, 1000)
 
 
+def test_the_channel_type_error_is_linked_to_its_radio_group(kit: Kit) -> None:
+    # the Send through radios refuse an unknown kind; the fieldset names the error and the
+    # error sits inside the group, so a screen reader reaches it from the radios
+    admin = kit.new_session("admin")
+    refused = submit(kit, admin, "/notifications/channel", {"type": "fax"})
+    html(refused, 422)
+    assert 'aria-describedby="ch-type-error"' in refused.text
+    assert '<span class="error" id="ch-type-error">' in refused.text
+    assert "type must be one of" in refused.text
+
+
 def test_a_refused_channel_does_not_fill_the_smtp_login_back_in(kit: Kit) -> None:
     admin = kit.new_session("admin")
     fields = {

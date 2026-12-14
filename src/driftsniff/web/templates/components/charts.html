@@ -20,7 +20,7 @@
   </svg>
   <div class="posture-list">
     {% for count in posture.counts %}
-    <a href="{{ count.href }}"><span aria-hidden="true">{{ severity_badge(count.severity) }}<span class="share">{{ count.share }}</span><span class="count num">{{ number(count.count) }}</span></span><span class="visually-hidden">{{ number(count.count) }} open {{ count.label | lower }} changes, {{ count.share }}</span></a>
+    <a href="{{ count.href }}">{{ severity_badge(count.severity, hidden=true) }}<span class="share" aria-hidden="true">{{ count.share }}</span><span class="count num" aria-hidden="true">{{ number(count.count) }}</span><span class="visually-hidden">{{ number(count.count) }} open {{ count.label | lower }} changes, {{ count.share }}</span></a>
     {% endfor %}
   </div>
 </div>

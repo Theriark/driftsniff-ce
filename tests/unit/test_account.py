@@ -109,6 +109,9 @@ def test_a_name_too_long_or_with_control_characters_is_refused(
         response = client.post("/account/name", data={"display_name": value}, headers=headers)
         assert response.status_code == 422
         assert "The name was not saved" in response.text
+        # the banner carries the title only: the message is said once, by the field
+        # (the field renders the message with a capital and a full stop)
+        assert response.text.count("The name must") == 1
 
 
 def test_the_password_changes_and_every_other_session_ends(

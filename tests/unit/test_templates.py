@@ -1074,7 +1074,7 @@ def test_the_tab_order_of_the_top_bar_follows_its_visual_order() -> None:
 
 
 def test_the_probe_result_keeps_its_live_region_in_the_tree() -> None:
-    # found by the accessibility review: the polite region was display:none until the first
+    # the polite region was display:none until the first
     # answer arrived, so a screen reader never announced the answer; the empty region is now
     # hidden but present, so it exists before the swap
     css = (TEMPLATES_DIR.parent / "static" / "app.css").read_text(encoding="utf-8")
@@ -1083,7 +1083,7 @@ def test_the_probe_result_keeps_its_live_region_in_the_tree() -> None:
 
 
 def test_the_search_labels_begin_with_their_visible_placeholder() -> None:
-    # found by the accessibility review: the visible words (the placeholder) were not the
+    # the visible words (the placeholder) were not the
     # start of the accessible name, so speech input could not reach the field (WCAG 2.5.3);
     # the shell search is named in test_the_top_bar_searches..., here the two filter searches
     forms = component("forms.html", "search_box")
@@ -1096,3 +1096,15 @@ def test_the_search_labels_begin_with_their_visible_placeholder() -> None:
         "Search this resource: names, keys, field paths and shown values",
         placeholder="Search this resource",
     )
+
+
+def test_the_bar_list_links_carry_no_title_that_repeats_their_text() -> None:
+    # found by the code review of this change's own family: a title equal to the link text is
+    # read twice by some screen readers and its hover tooltip says nothing new
+    bars = component("charts.html", "bar_list")
+    rows = [
+        {"label": "Branch office gateway", "href": "/sources/1", "count": 3, "width_class": "w-10"}
+    ]
+    text = bars(rows, "By source")
+    assert '<a href="/sources/1">Branch office gateway</a>' in text
+    assert 'title="' not in text
