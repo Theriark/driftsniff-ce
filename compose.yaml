@@ -1,4 +1,4 @@
-# Driftsniff CE: one service, two named volumes, hardened runtime.
+# driftsniff CE: one service, two named volumes, hardened runtime.
 #
 #   docker compose up --build -d
 #

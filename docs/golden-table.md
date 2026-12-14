@@ -1,11 +1,11 @@
 # The golden table and the type coverage check
 
 `tests/golden/test_golden_table.py` is the acceptance test of the rule engine. It holds the
-23 hand-tested changes of the plan (rows 1 to 23, plus row 20b: a key omitted instead of null is no
+23 hand-tested changes (rows 1 to 23, plus row 20b: a key omitted instead of null is no
 change) and runs each through the real chain: two collections of one resource, `compare`,
 `compare_order` and the engine. A row passes when it produces one item with the expected severity,
 a rule id of the expected family and a rationale that is not empty, or no item at all for the rows
-the plan marks `none`. The two secret rows (17 and 18) also check that only fingerprints are stored
+the table marks `none`. The two secret rows (17 and 18) also check that only fingerprints are stored
 and shown; the values in them start with `CANARY-`.
 
 - The rows run against test-only tables and packs in `tests/golden/types` and
@@ -14,13 +14,13 @@ and shown; the values in them start with `CANARY-`.
   does not collect (`docker.enabled`, `pw_hash`). The UniFi resource names carry the prefix
   `unifi-` because a resource can be defined only once across all type files (see
   [rules.md](rules.md)).
-- The rows that the plan marks for the shipped run run again against the shipped packs: the UniFi
+- The rows that the table marks for the shipped run run again against the shipped packs: the UniFi
   rows (3, 5, 16, 17, 21, 22) in `tests/golden/test_golden_unifi_shipped.py`, the Xen
   Orchestra rows (1, 2, 4, 6, 8, 10 to 15, 18 to 20, 23) in `tests/golden/test_golden_xo_shipped.py`.
   Row 8 (`docker` is ignore class) and row 18 (no password hash is collected; the
-  shipped secret field `authProviders` runs in its place, severity critical like the plan row)
+  shipped secret field `authProviders` runs in its place, severity critical like the table row)
   are pinned, not run as written. UniFi rows 7 and 9 need a site settings field that the shipped
-  table does not have, so they are not run (the plan says: only if the field exists).
+  table does not have, so they are not run (the table says: only if the field exists).
 - `tests/golden/test_ordering.py` runs the ordering fixtures through the engine: an insert at the top
   of a first-match list is one insert and HIGH, a swap of neighbours is one move and at least HIGH,
   a move across a `deny` or `drop` policy is CRITICAL, a deleted policy is CRITICAL, and a

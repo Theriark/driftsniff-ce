@@ -35,7 +35,8 @@ token in the `authenticationToken` cookie.
 
 ## Status in one paragraph
 
-The statements below were first written from our own plan (S1), without the vendor's reference,
+The statements below were first written from driftsniff's own design notes (S1), without the
+vendor's reference,
 which was not read. The lab check above (two Xen Orchestra 5 servers, 2026-11-13) then read every
 collection and settled the field paths the collector stores: those are in the type table and in
 `tests/unit/test_xo_real_shapes.py`. The labels in the table below are those of 2026-10-22 and
@@ -54,31 +55,32 @@ All sources were read on **2026-10-22**.
 | S3 | Design decision | No derived resource `backup-job-settings`; the settings are nested fields of `backup-jobs` |
 | S4 | Our own reading of how a REST interface of this kind is laid out (no document) | The REST prefix, the credential endpoint and the marker of a built in template (statements 15 to 17) |
 
-Neither source is a vendor document. Statements whose status is *plan* are our own design
-decisions, not vendor facts.
+Neither source is a vendor document. Statements whose status is *design* are driftsniff's
+own design decisions, not vendor facts.
 
 ## Statements
 
-Status values: **plan** (decided by our own plan, not a vendor fact), **unverified** (a name or
-behaviour the plan assumes, not checked against the vendor reference or a lab), **unknown** (no
+Status values: **design** (a driftsniff design choice, not a vendor fact), **unverified** (a
+name or behaviour the design assumes, not checked against the vendor reference or a lab),
+**unknown** (no
 source at all; the table makes a placeholder choice).
 
 | # | Statement | Source | Date read | Status |
 |---|---|---|---|---|
 | 1 | XO offers a REST interface with one collection per object type, and a collection can be requested with an explicit field list and as newline delimited JSON. | S1 (the client is written on this) | 2026-10-22 | unverified |
 | 2 | The session credential is sent in a cookie named `authenticationToken`. | S1 | 2026-10-22 | unverified |
-| 3 | Collections are not paginated, and the returned order is not trusted. | S1 | 2026-10-22 | plan (the collector sorts by id) |
+| 3 | Collections are not paginated, and the returned order is not trusted. | S1 | 2026-10-22 | design (the collector sorts by id) |
 | 4 | The collections the collector requests are: vms, vm-templates, hosts, pools, networks, pifs, pbds, srs, vifs, vbds, vdis, backup-jobs, schedules, backup-repositories, proxies, servers, users, groups, acl-roles and, when reachable, acl-privileges. | S1 | 2026-10-22 | unverified (the collection names) |
 | 5 | The collections tasks, alarms, messages, backup-logs, restore-logs, backup-archives, events, vm-snapshots, vdi-snapshots, licenses, sms, pcis, pgpus, vm-controller and xoa are never requested. They have no type table, so the field list built from the tables cannot name them. | S1 | 2026-10-22 | plan |
 | 6 | Plugin configuration, legacy ACLs, resource sets, cloud-config templates, custom fields, IP pools and the audit log are reachable only through JSON-RPC and are not in CE v1. | S1 | 2026-10-22 | unverified (that they have no REST collection) |
 | 7 | The names of the fields kept for each collection are the ones in the table below. | S1 | 2026-10-22 | unverified |
 | 8 | A VM object holds a nested object `boot` with `firmware` and `order`, and nested `CPUs` (`max`, `number`) and `memory` (`static`, `dynamic`, `size`, `usage`). The dotted names are how the table writes them. | S1 (the plan writes "CPUs max and number" and "memory static and dynamic limits"); the nesting is our reading | 2026-10-22 | unverified |
-| 9 | `memory.size` and `memory.usage` change with use and are not configuration. | S1 | 2026-10-22 | plan |
+| 9 | `memory.size` and `memory.usage` change with use and are not configuration. | S1 | 2026-10-22 | design |
 | 10 | Power state, start times, current operations, guest reported values, snapshot lists, VDI lists and parent references change without an administrator changing anything, so they are ignore class. | S1 | 2026-10-22 | plan (volatility not measured, test X1 is open) |
 | 11 | The server credential (a password or token), the credential part of a remote address and plugin secrets are hidden by XO. | S1 | 2026-10-22 | unverified (test X3 is open); the field names `password` and `token` of a server: no source |
-| 12 | Backup job settings are a map keyed by schedule id inside the backup job. The type table names the settings the plan lists as fixed nested fields (`settings.exportRetention` and so on); a key shaped by a schedule id is not named and stays unclassified. | S2, S3 | 2026-10-22 | unverified (the shape of the map and every settings name) |
+| 12 | Backup job settings are a map keyed by schedule id inside the backup job. The type table names the settings the design lists as fixed nested fields (`settings.exportRetention` and so on); a key shaped by a schedule id is not named and stays unclassified. | S2, S3 | 2026-10-22 | unverified (the shape of the map and every settings name) |
 | 13 | A read-only role reaches fewer collections than an admin session; the expected 403 collections are users, groups, servers and remotes. | S1 | 2026-10-22 | unverified (test X2 is open) |
-| 14 | The XO configuration export holds credentials and is never ingested. | S1 | 2026-10-22 | plan |
+| 14 | The XO configuration export holds credentials and is never ingested. | S1 | 2026-10-22 | design |
 | 15 | The REST interface lives below `/rest/v0`; the root answers with JSON and no version, and a collection is `/rest/v0/<collection>` with the query `fields=<list>&ndjson=true`. | S4 | 2026-10-22 | unverified |
 | 16 | The credentials of the signed in user, with their expiry, are listed at `/rest/v0/users/me/authentication_tokens`; the entry whose id is the credential in use carries `expiration` (epoch milliseconds or ISO 8601). | S4 | 2026-10-22 | unverified; 403 or 404 is tolerated by the collector |
 | 17 | A template that is built in carries the field `isDefaultTemplate` with the value true. | S4 | 2026-10-22 | unverified |
@@ -112,7 +114,7 @@ status **unverified** (statement 7) unless the "No source" column says there is 
 | `acl-roles` (floor high) | `name` | none | | |
 | `acl-privileges` (floor high) | none yet | none | | every field name |
 
-Identity fields are `uuid`, `type` and `_xapiRef`. "Floor high" means the object floor of the plan: an added, removed, modified or moved object of the type is at least high.
+Identity fields are `uuid`, `type` and `_xapiRef`. "Floor high" means the object floor of the design: an added, removed, modified or moved object of the type is at least high.
 
 A field that is not in the table is **unclassified** (a change shows as a fingerprint only) until
 a maintainer classifies it and a reviewer agrees. A credential field that is not
@@ -135,7 +137,7 @@ that does arrive is still unclassified or secret.
 
 ### Decisions the table makes
 
-1. **Boot order.** The plan says ordered-keyed for the boot order. That mode needs a field that keys
+1. **Boot order.** The design says ordered-keyed for the boot order. That mode needs a field that keys
    the members and the shape of `boot.order` is unverified (a string of device letters and a list
    are both possible). The table declares `boot.order` an **ordered scalar** list, which keeps the
    order and is also what an undeclared list gets. Revisit with the vendor reference.
@@ -149,8 +151,9 @@ that does arrive is still unclassified or secret.
    of S1 are nested fields of `backup-jobs`. The collector asks for `settings` whole, so a
    key that the table does not name (for example one keyed by a schedule id) arrives, is scanned for
    secrets with every other value, and shows as a fingerprint until it is classified.
-5. **Ignore class names that are not listed.** The plan also names "driver fields" and
-   "dollar-prefixed back-references". Only the names the plan or the skeleton gives are classified.
+5. **Ignore class names that are not listed.** The design also names "driver fields" and
+   "dollar-prefixed back-references". Only the names the design or the skeleton gives are
+   classified.
    Any other name is unclassified until it is read from a real answer, and a volatile one would then
    raise a fingerprint change. The fixtures of the XO volatility tests (docs/xo-volatility.md, the
    simulated backup run) are the test.
@@ -179,5 +182,5 @@ that does arrive is still unclassified or secret.
 - **Cloud base address option** of the UniFi collector: not built; nothing reads a cloud address.
 - **UniFi setup guide, step 3.** The write probe in step 3 should be run in the lab only.
 - **404 handling.** The XO client reports a 404 as coverage `404` and a 403 as coverage `403`, as
-  the plan says, but the shared run pipeline counts such a collection as failed, so the run is
+  the design says, but the shared run pipeline counts such a collection as failed, so the run is
   `partial` (the same as for UniFi). The previous state of the collection stays.

@@ -114,6 +114,6 @@ read through pydantic (`collectors/unifi/models.py`).
   the two paths again. Nothing writes the source state `unsupported` either; a controller below
   the floor shows as a failed run with the error class `unsupported_version`.
 - `unifi-site-settings` is not read: no source names an endpoint for it.
-- The run pipeline counts a `404` resource as failed (the run is `partial`). The plan calls it
+- The run pipeline counts a `404` resource as failed (the run is `partial`). The design calls it
   "never a failure"; whether the pipeline should treat `not_available` differently is an open
   question for the maintainers.

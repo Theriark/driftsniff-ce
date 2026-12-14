@@ -52,9 +52,6 @@ The page comes back with a notice, the change is marked acknowledged, and your n
 the comment are listed under Acknowledgements. Acknowledging never changes the severity, and a
 second acknowledgement is kept beside the first.
 
-The screenshots show the form before it is submitted: the data of the Development
-site is shared, so it was not acknowledged for this tutorial.
-
 ## Step 5: Add a note, if needed
 
 Write in **Add a note** and select **Save note** for what you found or what to do next. A note

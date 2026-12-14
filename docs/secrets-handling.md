@@ -56,7 +56,7 @@ field is never affected and the fingerprint look-alike rule cannot be overridden
 `redact_object` runs on the raw object before it is normalised. It drops `ignore` fields,
 replaces `secret` values and scanner findings with fingerprints, and scans every other string
 (free text and map values included). It reports the paths the scanner forced, never the values.
-The collectors of phases 7 and 8 must call it for every object.
+Every collector calls it for every object.
 
 Storing the first state that holds a fingerprint sets the `fp_in_use` flag in the same
 transaction (see [key-management.md](key-management.md)). Code that stores a fingerprint anywhere

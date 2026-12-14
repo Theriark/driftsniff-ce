@@ -47,8 +47,8 @@ Any one of these, checked again at the time:
    or the Site Manager connector (V3) names Drive as a documented application.
 2. Ubiquiti documents a Drive integration API elsewhere (for example in the console's Integrations
    page or a release note) with paths, answer shapes and a read-only API key scope.
-3. The maintainers explicitly accept a collector on undocumented local endpoints, with a lab UNAS to
-   verify every path and field, every statement marked UNVERIFIED, and a firmware version floor.
-   Without that decision this note's default holds.
+3. A collector on undocumented local endpoints is accepted, with a lab UNAS to verify every path
+   and field, every statement marked UNVERIFIED, and a firmware version floor. Until then this
+   note's default holds.
 
 Re-check V1 and V2 first; they are the vendor's own complete index.

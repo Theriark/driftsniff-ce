@@ -194,11 +194,11 @@ instead of No check yet, "push failed", "nothing pushed for", and pushes instead
 its drift line. `SourceHealth.last_attempt` is the end of the newest finished run, failed or
 not, so the sources pages show a last attempt that agrees with a Failing status
 (a failed run does not move `last_checked_at`).
-The `state` words are read as the plan names them; no collector writes them, so these two
+The `state` words are read as the design names them; no collector writes them, so these two
 kinds never come from the stored state on a real installation. A source still shows Credential
 expiring as a flag when its entered expiry date is 14 days away or past (section 10).
 
-**Decisions where the plan is silent.** (1) The drift line is one mark per check up to 31
+**Decisions the design leaves open.** (1) The drift line is one mark per check up to 31
 checks in 30 days; a source checked more often (the default interval is five minutes, so most
 polled sources) gets one mark per UTC day that had a check, carrying the worst outcome of that
 day: a change mark in the colour and shape of the day's highest event, else a hollow tick for
@@ -223,7 +223,7 @@ card); the queries on a seeded database (stat cards, posture, every source healt
 failing streak, the drift line per check and per day, the trend table, the breakdowns, the
 activity order and exclusions); the page as a browser (every section and chart with its title
 and description, one primary action, the hostile source name escaped, the canaries absent, the
-empty state without sources); and the plan's timing check: with 1,000 objects, 600 runs, 100
+empty state without sources); and the timing check: with 1,000 objects, 600 runs, 100
 events and 2,000 items the page renders in under 500 ms (measured on the second request, after
 the template cache is warm). The route table is unchanged (`GET /` was already listed).
 
@@ -353,7 +353,7 @@ kept; the reason never quotes the text (slice A's rule). Enrichments print under
 analysis, not verified by the product" as text, with the attached data as JSON text in a
 disclosure.
 
-**Decisions where the plan is silent.** (1) No drift line on the change detail until the
+**Decisions the design leaves open.** (1) No drift line on the change detail until the
 edge alignment of the drift line at 390 px is settled; the source link leads to the
 strip. (2) No bulk acknowledge and no CSV export: no service exists behind them. (3) Mutes are
 managed from the change list, the only place they apply. (4) The status filter defaults to all
@@ -400,7 +400,7 @@ shows the plain page instead of posting again (without script the browser asks f
 handler as `PUT`) and removed with `POST /notifications/channel/remove` (as `DELETE`); both are
 admin rows of the route table.
 
-**Decisions where the plan is silent.** (1) The cards are ordered by how often an admin needs
+**Decisions the design leaves open.** (1) The cards are ordered by how often an admin needs
 them (users first), not by the order of the routes. (2) Role change, password reset and user
 delete have no route (slice A), so the page offers none. (3) On a phone the role and the token
 start move under the name instead of widening the table.

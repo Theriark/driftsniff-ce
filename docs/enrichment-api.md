@@ -32,7 +32,7 @@ last page. Paging is by event id, so a change recorded while you page does not s
 Each entry holds `id`, `source` (`id`, `name`), `severity`, `status`, `summary`, `item_count`,
 `window_start`, `window_end`, `created_at` and `rule_pack_version`.
 
-The plan says the list and the detail both "return an event with its items". The list leaves the
+Both the list and the detail "return an event with its items". The list leaves the
 items out on purpose: a page of 100 changes could otherwise hold hundreds of thousands of items.
 Read the items of one change with `GET /api/v1/changes/{id}`.
 

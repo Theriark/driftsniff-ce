@@ -64,4 +64,4 @@ removes before anything else sees them, and the broken line, which is never pars
   classes `authProviders` and `device_config` as secret for that reason. The collector does not ask
   for a field that is not in the table, so a real XO that honours the field list never returns it;
   the fake does not.
-- **The read-only role.** The four 403 collections are the plan's expectation. Test X2 is open.
+- **The read-only role.** The four 403 collections are the design's expectation. Test X2 is open.

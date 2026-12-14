@@ -251,7 +251,7 @@ rationale and a test with one matching and one near-miss input
 - The settings of a backup job are nested fields of `backup-jobs` (`settings.exportRetention`,
   `settings.reportRecipients` and the others the table lists). There is no derived resource. A type table names only fixed field paths, so
   a settings key that is not named stays unclassified (a fingerprint) until a maintainer classifies
-  it; docs/vendor-notes/xo.md has the open items.
+  it and a reviewer agrees; docs/vendor-notes/xo.md has the open items.
 - The values that Xen Orchestra hides (a server password or token, the credential part of a
   remote address) are listed under `hidden_by_xo`; they keep the class they have, which is
   unclassified, so a credential that does arrive is a fingerprint only. Notes with the source and date of every statement: `docs/vendor-notes/xo.md`.

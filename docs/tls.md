@@ -59,4 +59,4 @@ Both texts are fixed; no fingerprint, path or certificate appears in them.
 - There is no CA file upload (see "CA file" above).
 - The cloud connector base address option is not added: nothing reads a cloud address.
 - The audit action is named `source.tls_insecure_enabled`, following the `source.` prefix of the
-  other audit actions; the plan calls it `tls_insecure_enabled`.
+  other audit actions; the design calls it `tls_insecure_enabled`.
