@@ -37,7 +37,7 @@ source, not checked), **unknown** (no source at all; the table makes a placehold
 | # | Statement | Source | Date read | Status |
 |---|---|---|---|---|
 | 1 | The interface is the integration API of the UniFi Network application, with paths below a `/v1/` prefix. | S1, S3, S5 | 2026-11-13 | verified 10.6.109 |
-| 2 | The client library states it covers application version 10.1.84 and later and was tested against newer versions. Our supported floor is 10.1.84. | S1; S4 for the floor | 2026-10-21 | floor: plan; library claim: unverified |
+| 2 | The client library states it covers application version 10.1.84 and later and was tested against newer versions. Our supported floor is 10.1.84. | S1; S4 for the floor | 2026-10-21 | floor: design; library claim: unverified |
 | 3 | Access uses an API key created in the application (settings, integrations), not a user name and password. | S1, S5 | 2026-11-13 | verified 10.6.109 |
 | 4 | The key travels in a request header named `X-API-KEY`. | S4, S5 | 2026-11-13 | verified 10.6.109 |
 | 5 | Resources exist for sites, networks, WiFi broadcasts, firewall zones, firewall policies, ACL rules, DNS policies, traffic matching lists, WANs, site-to-site VPN tunnels, VPN servers, RADIUS profiles, device tags and devices. | S1, S4, S5 | 2026-11-13 | verified 10.6.109: all fourteen paths answered 200 |
