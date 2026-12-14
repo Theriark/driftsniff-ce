@@ -864,6 +864,12 @@ def test_test_connection_shows_version_and_coverage_and_stores_nothing(world: Wo
     assert not response.text.startswith("<!doctype html>")  # only the panel
     parsed = Parsed(response.text)
     assert "The system answered" in parsed.joined()
+    # the foot under the test's table says what the statuses mean, in the words of the
+    # coming badge set, not raw codes
+    assert (
+        "No permission (403): the credential may lack a permission."
+        " Not on this version (404): this version has no such resource." in parsed.joined()
+    )
     # the banner says the count in words, without the raw HTTP status
     assert "Version 10.1.84. 1 of 3 resources answered. Nothing was stored." in parsed.joined()
     printed = CoverageRows(response.text).rows

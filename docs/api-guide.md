@@ -49,7 +49,7 @@ curl -X POST https://driftsniff.example/api/v1/changes/<EVENT_ID>/enrichments \
 `provider_label` (1 to 80 characters) says who wrote it, `summary` (1 to 2000 characters) is the
 text, and `payload` is an optional JSON object of at most 32 KB. Any other field is refused. An
 enrichment is append only and never changes the severity or the status. It appears on the change
-page under "External analysis, not verified by the product", as plain text. The answers and limits
+page under "External analysis, not checked by driftsniff", as plain text. The answers and limits
 are in [enrichment-api.md](enrichment-api.md).
 
 ## Push a configuration
