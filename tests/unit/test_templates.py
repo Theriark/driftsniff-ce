@@ -1036,8 +1036,8 @@ def test_render_uses_one_shared_environment() -> None:
 
 
 def test_escape_closes_the_change_list_floating_filters_panel_too() -> None:
-    # found by the accessibility review: the panel opened over the table and closed on neither
-    # Escape nor a click outside, because the key handler knew only the shell's two menus
+    # the panel opened over the table and closed on neither Escape nor a click outside,
+    # because the key handler knew only the shell's two menus
     js = (TEMPLATES_DIR.parent / "static" / "menus.js").read_text(encoding="utf-8")
     assert (
         'document.querySelectorAll("details.user-menu[open], details.menu-toggle[open], '
@@ -1046,7 +1046,7 @@ def test_escape_closes_the_change_list_floating_filters_panel_too() -> None:
 
 
 def test_the_focus_ring_is_drawn_inside_the_clipping_switches() -> None:
-    # found by the accessibility review: .segmented and .type-switch clip their overflow, so the
+    # .segmented and .type-switch clip their overflow, so the
     # global ring (offset 2px) was cut where a button or link met the pill's edge and the
     # density switch and the source type links showed almost no keyboard focus; both now draw
     # the ring inside themselves, as the replay window links already do (replay.css)
@@ -1057,7 +1057,7 @@ def test_the_focus_ring_is_drawn_inside_the_clipping_switches() -> None:
 
 
 def test_the_tab_order_of_the_top_bar_follows_its_visual_order() -> None:
-    # found by the accessibility review: below 1024 px the bar showed logo, account, menu button,
+    # below 1024 px the bar showed logo, account, menu button,
     # but the keyboard reached the menu button only after the account; the orders now match the
     # DOM (logo, menu button, account), so the two orders agree
     css = (TEMPLATES_DIR.parent / "static" / "app.css").read_text(encoding="utf-8")

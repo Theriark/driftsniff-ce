@@ -368,8 +368,8 @@ def test_payloads_in_notes_names_and_enrichments_render_escaped_on_both_pages(
 
 
 def test_the_attached_data_scroller_takes_the_keyboard_focus(world: World) -> None:
-    # found by the accessibility review: the payload <pre> scrolled with nothing inside to
-    # focus, so a keyboard user could not read a long attached payload
+    # the payload <pre> scrolled with nothing inside to focus, so a keyboard user
+    # could not read a long attached payload
     event_id = plant_payloads(world)
     _html, parsed = page(world, f"/changes/{event_id}")
     pres = [a for a in parsed.find("pre") if a.get("class") == "payload mono"]
