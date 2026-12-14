@@ -280,10 +280,23 @@ def test_the_manifest_keeps_the_database_the_volumes_and_every_earlier_setting()
 def test_the_generated_passwords_are_declared_without_a_value() -> None:
     env = manifest()["env"]
     assert isinstance(env, list)
-    declared = [item for item in env if item not in PREVIOUS_ENV]
+    declared = [item for item in env if item not in PREVIOUS_ENV and item["kind"] != "literal"]
     assert declared == [
         {"name": password_variable_for(role), "kind": "token24"} for role in SEED_ROLES
     ]
+
+
+def test_the_seed_user_names_of_the_manifest_are_the_browser_accounts() -> None:
+    # without these the seed looks for the role names, skips every role the test site's own
+    # users hold, and never checks or resets the passwords the browser accounts sign in with
+    document = manifest()
+    env, accounts = document["env"], document["browserAccounts"]
+    assert isinstance(env, list) and isinstance(accounts, list)
+    literals = {item["name"]: item["value"] for item in env if item["kind"] == "literal"}
+    configured = usernames_from_env(literals)
+    assert {item["label"]: item["email"] for item in accounts} == configured
+    for role in SEED_ROLES:
+        assert username_variable_for(role) in literals
 
 
 def test_the_browser_accounts_have_only_the_allowed_fields_and_match_the_seed() -> None:
@@ -746,7 +759,11 @@ def test_a_bad_or_shared_user_name_is_refused_by_variable_name(bad: dict[str, st
     env = {username_variable_for(role): name for role, name in bad.items()}
     with pytest.raises(DevSeedError) as caught:
         usernames_from_env(env)
-    assert "DRIFTSNIFF_DEV_" in str(caught.value) or "differ" in str(caught.value)
+    if len(set(bad.values())) < len(bad):
+        assert "must differ" in str(caught.value)
+    else:
+        (role,) = bad
+        assert str(caught.value).startswith(f"{username_variable_for(role)} does not meet")
 
 
 def test_startup_creates_the_accounts_under_the_configured_user_names(

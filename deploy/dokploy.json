@@ -10,7 +10,10 @@
     {"name": "DRIFTSNIFF_KEY_FILE", "kind": "literal", "value": "/keys/master.key"},
     {"name": "DRIFTSNIFF_DEV_ADMIN_PASSWORD", "kind": "token24"},
     {"name": "DRIFTSNIFF_DEV_OPERATOR_PASSWORD", "kind": "token24"},
-    {"name": "DRIFTSNIFF_DEV_VIEWER_PASSWORD", "kind": "token24"}
+    {"name": "DRIFTSNIFF_DEV_VIEWER_PASSWORD", "kind": "token24"},
+    {"name": "DRIFTSNIFF_DEV_ADMIN_USERNAME", "kind": "literal", "value": "marta.silva"},
+    {"name": "DRIFTSNIFF_DEV_OPERATOR_USERNAME", "kind": "literal", "value": "rui.costa"},
+    {"name": "DRIFTSNIFF_DEV_VIEWER_USERNAME", "kind": "literal", "value": "ines.ramos"}
   ],
   "browserAccounts": [
     {"email": "marta.silva", "label": "admin", "passwordEnv": "DRIFTSNIFF_DEV_ADMIN_PASSWORD"},

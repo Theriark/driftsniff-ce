@@ -129,8 +129,6 @@
     <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
     <h3 id="add-user-h">Add a user</h3>
     <div class="settings-form__fields">
-      {# the user name rule of web/auth.py allows 3 to 64 characters; it has no named constant
-         yet, so the limit is stated here until the server passes it #}
       {{ text_field("user-username", "username", "User name", value=user_values.get("username", ""), help=username_min ~ " to " ~ username_max ~ " characters: letters, digits and . _ @ + -, starting with a letter or a digit.", error=user_errors.get("username", ""), autocomplete="off", autocapitalize="none", required=true, maxlength=username_max) }}
       {{ text_field("user-password", "password", "Password", type="password", help="At least 12 characters. driftsniff sends no mail to users, so tell them yourself.", error=user_errors.get("password", ""), autocomplete="new-password", required=true, maxlength=password_max) }}
       <div class="field">
