@@ -47,7 +47,7 @@
     <ul>
       {% for row in view.resources %}
       <li>
-        <a href="{{ resource_href(row.resource) }}" hx-get="{{ resource_href(row.resource) }}" hx-target="#config-browser" hx-select="#config-browser" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#config-browser"{% if row.resource == view.selected_resource %} aria-current="page"{% endif %}>
+        <a id="rail-{{ row.resource }}" href="{{ resource_href(row.resource) }}" hx-get="{{ resource_href(row.resource) }}" hx-target="#config-browser" hx-select="#config-browser" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#config-browser"{% if row.resource == view.selected_resource %} aria-current="page"{% endif %}>
           <span class="resource-rail__name">{{ resource_label(row.resource) }}</span>
           <span class="resource-rail__meta"><span class="num">{{ number(row.object_count) }}</span>{% if row.ordered %}, ordered{% endif %}{% if row.hidden_by_xo %}, fields hidden by XO{% endif %}</span>
         </a>

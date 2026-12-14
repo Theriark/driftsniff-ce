@@ -418,6 +418,8 @@ def test_the_resource_rail_marks_the_current_resource_and_swaps_with_htmx() -> N
     ]
     assert [a.get("aria-current") for a in rail] == ["page", None]
     assert all(a.get("hx-get") == a.get("href") for a in rail)
+    # each link keeps its id across the swap, so the focus is restored to it after the exchange
+    assert [a.get("id") for a in rail] == [f"rail-{POLICIES}", f"rail-{WLANS}"]
     search = [f for f in parsed.find("form") if f.get("role") == "search"]
     assert search and search[0].get("method") == "get" and search[0].get("hx-get")
     assert "Loading the objects" in {a.get("aria-label") for _t, a in parsed.tags}

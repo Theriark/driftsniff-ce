@@ -347,6 +347,7 @@ def test_payloads_in_notes_names_and_enrichments_render_escaped_on_both_pages(
     detail, _parsed = page(world, f"/changes/{event_id}")
     # the template payload sits in names, notes and enrichments, which only the detail shows
     assert "{{7*7}} ${7*7} CANARY-xss-4" in detail
+
     # every planted text came back, escaped: the source name, the object names and the
     # rationales (the items), the notes, the comments, the enrichment labels and summaries and
     # the attached data; the mute reason sits under the list
@@ -364,6 +365,24 @@ def test_payloads_in_notes_names_and_enrichments_render_escaped_on_both_pages(
     assert answer.headers["content-type"].startswith("application/json")
     assert answer.json()["change"]["notes"][0]["body"] == PAYLOADS[0]
     assert answer.json()["change"]["groups"][0]["object_name"] == PAYLOADS[0]
+
+
+def test_the_attached_data_scroller_takes_the_keyboard_focus(world: World) -> None:
+    # found by the accessibility review: the payload <pre> scrolled with nothing inside to
+    # focus, so a keyboard user could not read a long attached payload
+    event_id = plant_payloads(world)
+    _html, parsed = page(world, f"/changes/{event_id}")
+    pres = [a for a in parsed.find("pre") if a.get("class") == "payload mono"]
+    assert pres and all(
+        a
+        == {
+            "class": "payload mono",
+            "tabindex": "0",
+            "role": "region",
+            "aria-label": "Data the program attached",
+        }
+        for a in pres
+    )
 
 
 # ---- acceptance 2: every item shows its rule id and rationale -----------------------------------
@@ -573,7 +592,7 @@ def test_the_filter_bar_has_one_search_a_filters_panel_utc_dates_and_chips(world
     assert not [attrs for attrs in plain.find("span") if attrs.get("class") == "filter-more__count"]
     # the change detail has no search of its own, so it keeps the top bar's
     _html, detail = page(world, f"/changes/{event_id}")
-    assert {"class": "topbar__search"} in detail.find("search")
+    assert {"class": "topbar__search", "aria-label": "Search changes"} in detail.find("search")
 
 
 def test_the_list_pages_by_fifty_with_a_pager_that_keeps_the_filters(world: World) -> None:

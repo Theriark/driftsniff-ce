@@ -82,7 +82,7 @@
           {% if row.payload is not none %}
           <details class="disclosure">
             <summary>Data the program attached</summary>
-            <pre class="payload mono">{{ row.payload | tojson(indent=2) }}</pre>
+            <pre class="payload mono" tabindex="0" role="region" aria-label="Data the program attached">{{ row.payload | tojson(indent=2) }}</pre>
           </details>
           {% endif %}
         </div>
