@@ -2,7 +2,7 @@
 
 ``rules/types/xo.yaml`` is loaded from the package, the way the application loads it. The field
 names are unverified (the vendor reference was not read and no lab Xen Orchestra was used), so the
-test pins what the plan decides: which fields are kept and which are ignored for each collection,
+test pins what the design decides: which fields are kept and which are ignored for each collection,
 the collection modes, the secret and hidden fields, the floors and the collections that are never
 requested. It does not claim that a vendor field name is right.
 """
@@ -26,7 +26,7 @@ VM_FIELDS = (
     "nicType vga videoram viridian PV_args resourceSet suspendSr"
 ).split()
 
-# The kept (config class) fields the plan lists for each collection.
+# The kept (config class) fields the design lists for each collection.
 KEPT: dict[str, list[str]] = {
     "vms": VM_FIELDS,
     "vm-templates": VM_FIELDS,
@@ -67,8 +67,8 @@ KEPT: dict[str, list[str]] = {
     "groups": "name provider users aclRoleIds".split(),
 }
 
-# The ignore class fields (volatile, duplicates, back references, guest reported) of the plan, for
-# the collections where the plan names them.
+# The ignore class fields (volatile, duplicates, back references, guest reported) of the design, for
+# the collections where the design names them.
 IGNORED: dict[str, list[str]] = {
     "vms": (
         "uuid type _xapiRef $pool $poolId $container power_state startTime agentStartTime "
@@ -95,13 +95,13 @@ IGNORED: dict[str, list[str]] = {
     "users": ["last_uses"],
 }
 
-# The collections that the collector never requests (plan). None may have a type table.
+# The collections that the collector never requests (by design). None may have a type table.
 EXCLUDED = (
     "tasks alarms messages backup-logs restore-logs backup-archives events vm-snapshots "
     "vdi-snapshots licenses sms pcis pgpus vm-controller xoa"
 ).split()
 
-# The plan marks the security sensitive objects with the object floor high.
+# The design marks the security sensitive objects with the object floor high.
 FLOORED = ("servers", "backup-repositories", "users", "groups", "acl-roles", "acl-privileges")
 
 SETS = {

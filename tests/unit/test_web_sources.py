@@ -1,6 +1,6 @@
 """The sources pages through the real application.
 
-Acceptance of the plan, each with its test here:
+The checks, each with its test here:
 
 1. the credential is never present in any rendered page or response body (canary):
    ``test_the_credential_never_comes_back_in_any_page_or_answer``;
@@ -416,11 +416,11 @@ def test_coverage_rows_match_the_stored_rows_for_every_status(world: World) -> N
         # only starts the cell
         return next(cells for cells in printed if cells[0].startswith(label))
 
-    assert row_of("Virtual machines")[1:3] == ["200", "7"]
-    assert row_of("Hosts")[1:3] == ["403, stale", "4"]
-    assert row_of("Pools")[1:3] == ["404, not on this version", "0"]
-    assert row_of("Storage repositories")[1:3] == ["Error", "3"]
-    assert row_of("Virtual interfaces")[1:3] == ["HTTP 502", "0"]
+    assert row_of("Virtual machines")[1:3] == ["Answered", "7"]
+    assert row_of("Hosts")[1:3] == ["No permission (403)", "4"]
+    assert row_of("Pools")[1:3] == ["Not on this version (404)", "0"]
+    assert row_of("Storage repositories")[1:3] == ["Failed", "3"]
+    assert row_of("Virtual interfaces")[1:3] == ["Failed (502)", "0"]
     assert row_of("Physical interfaces")[1:3] == ["Off", "none"]
     assert row_of("Groups")[1:3] == ["Not read yet", "none"]
     # the note stands under the resource too, so a narrow screen that drops the Note column
@@ -885,9 +885,9 @@ def test_test_connection_shows_version_and_coverage_and_stores_nothing(world: Wo
     assert "Version 10.1.84. 1 of 3 resources answered. Nothing was stored." in parsed.joined()
     printed = CoverageRows(response.text).rows
     assert [cells[1:3] for cells in printed] == [
-        ["200", "2"],
-        ["403", "0"],
-        ["404, not on this version", "none"],
+        ["Answered", "2"],
+        ["No permission (403)", "0"],
+        ["Not on this version (404)", "none"],
     ]
     assert count_rows(world.store) == before
     target = world.targets[-1]

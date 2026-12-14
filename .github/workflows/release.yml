@@ -9,7 +9,7 @@ run-name: ${{ inputs.dry_run && 'Release (dry run)' || 'Release' }}
 # 27.0.0 is unreleased that is v27.0.0. In this order it creates the registry tag <version> on the
 # same digest, the annotated stable tag v<version> and a GitHub Release whose notes list the pull
 # requests merged since the previous stable release (scripts/release_notes.py). It never moves a
-# branch: the gate script merges stage into main right before it dispatches this workflow (the
+# branch: the maintainer merges stage into main right before it dispatches this workflow (the
 # Actions token may not move a branch to a commit that changes workflow files). It never deploys:
 # Driftsniff-CE has no Production deployment (promote-production.yml is not part of this path).
 # Idempotent: each of the three results is checked first and reused when it already matches; a
@@ -257,5 +257,5 @@ jobs:
             echo "- Stable version: \`${STABLE_TAG:-not computed}\` from candidate \`${RC_TAG:-none}\`"
             echo "- Source commit (stage head): \`${STAGE_SHA:-not read}\`"
             echo "- Immutable image: \`${IMAGE_REF:-not read}\`"
-            echo "- Rebuild performed: no; Production deployment: none (CE); branch moved: none (the gate script merges stage into main)"
+            echo "- Rebuild performed: no; Production deployment: none (CE); branch moved: none (the maintainer merges stage into main)"
           } >> "${GITHUB_STEP_SUMMARY}"

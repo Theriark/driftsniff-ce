@@ -369,20 +369,25 @@ def coverage_row(
     stale = _stamp_or_none(stored.stale_since)
     count = int(stored.object_count)
     if status == STATUS_OK:
-        kind, text, note = "ok", "200", ""
+        kind, text, note = "ok", "Answered", ""
     elif status == STATUS_FORBIDDEN:
-        kind, text = "stale", "403, stale"
+        kind, text = "stale", "No permission (403)"
         note = "The credential may lack a permission. The last good data is kept."
     elif status == STATUS_NOT_FOUND:
-        kind, text = "unsupported", "404, not on this version"
-        note = "Not available on this version of the controller."
+        kind, text = "unsupported", "Not on this version (404)"
+        note = "Not available on this version of the system."
     else:
         kind = "failing"
-        text = f"HTTP {status}" if status.isdigit() else "Error"
+        text = _failed_text(status)
         note = "The last read failed. The last good data is kept."
     if turned_off:
         note = f"Turned off for this source. {note}".strip()
     return CoverageRow(resource, label, status, kind, text, note, count, last_ok, stale, hidden)
+
+
+def _failed_text(status: str) -> str:
+    """The badge of a failed read: its status code in brackets, never a bare "HTTP 500"."""
+    return f"Failed ({status})" if status.isdigit() else "Failed"
 
 
 def coverage_rows(
@@ -405,17 +410,17 @@ def probe_row(source_type: str, row: ProbeRow) -> CoverageRow:
     hidden = hidden_by_xo(source_type, row.resource)
     count: int | None = row.object_count
     if row.status == STATUS_OK:
-        kind, text, note = "ok", "200", ""
+        kind, text, note = "ok", "Answered", ""
     elif row.status == STATUS_FORBIDDEN:
-        kind, text = "stale", "403"
+        kind, text = "stale", "No permission (403)"
         note = "The credential may lack a permission for this resource."
     elif row.status == STATUS_NOT_FOUND:
-        kind, text = "unsupported", "404, not on this version"
-        note = "Not available on this version of the controller."
+        kind, text = "unsupported", "Not on this version (404)"
+        note = "Not available on this version of the system."
         count = None
     else:
         kind = "failing"
-        text = f"HTTP {row.status}" if row.status.isdigit() else "Error"
+        text = _failed_text(row.status)
         note = "The read failed."
         count = None
     if row.error_text and row.status != STATUS_OK:

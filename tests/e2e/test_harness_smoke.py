@@ -1,8 +1,8 @@
 """PLACEHOLDER: proves the browser harness works. It is not a product journey.
 
 It opens a static page in Chromium at the three viewports, runs axe on it and writes a screenshot
-to the artifact folder. It never starts the application and never uses the network. The Test
-Engineer replaces or extends it with the real journeys of the plan.
+to the artifact folder. It never starts the application and never uses the network. The real
+journeys are in test_journeys.py.
 """
 
 from pathlib import Path

@@ -392,6 +392,8 @@ def test_a_missing_header_gets_401_and_writes_no_event(
     response = client.get("/api/v1/probe/read")
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
+    # no token at all is said as such; which check a sent token failed is never told
+    assert response.json() == {"detail": "the API token is missing"}
     assert "token.rejected" not in audit_actions(store)
 
 

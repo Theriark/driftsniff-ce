@@ -12,7 +12,7 @@ A finding forces the secret class on the value, so only its fingerprint is store
 - ``fingerprint_marker``: text shaped like a stored fingerprint. Such text could only come from
   a controller trying to pass itself off as one, so it is fingerprinted again.
 
-A value that contains no white space is judged as a whole, as the plan words it, whatever
+A value that contains no white space is judged as a whole, whatever
 punctuation it holds: a random token such as ``aB3x(Qz9;Lm2&Kp7!RtWv`` is one secret, not
 several short pieces. A text that does contain white space is judged word by word (runs of
 characters between white space, quotes, brackets, commas and semicolons): a plain sentence such

@@ -246,7 +246,7 @@ class QnapClient(Collector):
                 _check_status(response)
                 body = read_limited(response, max_bytes=MAX_XML_BYTES)
         except httpx.TimeoutException:
-            raise CollectorError(ERROR_TIMEOUT, "the controller did not answer in time") from None
+            raise CollectorError(ERROR_TIMEOUT, "the system did not answer in time") from None
         except httpx.HTTPError as error:
             raise _transport_error(error) from None
         return parse_document(body), len(body)

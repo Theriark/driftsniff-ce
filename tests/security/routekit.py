@@ -84,7 +84,7 @@ ROUTE_TABLE: dict[tuple[str, str], Access] = {
     ("GET", "/configuration/{source_id}"): Access.VIEWER,
     # The change replay data: counts per day, resource type and severity; read only.
     ("GET", "/sources/{source_id}/replay"): Access.VIEWER,
-    # The admin settings: data routes, admin only; a browser gets the page (slice B).
+    # The admin settings: data routes, admin only; a browser gets the page (the page layer).
     ("GET", "/settings"): Access.ADMIN,
     ("POST", "/settings/retention"): Access.ADMIN,
     ("POST", "/settings/storage-warning"): Access.ADMIN,
@@ -97,7 +97,7 @@ ROUTE_TABLE: dict[tuple[str, str], Access] = {
     ("GET", "/notifications/channel"): Access.ADMIN,
     ("PUT", "/notifications/channel"): Access.ADMIN,
     ("DELETE", "/notifications/channel"): Access.ADMIN,
-    # the settings page's form twins of PUT and DELETE (slice B): a form can only post
+    # the settings page's form twins of PUT and DELETE (the page layer): a form can only post
     ("POST", "/notifications/channel"): Access.ADMIN,
     ("POST", "/notifications/channel/remove"): Access.ADMIN,
     ("POST", "/notifications/test"): Access.ADMIN,
@@ -110,9 +110,9 @@ ROUTE_TABLE: dict[tuple[str, str], Access] = {
     ("POST", "/api/v1/push/{source_id}"): Access.PUSH_KEY,
 }
 
-# The routes the change pages were planned with before the frontend slice added them.
+# The routes the change pages were planned with before the pages added them.
 # Every row is a route now and sits in ROUTE_TABLE above with the same access;
-# ``test_planned_routes.py`` keeps the two in step so the plan's role rules stay visible.
+# ``test_planned_routes.py`` keeps the two in step so the design's role rules stay visible.
 PLANNED_ROUTES: dict[tuple[str, str], Access] = {
     ("GET", "/changes"): Access.VIEWER,
     ("GET", "/changes/{event_id}"): Access.VIEWER,

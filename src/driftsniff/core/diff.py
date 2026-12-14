@@ -72,7 +72,7 @@ type StateLookup = Callable[[str], Mapping[str, JsonValue]]
 
 SCHEMA_DRIFT_RULE_ID: Final = "builtin.schema_drift"
 SCHEMA_DRIFT_RATIONALE: Final = (
-    "The controller version changed and the same new field appeared on every object of this "
+    "The system version changed and the same new field appeared on every object of this "
     "resource type: a schema change, not a configuration change."
 )
 MIN_DRIFT_OBJECTS: Final = 2

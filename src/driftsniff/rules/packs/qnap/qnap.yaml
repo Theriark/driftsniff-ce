@@ -1,7 +1,7 @@
 # QNAP QTS / QuTS hero rules. Every field name is unverified (docs/vendor-notes/qnap.md). Values are
 # the texts QNAP sends ("1"/"0", "TRUE"/"FALSE"), so the rules compare texts, not booleans.
 #
-# The rules the plan asked for on users, groups, SSH, Telnet, myQNAPcloud, UPnP and guest access of
+# Rules on users, groups, SSH, Telnet, myQNAPcloud, UPnP and guest access of
 # a shared folder are not here: the collector does not read those settings (no sourced read-only
 # call), and a rule on a field that is never read would only look like coverage.
 version: 1

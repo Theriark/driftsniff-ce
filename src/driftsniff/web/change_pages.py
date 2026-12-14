@@ -1,7 +1,7 @@
-"""The words and the small reads of the change pages (frontend slice).
+"""The words and the small reads of the change pages.
 
-The queries and the actions are ``driftsniff.changes`` (slice A). This module adds what the
-pages need on top of them and what the plan says is our own code (nothing ported): the readable
+The queries and the actions are ``driftsniff.changes``. This module adds what the
+pages need on top of them, all written for this product (nothing ported): the readable
 field labels, the one-line summary of an item, the words of an order move, the two parts of a
 before and after pair with the differing part marked, the filter options, the links of the
 filter bar and the pager, and the removable chips of the filters in force.

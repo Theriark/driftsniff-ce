@@ -1,1 +1,1 @@
-"""Plugin interfaces, registry and defaults (phase 9)."""
+"""Plugin interfaces, registry and defaults."""

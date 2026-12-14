@@ -1,6 +1,6 @@
-"""The change list and the change detail (frontend slice) through the real application.
+"""The change list and the change detail through the real application.
 
-Acceptance of the plan, each with its test here:
+The checks, each with its test here:
 
 1. XSS payloads in notes, names and enrichments render escaped:
    ``test_payloads_in_notes_names_and_enrichments_render_escaped_on_both_pages``;

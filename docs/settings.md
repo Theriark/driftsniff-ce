@@ -59,7 +59,7 @@ the service (`create_app(admin_settings=None)`) every route answers 503. The sec
   anyone (409, checked in the same transaction as the change). A disabled admin does not count.
 * Disabling a user deletes their sessions at once; their API tokens stop working too, because the
   token check reads the user.
-* Not in this slice: changing a role, resetting a password, deleting a user and unlocking a locked
+* Not built: changing a role, resetting a password, deleting a user and unlocking a locked
   user. The lock ends by itself after 15 minutes (`docs/auth.md`).
 
 ## Audit
@@ -84,7 +84,7 @@ test_settings_routes.py` (roles, CSRF, input rules, audit, 503) and `tests/secur
 test_settings_canaries.py` (a planted password and refused values reach no answer, database row or
 log line). Run with `pytest tests/unit/test_settings_service.py tests/security`.
 
-## Already existed before this slice
+## Already in place
 
 `AuthService.create_user` and `set_user_disabled`, the `retention_days` row read by the nightly
 job, the `RunPipeline` notifier wiring (`serve` passes `NotificationService.notify_event` as the

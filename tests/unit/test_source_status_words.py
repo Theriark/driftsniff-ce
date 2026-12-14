@@ -1,4 +1,4 @@
-"""The words of a source's status (findings of a live acceptance check).
+"""The words of a source's status (findings of a live check).
 
 F1: a failed test connection gives its reason as a sentence before "Nothing was stored.".
 F2: the sources pages show the last attempt (the newest finished run, failed or not), so the
@@ -38,7 +38,7 @@ MASTER = MasterKey(bytes(range(32)))
 CORRECT = "CANARY-correct horse battery"  # noqa: S105
 BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 NOW = datetime(2026, 10, 23, 12, 0, tzinfo=UTC)
-UNRESOLVED = "the controller address cannot be resolved"
+UNRESOLVED = "the address of the system cannot be resolved"
 
 
 def at(**delta: int) -> str:
@@ -91,16 +91,16 @@ def probe_panel(error_text: str | None) -> str:
 
 
 def test_sentence_capitalises_and_ends_with_one_full_stop() -> None:
-    assert sentence(UNRESOLVED) == "The controller address cannot be resolved."
+    assert sentence(UNRESOLVED) == "The address of the system cannot be resolved."
     assert sentence("Already a sentence.") == "Already a sentence."
-    assert sentence("HTTP 503 from the controller") == "HTTP 503 from the controller."
+    assert sentence("HTTP 503 from the system") == "HTTP 503 from the system."
 
 
 def test_a_failed_test_connection_says_why_in_a_sentence() -> None:
     text = probe_panel(UNRESOLVED)
     assert "The connection test failed" in text
-    assert "The controller address cannot be resolved. Nothing was stored." in text
-    assert "the controller address cannot be resolved Nothing" not in text
+    assert "The address of the system cannot be resolved. Nothing was stored." in text
+    assert "the address of the system cannot be resolved Nothing" not in text
 
 
 def test_a_failed_test_connection_without_a_reason_keeps_its_fixed_sentence() -> None:
@@ -168,7 +168,7 @@ def add_run(store: Database, source_id: int, finished_at: str, status: str) -> N
                 finished_at=finished_at,
                 status=status,
                 error_class=ERROR_CONNECTION if failed else None,
-                error_summary="the controller could not be reached" if failed else None,
+                error_summary="the system could not be reached" if failed else None,
             )
         )
         if status in ("ok", "partial"):
@@ -267,7 +267,7 @@ def test_a_push_source_speaks_of_pushes_and_a_pull_source_of_checks(store: Datab
     assert health[half].kind == "partial"
     assert health[half].reason.startswith("last push was partial: ")
     assert health[broken].status_text == "Failing"
-    assert health[broken].reason == "2 pushes failed in a row: the controller could not be reached"
+    assert health[broken].reason == "2 pushes failed in a row: the system could not be reached"
     lines = {row.name: row for row in data.driftlines}
     assert lines["lab-controller"].meta == "Push source, 0 pushes in 30 days"
     assert lines["netbox"].meta == "Push source, 1 push in 30 days"
@@ -300,5 +300,5 @@ def test_the_pages_say_nothing_pushed_yet_for_a_push_source(
     add_run(store, push, at(hours=-1), "failed")
     failed = Text(page(client, f"/sources/{push}")).joined()
     assert "The last push failed" in failed and "The last check failed" not in failed
-    assert "push failed: the controller could not be reached" in failed
+    assert "push failed: the system could not be reached" in failed
     assert "Last push 1 hour ago" in failed

@@ -1,1 +1,1 @@
-"""Database engine, tables and migrations (phase 2)."""
+"""Database engine, tables and migrations."""

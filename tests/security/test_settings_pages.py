@@ -1,8 +1,8 @@
-"""The settings page through the real application (slice B, frontend).
+"""The settings page through the real application (the page layer, frontend).
 
-Slice A's tests (``test_settings_routes.py``, ``test_settings_canaries.py``) ask the routes for
-JSON. These ask them the way a browser does, with ``Accept: text/html`` and plain form posts that
-carry the CSRF value as a field, and check what a person sees. The acceptance checks of the
+The service tests (``test_settings_routes.py``, ``test_settings_canaries.py``) ask the routes
+for JSON. These ask them the way a browser does, with ``Accept: text/html`` and plain form posts
+that carry the CSRF value as a field, and check what a person sees. The checks of the
 settings page, each with its tests here:
 
 1. the page is the admin's; operator and viewer get the not-allowed page, nobody is sent to sign
@@ -27,7 +27,7 @@ settings page, each with its tests here:
 6. every write needs the CSRF value, hostile names are escaped, the page has no inline style or
    script: ``test_every_form_of_the_page_posts_the_csrf_value_and_fails_without_it``,
    ``test_a_hostile_user_name_is_escaped``, ``test_the_page_has_no_inline_style_or_script``;
-7. the browser check at 1440, 768 and 390 in both themes is evidence of the task, not a test; the
+7. the browser check at 1440, 768 and 390 in both themes is made by hand, not a test; the
    stylesheet the page loads is checked in ``test_the_page_loads_its_stylesheet_after_the_shell``.
 
 Carry-overs of the PR 107 verdicts: the last-admin guard through the HTTP
@@ -618,7 +618,7 @@ def test_the_last_enabled_admin_cannot_be_disabled_through_the_route(
 
 
 def test_no_route_changes_a_role(kit: Kit) -> None:
-    # Slice A has no role change or demotion; the page offers none, so the last-admin rule has
+    # The services have no role change or demotion; the page offers none, so the last-admin rule has
     # only the disable route to guard. A new route here must bring its own last-admin test.
     for method, path in real_routes(kit.app):
         if path.startswith("/settings/users"):

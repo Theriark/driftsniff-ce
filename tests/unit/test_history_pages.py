@@ -1,12 +1,12 @@
-"""The History and Configuration pages (frontend slice): the words, the links and the
+"""The History and Configuration pages: the words, the links and the
 templates rendered in every state with fixture views.
 
-Acceptance of the plan, each with its test:
+The checks, each with its test:
 
 1. a baseline marker is visible in the history:
    ``test_the_ledger_marks_a_baseline_and_the_current_reading_in_words`` (and, through the
    application, ``tests/security/test_history_pages.py``);
-2. the view equals ``resolve_current_state`` for the fixture: slice A's
+2. the view equals ``resolve_current_state`` for the fixture: the service layer's
    ``tests/unit/test_history_service.py``; here, every field of the view is printed
    (``test_the_configuration_prints_every_shown_field_and_masks_the_rest``).
 

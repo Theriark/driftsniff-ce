@@ -1,1 +1,1 @@
-"""Webhook and SMTP notifications (phase 9)."""
+"""Webhook and SMTP notifications."""

@@ -1,4 +1,4 @@
-"""The change list's search on a phone (from an acceptance check).
+"""The change list's search on a phone (found on a phone).
 
 At 390 px the search shared its row with Filters and Apply and was clipped to "Search chang".
 Below 440 px of filter bar the search takes a row of its own. The bar is a size container named

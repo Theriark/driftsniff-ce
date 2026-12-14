@@ -8,7 +8,7 @@ run-name: ${{ inputs.dry_run && 'Promote - Stage (dry run)' || 'Promote - Stage'
 # tags the next release candidate v27.<minor>.<patch>-rc.<n> (scripts/release_version.py
 # computes it from the existing tags), deploys that same digest to the Stage application,
 # verifies health and commit and tags the image stage. It never rebuilds and never moves a branch:
-# the gate script fast-forwards the stage branch to the candidate tag after a successful run (the
+# the maintainer fast-forwards the stage branch to the candidate tag after a successful run (the
 # Actions token may not move a branch to a commit that changes workflow files).
 # A commit that already carries a candidate of the current line keeps it, so a re-run after a
 # partial failure finishes the same promotion.
@@ -264,12 +264,12 @@ jobs:
           for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET DOKPLOY_DEVELOPMENT_APPLICATION_ID DOKPLOY_STAGE_APPLICATION_ID STAGE_HOST; do
             [[ -n "${!required}" ]] || fail "${required} is missing"
           done
-          # Information only: the gate script moves the stage branch after this run, so its
+          # Information only: the maintainer moves the stage branch after this run, so its
           # position never stops a promotion.
           stage_sha="$(git ls-remote origin refs/heads/stage | cut -f1)" || stage_sha=""
           {
             echo "- Check: the four Dokploy secrets are present"
-            echo "- stage branch before: \`${stage_sha:-not read}\` (the gate script moves it after this run)"
+            echo "- stage branch before: \`${stage_sha:-not read}\` (the maintainer moves it after this run)"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Confirm Development runs this image and read what Stage runs
@@ -367,5 +367,5 @@ jobs:
             echo "- Immutable image: \`${IMAGE_REF}\`"
             echo "- CI push run: \`${CI_RUN_ID}\`"
             echo "- Stage URL: https://${STAGE_HOST}/"
-            echo "- Rebuild performed: no; branch moved: none (the gate script moves stage)"
+            echo "- Rebuild performed: no; branch moved: none (the maintainer moves stage)"
           } >> "${GITHUB_STEP_SUMMARY}"

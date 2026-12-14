@@ -1,7 +1,7 @@
-"""What the history and the current configuration hand to the interface (backend slice).
+"""What the history and the current configuration hand to the interface.
 
 Plain frozen dataclasses. The pages, the routes' HTML answers and the templates belong to the
-frontend slice; this module fixes the data contract between the two.
+interface; this module fixes the data contract between the two.
 
 The escaping contract is the one of ``driftsniff.changes.views``: every text field is **plain
 text**, exactly the characters that were stored (after the log scrubber of

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Final
 
 # Base paths in the order the probe tries them: the direct integration path, then the console
-# proxy path (plan). Both are unverified.
+# proxy path (by design). Both are unverified.
 BASE_PATHS: Final = ("/integration", "/proxy/network/integration")
 API_VERSION_PREFIX: Final = "/v1"
 INFO_PATH: Final = "/info"

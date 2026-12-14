@@ -3,7 +3,7 @@
 ``test_golden_table.py`` runs all 23 rows against test-only tables. Here the rows whose resource is
 a UniFi resource run again, against ``rules/types/unifi.yaml`` and ``rules/packs/unifi`` as the
 application loads them: rows 3, 5, 16, 17, 21 and 22. Rows 7 and 9 name fields of the site settings
-that the shipped table does not collect (the plan says to run them only if the field exists, and no
+that the shipped table does not collect (they run only if the field exists, and no
 endpoint for site settings is known), so a test below pins that fact instead of running them. The
 field names are those of UniFi Network 10.6.109 (docs/vendor-notes/unifi.md). Row 5 named a radio
 channel; the device list of that controller has none, so row 5 runs on its volatile fields.

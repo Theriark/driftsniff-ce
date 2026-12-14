@@ -1,4 +1,4 @@
-"""The current configuration of a source, browsed by resource (backend slice).
+"""The current configuration of a source, browsed by resource.
 
 ``ConfigurationQueries.current`` shows the newest snapshot of a source: its resource types, and
 the objects of one of them, 50 a page, with the fields of every object. The content is the one

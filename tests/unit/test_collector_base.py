@@ -86,14 +86,14 @@ def test_only_timeouts_and_server_errors_are_retried(
 
 
 def test_a_collector_error_knows_its_class_status_and_whether_to_retry() -> None:
-    error = CollectorError(ERROR_HTTP, "the controller answered with HTTP 503", status="503")
+    error = CollectorError(ERROR_HTTP, "the system answered with an error (503)", status="503")
     assert (error.error_class, error.status, str(error)) == (
         ERROR_HTTP,
         "503",
-        "the controller answered with HTTP 503",
+        "the system answered with an error (503)",
     )
     assert error.retryable is True
-    plain = CollectorError(ERROR_CONNECTION, "the controller could not be reached")
+    plain = CollectorError(ERROR_CONNECTION, "the system could not be reached")
     assert plain.status == STATUS_ERROR
     assert plain.retryable is False
 
@@ -203,7 +203,7 @@ def test_an_http_error_status_is_an_error_with_a_fixed_text(status: int) -> None
     caught = error_from(handler, headers=HEADERS)
     assert caught.value.error_class == ERROR_HTTP
     assert caught.value.status == str(status)
-    assert str(caught.value) == f"the controller answered with HTTP {status}"
+    assert str(caught.value) == f"the system answered with an error ({status})"
     assert caught.value.retryable is (status >= 500)
 
 

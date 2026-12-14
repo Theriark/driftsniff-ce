@@ -528,12 +528,12 @@ def test_a_run_left_open_by_a_dead_process_is_closed_as_interrupted(rig: Rig) ->
 
 def test_a_probe_that_fails_ends_the_run_and_stores_nothing(rig: Rig) -> None:
     collector = FakeCollector({"networks": networks()})
-    refusal = CollectorError(ERROR_HTTP, "the controller refused the key", status="401")
+    refusal = CollectorError(ERROR_HTTP, "the system refused the key", status="401")
     collector.probe_errors = [refusal]
     report = rig.run(collector)
     assert report.status == "failed"
     assert report.error_class == ERROR_HTTP
-    assert report.error_summary == "the controller refused the key"
+    assert report.error_summary == "the system refused the key"
     assert collector.calls == []
     assert collector.closed == 1
     assert rig.timer.sleeps == []

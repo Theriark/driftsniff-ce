@@ -15,7 +15,7 @@ the type table can be improved. The caller stores the redacted object; the stora
 the ``fp_in_use`` flag in the transaction that stores the first fingerprint
 (:func:`driftsniff.core.states.put_canonical_state`).
 
-The logging filter is a safety net, not the plan: payloads and query strings are never logged
+The logging filter is a safety net, not the design: payloads and query strings are never logged
 on purpose. It scrubs the patterns of the scanner (PEM blocks, JWTs, passwords in URLs,
 credential prefixes, long high-entropy words) and the query string of any URL from every log
 record, including exception text. Words with a slash, a backslash or a dot are not judged by

@@ -1,6 +1,6 @@
-"""Development-only synthetic changes, so the populated screens can be judged.
+"""Synthetic changes for a test installation, so the populated screens can be judged.
 
-On the Development site one push source and no change would leave the change list, the dashboard
+On a test installation one push source and no change would leave the change list, the dashboard
 and the history empty. This module makes one clearly labelled push source and runs four synthetic
 documents through the real run pipeline (the one a polled source uses, with the shipped rules), so
 there are change events across several resource types and all four severities. Rules, and why:

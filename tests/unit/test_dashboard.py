@@ -546,7 +546,7 @@ def _column_tracks(rules: dict[str, list[str]], selector: str) -> list[str]:
 
 
 def test_the_dashboard_grids_cannot_widen_the_page() -> None:
-    """G1: every track of the dashboard grids is minmax(0, ...), at every width, so a wide child
+    """Every track of the dashboard grids is minmax(0, ...), at every width, so a wide child
     (the trend chart, a long stat value) scrolls or wraps inside its card instead of making the
     page scroll sideways."""
     rules = _css_rules()
@@ -803,6 +803,15 @@ def test_a_source_goes_stale_after_three_intervals_and_partial_after_a_partial_r
     assert health[expiring].kind == "warn"
 
 
+def test_a_viewer_opens_the_change_instead_of_the_acknowledge_form(
+    service: DashboardService, seeded: dict[str, int]
+) -> None:
+    # a viewer cannot acknowledge, so "Review" pointing at #acknowledge led nowhere useful
+    event = service.load(can_acknowledge=False).attention[0]
+    assert event.badge == "severity"
+    assert (event.action_label, event.action_href) == ("Open", f"/changes/{seeded['critical']}")
+
+
 def test_the_attention_list_puts_critical_events_first_then_the_sources(
     service: DashboardService, seeded: dict[str, int]
 ) -> None:
@@ -1004,7 +1013,7 @@ def test_the_activity_timeline_is_newest_first_without_bodies_or_noise(
 def test_the_activity_names_every_target_and_lists_an_acknowledgement_once(
     store: Database, service: DashboardService, seeded: dict[str, int]
 ) -> None:
-    """G3: the audit rows of an acknowledgement and a note repeat their own entries and are left
+    """The audit rows of an acknowledgement and a note repeat their own entries and are left
     out; a mute names its resource type; no entry shows a raw ``kind:id`` target."""
     high, critical = seeded["high"], seeded["critical"]
     add_audit(store, at(days=-2), "ada", "change.acknowledged", f"event:{high}")
@@ -1071,7 +1080,7 @@ def test_a_never_checked_push_source_asks_for_its_first_push(
 def test_an_empty_attention_list_says_why_without_contradicting_the_card(
     store: Database, service: DashboardService
 ) -> None:
-    """G2: one healthy source and one disabled one: nothing waits, but the card counts the
+    """One healthy source and one disabled one: nothing waits, but the card counts the
     disabled source, so the list never says that every source is healthy."""
     with store.write() as connection:
         connection.execute(
@@ -1208,6 +1217,33 @@ def test_a_viewer_or_an_operator_gets_the_storage_card_without_the_settings_link
         assert "Storage used" in "".join(parsed.text), role
 
 
+def test_the_route_opens_a_change_for_a_viewer_and_reviews_it_for_an_operator(
+    client: TestClient, auth: AuthService, seeded: dict[str, int]
+) -> None:
+    # the route maps the role: a viewer cannot acknowledge, so its row opens the change
+    change = f"/changes/{seeded['critical']}"
+    expected = {"viewer": ("Open", change), "operator": ("Review", change + "#acknowledge")}
+    for role, (label, href) in expected.items():
+        auth.create_user(f"{role}-2", CORRECT, role)
+        response = client.post("/login", data={"username": f"{role}-2", "password": CORRECT})
+        assert response.status_code == 303, response.text
+        match = re.search(rf"{SESSION_COOKIE}=([^;]+)", response.headers["set-cookie"])
+        assert match is not None
+        client.cookies.clear()
+        headers = {**BROWSER, "Cookie": f"{SESSION_COOKIE}={match.group(1)}"}
+        page = client.get("/", headers=headers)
+        parsed = assert_page(page)
+        hrefs = [str(a.get("href")) for a in parsed.find("a")]
+        assert href in hrefs, role
+        # the action button of the change row: its href and its visible label
+        button = re.search(
+            rf'<a class="btn btn--small" href="{re.escape(href)}">([^<]*)<', page.text
+        )
+        assert button is not None and button.group(1) == label, role
+        if role == "viewer":
+            assert change + "#acknowledge" not in hrefs
+
+
 def test_the_dashboard_page_shows_eight_activity_rows_and_a_disclosure_of_the_rest(
     client: TestClient, auth: AuthService, seeded: dict[str, int]
 ) -> None:
@@ -1223,7 +1259,7 @@ def test_the_dashboard_page_shows_eight_activity_rows_and_a_disclosure_of_the_re
     # the readable labels link to their pages, and no raw target is printed
     assert f'<a href="/changes/{seeded["critical"]}">change {seeded["critical"]}</a>' in page
     assert not re.search(r"\b(event|mute|source):\d", text)
-    # G2: the never-checked source has its row and the card counts the disabled one
+    # The never-checked source has its row and the card counts the disabled one
     assert f"{HOSTILE_NAME}: no check yet" in text
     assert "1 disabled, 1 failing, 1 no check yet" in text
 

@@ -1,6 +1,6 @@
-"""The admin settings routes (slice A): roles, CSRF, input rules, audit and the 503.
+"""The admin settings routes (the service layer): roles, CSRF, input rules, audit and the 503.
 
-The routes are data routes (JSON) for the settings page of slice B. Every one is admin only: a
+The routes are data routes (JSON) for the settings page. Every one is admin only: a
 viewer and an operator get 403, nobody gets 401. A write needs the session CSRF value and the
 configured origin. A value that breaks its rule answers 422 with the rule and the field, repeats
 nothing that was typed and stores nothing.

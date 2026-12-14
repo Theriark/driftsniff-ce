@@ -2,7 +2,7 @@
 
 Every route needs the admin role; a write also needs the session CSRF value and the configured
 origin (``driftsniff.web.csrf``). The routes take a form post or a JSON object and answer with
-JSON, like the token and notification routes. A browser (one that asks for ``text/html``, slice B)
+JSON, like the token and notification routes. A browser (one that asks for ``text/html``)
 gets the settings page instead (``driftsniff.web.settings_page``): ``GET /settings`` draws it, a
 saved write sends it back there with a notice (303), and a refused write draws it again with the
 form marked, under the same status code the JSON answer has.

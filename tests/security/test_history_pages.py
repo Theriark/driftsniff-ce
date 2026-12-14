@@ -1,6 +1,6 @@
-"""The History and Configuration pages through the real application (frontend slice).
+"""The History and Configuration pages through the real application.
 
-The JSON answers and their status codes are slice A's (``test_history_routes.py``); these tests
+The JSON answers and their status codes are tested in ``test_history_routes.py``; these tests
 ask the same routes for pages, the way a browser does, and check what a person sees: the baseline
 marker, the newest values, the controls each role gets, the designed error and empty states, the
 HTMX swap of the configuration, and that no canary and no markup from stored data reaches a page.
@@ -75,7 +75,7 @@ def html_page(response: Response, status: int = 200) -> str:
     return response.text
 
 
-# ---- the plan's checks ------------------------------------------------------------------------
+# ---- the design's checks ------------------------------------------------------------------------
 
 
 def test_the_history_page_marks_the_baseline_and_the_current_reading(kit: Kit) -> None:

@@ -44,12 +44,12 @@ OP_CLOSE: Final = 0x8
 OP_PING: Final = 0x9
 OP_PONG: Final = 0xA
 
-_TIMEOUT_TEXT: Final = "the controller did not answer in time"
-_CLOSED_TEXT: Final = "the controller closed the connection"
-_PROTOCOL_TEXT: Final = "the controller broke the WebSocket protocol"
+_TIMEOUT_TEXT: Final = "the system did not answer in time"
+_CLOSED_TEXT: Final = "the system closed the connection"
+_PROTOCOL_TEXT: Final = "the system broke the WebSocket protocol"
 _TLS_TEXT: Final = {
-    ERROR_TLS: "the TLS certificate of the controller was not accepted",
-    ERROR_TLS_PIN: "the certificate of the controller is not the pinned one; nothing was sent",
+    ERROR_TLS: "the TLS certificate of the system was not accepted",
+    ERROR_TLS_PIN: "the certificate of the system is not the pinned one; nothing was sent",
 }
 
 
@@ -89,7 +89,7 @@ def _transport_error(error: Exception) -> CollectorError:
     tls_class = classify_failure(error)
     if tls_class is not None:
         return CollectorError(tls_class, _TLS_TEXT[tls_class])
-    return CollectorError(ERROR_CONNECTION, "the controller could not be reached")
+    return CollectorError(ERROR_CONNECTION, "the system could not be reached")
 
 
 class WebSocket:
@@ -131,11 +131,11 @@ class WebSocket:
             if 300 <= status < 400:
                 raise CollectorError(
                     ERROR_REDIRECT,
-                    "the controller answered with a redirect, which is never followed",
+                    "the system answered with a redirect, which is never followed",
                     status=str(status),
                 )
             raise CollectorError(
-                ERROR_HTTP, f"the controller answered with HTTP {status}", status=str(status)
+                ERROR_HTTP, f"the system answered with an error ({status})", status=str(status)
             )
         if response.headers.get("sec-websocket-accept") != accept_value(key):
             response.close()

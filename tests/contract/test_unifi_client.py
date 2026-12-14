@@ -1,6 +1,6 @@
 """The UniFi client against a fake controller on localhost.
 
-Every case of the plan has a test and its expected coverage status: the version floor, a version
+Every case of the design has a test and its expected coverage status: the version floor, a version
 below it, paging boundaries (exactly 200, 201, 400 objects, empty), a repeated page, a 404 on one
 resource, a 403, a truncated body, invalid JSON, a slow response and the base path fallback. The
 credential canary must never appear in a log record, an error text or a request line, and an

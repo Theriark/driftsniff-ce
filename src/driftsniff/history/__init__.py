@@ -1,1 +1,1 @@
-"""The history and the current configuration of a source (backend slice)."""
+"""The history and the current configuration of a source."""
