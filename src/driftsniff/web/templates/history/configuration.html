@@ -28,7 +28,7 @@
 {% if view.snapshot %}
 <span>{{ "Newest reading" if view.snapshot.is_newest else "Reading" }} {{ time_tag(parse_stamp(view.snapshot.taken_at), now) }}{% if view.snapshot.kind == "baseline" %}, a baseline{% endif %}</span>
 {% if not view.snapshot.is_newest %}<span><a href="/configuration/{{ view.source.id }}">Show the newest reading</a></span>{% endif %}
-{% if view.snapshot.controller_version %}<span>Controller <span class="mono">{{ view.snapshot.controller_version }}</span></span>{% endif %}
+{% if view.snapshot.controller_version %}<span>System <span class="mono">{{ view.snapshot.controller_version }}</span></span>{% endif %}
 {% endif %}
 {% endcall %}
 
@@ -38,7 +38,7 @@
 </div>
 {% elif not view.resources %}
 <div class="section card">
-  {{ state("empty", "This reading holds no objects", "The newest reading of this source has no object in any resource. When the controller reports some, the next reading shows them here.", history_href, "Reading history") }}
+  {{ state("empty", "This reading holds no objects", "The newest reading of this source has no object in any resource. When the system reports some, the next reading shows them here.", history_href, "Reading history") }}
 </div>
 {% else %}
 <div id="config-browser" class="section config-browser">
@@ -60,7 +60,7 @@
     <div class="objects__head">
       <div>
         <h2 id="objects-h">{{ resource_label(view.selected_resource) }}</h2>
-        <p class="hint">{{ count_words(selected.object_count, "object") }}{% if selected.ordered %}, in the order the controller applies them{% endif %}. <span class="mono">{{ view.selected_resource }}</span></p>
+        <p class="hint">{{ count_words(selected.object_count, "object") }}{% if selected.ordered %}, in the order the system applies them{% endif %}. <span class="mono">{{ view.selected_resource }}</span></p>
       </div>
       <form class="objects__search" method="get" action="/configuration/{{ view.source.id }}" role="search" aria-label="Search {{ resource_label(view.selected_resource) | lower }}" hx-get="/configuration/{{ view.source.id }}" hx-target="#config-browser" hx-select="#config-browser" hx-swap="outerHTML" hx-push-url="true" hx-indicator="#config-browser">
         <input type="hidden" name="resource" value="{{ view.selected_resource }}">
@@ -128,7 +128,7 @@
     </div>
   </section>
 </div>
-<p class="hint config-note">Secret values are never stored. A fingerprint is keyed, so it cannot be turned back into the value; it equals the one a change of the same value shows.</p>
+<p class="hint config-note">Secret values are never stored. A fingerprint is keyed, so it cannot be turned back into the value. A change of the same value shows the same fingerprint.</p>
 {% endif %}
 {% endif %}
 {% endblock %}

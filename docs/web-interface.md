@@ -350,7 +350,7 @@ muted and the reason it cannot under one that may not (critical, schema drift, w
 right column holds Acknowledge (the acknowledgements so far, then the form), Notes (the notes,
 then the form) and About. A refused text comes back with the field marked and the typed text
 kept; the reason never quotes the text (slice A's rule). Enrichments print under "External
-analysis, not verified by the product" as text, with the attached data as JSON text in a
+analysis, not checked by driftsniff" as text, with the attached data as JSON text in a
 disclosure.
 
 **Decisions the design leaves open.** (1) No drift line on the change detail until the

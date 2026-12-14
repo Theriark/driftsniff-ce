@@ -223,9 +223,12 @@ def test_the_picker_links_each_source_to_both_pages() -> None:
 def test_an_empty_picker_offers_add_source_only_to_an_admin() -> None:
     admin = Parsed(render_picker("admin", []))
     assert {"class": "btn btn--primary", "href": "/sources/new"} in admin.find("a")
+    assert "Add a system or a push sender first" in admin.joined()
     viewer = Parsed(render_picker("viewer", []))
     assert "/sources/new" not in {attrs.get("href") for attrs in viewer.find("a")}
     assert "No sources yet" in viewer.joined()
+    assert "An admin adds the systems driftsniff reads" in viewer.joined()
+    assert "controller" not in viewer.joined()  # the kinds are systems, not UniFi controllers
 
 
 # ---- the history ------------------------------------------------------------------------------
@@ -273,6 +276,8 @@ def test_the_ledger_marks_a_baseline_and_the_current_reading_in_words() -> None:
     assert {f"/configuration/2?snapshot={number}" for number in (1, 2, 3)} <= hrefs
     assert "/changes?source=2&snapshot=3" in hrefs
     assert "4.2 KB" in words and "9.0.114" in words
+    # the version column is named for every kind of source, not the UniFi word alone
+    assert "System version" in words and "Controller version" not in words
 
 
 def test_the_history_offers_run_now_and_edit_by_role() -> None:
@@ -383,6 +388,10 @@ def test_the_configuration_prints_every_shown_field_and_masks_the_rest() -> None
     assert words.count("secret a1b2 c3d4 e5f6") == 6  # x_key and x_passphrase, three objects
     assert words.count("unclassified, not shown a1b2 c3d4 e5f6") == 3
     assert words.count("cut at 2,000 characters") == 3
+    # the head names the reading's version as the system's, and the note says what a
+    # fingerprint of the same value means, in plain words
+    assert "System 9.0.114" in words and "Controller" not in words
+    assert "A change of the same value shows the same fingerprint." in words
     assert SECRET not in text
     assert XSS not in text and "&lt;script&gt;alert(&#39;CANARY-xss&#39;)&lt;/script&gt;" in text
 
@@ -442,6 +451,7 @@ def test_the_configuration_empty_states() -> None:
     assert "config-browser" not in " ".join(nothing.classes())
     empty = Parsed(render_configuration(config_view(resources=(), objects=(), total=0)))
     assert "This reading holds no objects" in empty.joined()
+    assert "When the system reports some, the next reading shows them here." in empty.joined()
 
 
 def test_the_configuration_head_offers_actions_by_role() -> None:

@@ -424,14 +424,19 @@ def test_every_item_shows_its_rule_id_and_its_rationale(world: World) -> None:
     event_id = add_event(world.store, items=items, severity="critical")
     html, parsed = page(world, f"/changes/{event_id}", role="viewer")
     text = parsed.joined()
+    # the rule id sits in the why-is-this-rated disclosure as its own quiet detail, not in
+    # the head where the internal id read like debug output next to the summary
     for rule_id, rationale in (
         ("unifi.wifi.security_downgrade", "Open."),
         ("unifi.wifi.secret_changed", "A secret changed."),
-        ("unrated", "No rule rationale was stored with this item."),
         ("unifi.firewall.order_moved", "A policy above a deny can allow what the deny stopped."),
     ):
-        assert f"rule {rule_id}" in text, rule_id
+        assert f"Rule id {rule_id}" in text, rule_id
         assert rationale in text, rationale
+    # the item stored before rules carried an id has no id to show, and says so in words
+    assert "Rule id unrated" not in text
+    assert "it has no rule id" in text
+    assert "No rule rationale was stored with this item." in text
     assert text.count("Why is this rated") == 4
     assert "Why is this rated critical?" in text and "Why is this rated low?" in text
     # the evidence of each kind: the marked difference, the fingerprints, the move in words
@@ -445,6 +450,21 @@ def test_every_item_shows_its_rule_id_and_its_rationale(world: World) -> None:
     # a viewer sees the evidence and no control
     assert 'action="/changes/' not in html and "Mute this path" not in html
     assert "Nobody has acknowledged this change yet" in text
+    assert "Your role can view changes but not acknowledge them." in text
+    assert "External analysis, not checked by driftsniff" in text
+    assert "Open the question under an item for the reason it is rated and its rule id." in text
+
+
+def test_a_schema_drift_item_speaks_of_the_system_not_the_controller(world: World) -> None:
+    """The sentence under a schema drift said "this version of the controller", UniFi
+    wording on every kind of source; the kinds are systems now."""
+    event_id = add_event(
+        world.store, items=({"path": "a, b", "change_kind": "schema_drift"},), severity="low"
+    )
+    html, parsed = page(world, f"/changes/{event_id}", role="viewer")
+    text = parsed.joined()
+    assert "Fields that this version of the system did not have before" in text
+    assert "version of the controller" not in text
 
 
 # ---- acceptance 3: acknowledging twice keeps both rows ------------------------------------------

@@ -23,6 +23,9 @@ from typing import Any, Final
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from driftsniff import __version__
+from driftsniff.sources.service import MAX_NAME_CHARS as SOURCE_NAME_CHARS
+from driftsniff.web.auth import MAX_PASSWORD_CHARS
+from driftsniff.web.bearer import MAX_NAME_CHARS as TOKEN_NAME_CHARS
 
 TEMPLATES_DIR: Final = Path(__file__).parent / "templates"
 
@@ -402,6 +405,11 @@ def make_environment() -> Environment:
         severity_labels=SEVERITY_LABELS,
         status_icons=STATUS_ICONS,
         densities=DENSITIES,
+        # the server's own limits, so the maxlength of a form field states the rule the server
+        # enforces instead of a second number to keep in step (source name, token name, password)
+        source_name_max=SOURCE_NAME_CHARS,
+        token_name_max=TOKEN_NAME_CHARS,
+        password_max=MAX_PASSWORD_CHARS,
         number=number,
         sentence=sentence,
         initials=initials,

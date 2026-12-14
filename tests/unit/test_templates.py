@@ -475,6 +475,19 @@ def test_severity_badges_carry_colour_shape_and_word() -> None:
         assert severity.capitalize() in "".join(parsed.text)
 
 
+def test_a_severity_badge_carries_the_initial_of_its_word_for_narrow_cells() -> None:
+    """A narrow table cell clipped the word of a severity badge to nothing, so the badge
+    showed only its shape and colour; the badge now also carries the word's initial, which
+    the narrow-cell rule shows in the clipped word's place. The initial is decorative: the
+    badge's name keeps the full word."""
+    badge = component("badges.html", "severity_badge")
+    for severity in SEVERITIES:
+        parsed = Parsed(badge(severity))
+        (initial,) = [a for a in parsed.find("span") if a.get("class") == "sev__initial"]
+        assert initial["aria-hidden"] == "true"
+        assert severity.capitalize()[0] in "".join(parsed.text)
+
+
 def test_a_severity_shape_takes_the_colour_of_its_badge() -> None:
     """The badge svg had no fill, so its shape rendered black (1.5 to 1 on the dark
     tint). The rule must give the svg the badge's text colour, and the shapes of the sprite must
@@ -738,6 +751,10 @@ def test_text_field_in_its_plain_help_and_error_states() -> None:
     helped = Parsed(field("key", "key", "API key", type="password", help="Write-only."))
     assert helped.find("input")[0]["aria-describedby"] == "key-help"
     assert "aria-invalid" not in helped.find("input")[0]
+    # the limit the server enforces is a field attribute, so the browser stops a too-long
+    # value before the round trip
+    limited = Parsed(field("name", "name", "Source name", maxlength=100))
+    assert limited.find("input")[0]["maxlength"] == "100"
     wrong = field("key", "key", "API key", help="Write-only.", error="Enter the API key.")
     parsed = Parsed(wrong)
     assert parsed.find("input")[0]["aria-invalid"] == "true"
@@ -753,7 +770,8 @@ def test_confirm_form_asks_for_the_typed_text_and_carries_the_csrf_value() -> No
     assert form == {"method": "post", "action": "/sources/3/delete", "class": "stack"}
     assert {"type": "hidden", "name": "csrf_token", "value": CSRF} in parsed.find("input")
     typed = parsed.find("input")[1]
-    assert typed["name"] == "confirm" and typed["placeholder"] == "branch-gw"
+    # the expected text is never a placeholder: the grey words looked like a filled-in answer
+    assert typed["name"] == "confirm" and "placeholder" not in typed
     assert "required" in typed and typed["autocomplete"] == "off"
     assert_fields_are_labelled(text)
     assert {"class": "btn btn--danger", "type": "submit"} in parsed.find("button")

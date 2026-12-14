@@ -75,6 +75,11 @@
   position: relative;
   padding-left: calc(var(--sp-4) + 24px);
   font-weight: 400;
+}
+
+/* the link keeps its reading on one line, but the mark's sub-line wraps, so a long word
+   cannot push the table sideways on a phone */
+.ledger .ledger__word {
   white-space: nowrap;
 }
 

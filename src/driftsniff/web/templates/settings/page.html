@@ -129,8 +129,10 @@
     <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
     <h3 id="add-user-h">Add a user</h3>
     <div class="settings-form__fields">
-      {{ text_field("user-username", "username", "User name", value=user_values.get("username", ""), help="3 to 64 characters: letters, digits and . _ @ + -, starting with a letter or a digit.", error=user_errors.get("username", ""), autocomplete="off", autocapitalize="none", required=true) }}
-      {{ text_field("user-password", "password", "Password", type="password", help="At least 12 characters. driftsniff sends no mail to users, so tell them yourself.", error=user_errors.get("password", ""), autocomplete="new-password", required=true) }}
+      {# the user name rule of web/auth.py allows 3 to 64 characters; it has no named constant
+         yet, so the limit is stated here until the server passes it #}
+      {{ text_field("user-username", "username", "User name", value=user_values.get("username", ""), help="3 to 64 characters: letters, digits and . _ @ + -, starting with a letter or a digit.", error=user_errors.get("username", ""), autocomplete="off", autocapitalize="none", required=true, maxlength=64) }}
+      {{ text_field("user-password", "password", "Password", type="password", help="At least 12 characters. driftsniff sends no mail to users, so tell them yourself.", error=user_errors.get("password", ""), autocomplete="new-password", required=true, maxlength=password_max) }}
       <div class="field">
         <label for="user-role">Role</label>
         <select class="input" id="user-role" name="role" aria-describedby="user-role-help{% if user_errors.get('role') %} user-role-error{% endif %}"{% if user_errors.get('role') %} aria-invalid="true"{% endif %}>
@@ -138,7 +140,7 @@
           <option value="{{ role }}"{% if role == user_values.get("role", "viewer") %} selected{% endif %}>{{ role | capitalize }}</option>
           {% endfor %}
         </select>
-        <span class="help" id="user-role-help">{{ role_words[user_values.get("role", "viewer")] if user_values.get("role", "viewer") in role_words else role_words["viewer"] }}</span>
+        <span class="help" id="user-role-help">Viewer: sees changes, sources and history. Operator: also runs checks and acknowledges changes. Admin: also changes sources, users and settings.</span>
         {% if user_errors.get("role") %}<span class="error" id="user-role-error">{{ user_errors["role"] }}</span>{% endif %}
       </div>
     </div>
@@ -174,10 +176,17 @@
           <td class="col-hide-m">{% if token.expires %}{{ time_tag(token.expires, now) }}{% else %}<span class="quiet">Never</span>{% endif %}</td>
           <td class="row-action">
             {% if token.status != "revoked" %}
-            <form method="post" action="/tokens/{{ token.token_id }}/revoke">
-              <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
-              <button class="btn btn--small btn--danger" type="submit">Revoke<span class="visually-hidden"> {{ token.name }}</span></button>
-            </form>
+            {# one click must not stop the scripts of a token: the panel asks first #}
+            <details class="confirm-step confirm-step--small">
+              <summary>Revoke<span class="visually-hidden"> {{ token.name }}</span></summary>
+              <div class="confirm-step__panel">
+                <p>Revoke {{ token.name }}? Scripts using it stop at once.</p>
+                <form method="post" action="/tokens/{{ token.token_id }}/revoke">
+                  <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+                  <button class="btn btn--small btn--danger" type="submit">Confirm revoke</button>
+                </form>
+              </div>
+            </details>
             {% endif %}
           </td>
         </tr>
@@ -193,7 +202,7 @@
     <h3 id="add-token-h">Make a token</h3>
     {% set chosen = (token_values.get("scopes", "read")).split(",") %}
     <div class="settings-form__fields">
-      {{ text_field("token-name", "name", "Name", value=token_values.get("name", ""), help="Who uses it, for example backup-report. Up to 80 characters.", error=token_errors.get("name", ""), autocomplete="off", required=true) }}
+      {{ text_field("token-name", "name", "Name", value=token_values.get("name", ""), help="Who uses it, for example backup-report. Up to 80 characters.", error=token_errors.get("name", ""), autocomplete="off", required=true, maxlength=token_name_max) }}
       <fieldset class="choices" aria-describedby="token-scopes-help{% if token_errors.get('scopes') %} token-scopes-error{% endif %}">
         <legend>Scopes</legend>
         <div class="settings-checks">
@@ -252,10 +261,17 @@
         <button class="btn btn--quiet" type="submit">Show signing key</button>
       </form>
       {% endif %}
-      <form method="post" action="/notifications/channel/remove">
-        <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
-        <button class="btn btn--danger" type="submit">Remove channel</button>
-      </form>
+      {# removing the only channel stops every alert, so the panel asks first #}
+      <details class="confirm-step">
+        <summary>Remove channel</summary>
+        <div class="confirm-step__panel">
+          <p>Remove the channel? No alert leaves driftsniff again until a new one is set.</p>
+          <form method="post" action="/notifications/channel/remove">
+            <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+            <button class="btn btn--danger" type="submit">Confirm remove</button>
+          </form>
+        </div>
+      </details>
     </div>
   </div>
   {% else %}
@@ -384,7 +400,7 @@
     <dt>Database size</dt><dd class="num">{{ size_text(about.database_bytes) }}</dd>
     <dt>Sources</dt><dd class="num">{{ number(about.sources) }}</dd>
     <dt>Users</dt><dd class="num">{{ number(about.users) }}</dd>
-    <dt>Last clean-up</dt><dd>{% set last = about.last_retention_run %}{% if last and stamp_of(last.at) %}{{ time_tag(stamp_of(last.at), now) }}, kept {{ last.retention_days }} days: {{ number(last.events_deleted) }} changes removed, {{ number(last.snapshots_thinned) }} snapshots thinned, {{ number(last.states_removed) }} states removed, {{ size_text(last.freed_bytes) }} freed{% else %}Not run yet{% endif %}</dd>
+    <dt>Last clean-up</dt><dd>{% set last = about.last_retention_run %}{% if last and stamp_of(last.at) %}{{ time_tag(stamp_of(last.at), now) }}, kept {{ last.retention_days }} days: {{ number(last.events_deleted) }} changes removed, {{ number(last.snapshots_thinned) }} old readings thinned, {{ number(last.states_removed) }} stored values removed, {{ size_text(last.freed_bytes) }} freed{% else %}Not run yet{% endif %}</dd>
   </dl>
   {% endif %}
 </section>

@@ -108,7 +108,7 @@ Select a change to open it.
   select **Mute path**. That field of that resource type is then hidden from the change list. A
   critical item cannot be muted.
 - **External analysis** shows text that an outside program attached through the API. It is
-  labelled as not verified by the product.
+  labelled as not checked by driftsniff.
 
 ### Acknowledge and notes
 

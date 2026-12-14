@@ -167,8 +167,11 @@ def test_a_new_container_reaches_a_working_admin_session_through_the_setup_page_
     code = parsed.input("code")
     assert code["autocomplete"] == "one-time-code" and "autofocus" in code
     assert code["class"] == "input mono" and "required" in code
+    username = parsed.input("username")
+    assert username["maxlength"] == "64"  # the user name rule, 3 to 64 characters
     password = parsed.input("password")
     assert password["type"] == "password" and password["autocomplete"] == "new-password"
+    assert password["maxlength"] == "256"
     assert "At least 12 characters" in "".join(parsed.text)
     assert {"class": "btn btn--primary", "type": "submit"} in parsed.find("button")
     assert [attrs["action"] for attrs in parsed.find("form")] == ["/setup"]

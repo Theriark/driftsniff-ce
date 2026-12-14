@@ -75,8 +75,9 @@
     <p>Give this key to the sender now. driftsniff stores only its SHA-256, so it cannot show the key again; a key made earlier has stopped working.</p>
     <div class="field">
       <label for="push-key">Sender key</label>
-      <input class="input mono" id="push-key" name="push_key" value="{{ push_key }}" readonly autocomplete="off" spellcheck="false" aria-describedby="push-key-help">
-      <span class="help" id="push-key-help">The sender puts it in the X-Driftsniff-Push-Key header of POST /api/v1/push/{{ view.id }}.</span>
+      <input class="input mono" id="push-key" name="push_key" value="{{ push_key }}" readonly autocomplete="off" spellcheck="false" aria-describedby="push-key-help push-key-body">
+      <span class="help" id="push-key-help">The sender puts it in the X-Driftsniff-Push-Key header of POST /api/v1/push/{{ view.id }}. The body is one JSON object of resource names to lists of objects, for example:</span>
+      <span class="help mono" id="push-key-body">{"unifi-networks": [{"id": "n1", "name": "Lab", "vlanId": 10}]}</span>
     </div>
   </section>
   {% endif %}
@@ -87,13 +88,13 @@
   {{ banner("error", "The last push failed", "driftsniff keeps the last good configuration until the sender pushes again; stored data is unchanged. Reason: " ~ health.reason ~ ".") }}
   {% endif %}
   {% elif health.kind == "unsupported" %}
-  {{ banner("error", "This controller version is not supported", "The version is below the supported floor, so no collection runs. Update the controller, then run the source again.") }}
+  {{ banner("error", "This system version is not supported", "The version is below the supported floor, so no collection runs. Update the system, then run the source again.") }}
   {% endif %}
   {% if health.insecure %}
-  <div id="tls">{{ banner("warn", "Certificate checks are off for this source", "Anyone on the path to the controller can read the " ~ detail.credential_label ~ ". Upload the controller CA bundle or pin its certificate to turn checks back on.", "/sources/" ~ view.id ~ "/edit#tls" if can_admin else "", "Change TLS mode") }}</div>
+  <div id="tls">{{ banner("warn", "Certificate checks are off for this source", "Anyone on the path to the source can read the " ~ detail.credential_label ~ ". Put the CA bundle in the ca folder of the data volume, or pin the certificate, to turn checks back on.", "/sources/" ~ view.id ~ "/edit#tls" if can_admin else "", "Change TLS mode") }}</div>
   {% endif %}
   {% if detail.expiring %}
-  <div id="credential">{{ banner("warn", "The credential expires soon", ("It expires on " ~ detail.expires_on.isoformat() ~ ". " if detail.expires_on else "") ~ "Make a new one in the controller and save it here before it stops working.", "/sources/" ~ view.id ~ "/edit#credential" if can_admin else "", "Renew credential") }}</div>
+  <div id="credential">{{ banner("warn", "The credential expires soon", ("It expires on " ~ detail.expires_on.isoformat() ~ ". " if detail.expires_on else "") ~ "Make a new one in the system and save it here before it stops working.", "/sources/" ~ view.id ~ "/edit#credential" if can_admin else "", "Renew credential") }}</div>
   {% endif %}
 {% endset %}
 {% if banners | trim %}<div class="section stack">{{ banners }}</div>{% endif %}
@@ -116,7 +117,7 @@
       <div class="section-head"><h2 id="cov-h">Coverage by resource</h2>{% if detail.polled %}<span class="hint">{{ detail.resources_total - detail.resources_off | length }} of {{ detail.resources_total }} resources on</span>{% endif %}</div>
       {% if detail.coverage %}
       <div class="card card--flush">
-        {{ coverage_table(detail.coverage, detail.now, "Coverage by resource", "cov-cap", foot="A 404 means the version has no such resource. A 403 keeps the last good data and marks it stale." if detail.polled else "", full=true) }}
+        {{ coverage_table(detail.coverage, detail.now, "Coverage by resource", "cov-cap", foot="Not on this version (404): this version has no such resource. No permission (403): the last good data is kept and shown as stale." if detail.polled else "", full=true) }}
       </div>
       {% else %}
       <div class="card">{{ state("empty", "This push source declares no resources yet.", "An admin declares them in the edit form.", inline=true) }}</div>
@@ -178,8 +179,8 @@
       <form method="post" action="/sources/{{ view.id }}/delete" class="stack">
         <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
         <div class="field">
-          <label for="confirm-name">Source name</label>
-          <input class="input" id="confirm-name" name="confirm" autocomplete="off" required placeholder="{{ view.name }}"{% if delete_error %} aria-invalid="true" aria-describedby="confirm-name-error" autofocus{% endif %}>
+          <label for="confirm-name">Type {{ view.name }} to confirm</label>
+          <input class="input" id="confirm-name" name="confirm" autocomplete="off" required{% if delete_error %} aria-invalid="true" aria-describedby="confirm-name-error" autofocus{% endif %}>
           {% if delete_error %}<span class="error" id="confirm-name-error">{{ delete_error }}</span>{% endif %}
         </div>
         <div class="form-row"><button class="btn btn--danger" type="submit">Delete source</button></div>
