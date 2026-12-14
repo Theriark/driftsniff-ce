@@ -1099,8 +1099,8 @@ def test_the_search_labels_begin_with_their_visible_placeholder() -> None:
 
 
 def test_the_bar_list_links_carry_no_title_that_repeats_their_text() -> None:
-    # found by the code review of this change's own family: a title equal to the link text is
-    # read twice by some screen readers and its hover tooltip says nothing new
+    # a title equal to the link text is read twice by some screen readers, and its hover
+    # tooltip says nothing new
     bars = component("charts.html", "bar_list")
     rows = [
         {"label": "Branch office gateway", "href": "/sources/1", "count": 3, "width_class": "w-10"}

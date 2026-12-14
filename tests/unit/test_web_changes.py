@@ -500,10 +500,6 @@ def test_the_empty_list_sends_to_the_sources_and_a_filter_that_matches_nothing_s
     assert '<section class="card card--flush" aria-labelledby="changes-list-h">' in nothing_html
     assert '<h2 id="changes-list-h" class="visually-hidden">The change list</h2>' in nothing_html
     assert 'id="changes-cap"' not in nothing_html
-    # with no row the caption id is gone, so the section is named by its own hidden heading
-    assert '<section class="card card--flush" aria-labelledby="changes-list-h">' in nothing_html
-    assert '<h2 id="changes-list-h" class="visually-hidden">The change list</h2>' in nothing_html
-    assert 'id="changes-cap"' not in nothing_html
 
 
 def test_the_list_filters_sorts_and_pages(world: World) -> None:
