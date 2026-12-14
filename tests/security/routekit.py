@@ -110,7 +110,7 @@ ROUTE_TABLE: dict[tuple[str, str], Access] = {
     ("POST", "/api/v1/push/{source_id}"): Access.PUSH_KEY,
 }
 
-# The routes the change pages were planned with before the frontend slice added them.
+# The routes the change pages were planned with before the pages added them.
 # Every row is a route now and sits in ROUTE_TABLE above with the same access;
 # ``test_planned_routes.py`` keeps the two in step so the design's role rules stay visible.
 PLANNED_ROUTES: dict[tuple[str, str], Access] = {

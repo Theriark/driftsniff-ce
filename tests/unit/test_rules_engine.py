@@ -219,7 +219,7 @@ def moved(
     return make(resource, "moved", path, detail=detail)
 
 
-# ---- the acceptance checks -------------------------------------------------------------------
+# ---- the expected behaviour -------------------------------------------------------------------
 
 
 def test_removing_a_firewall_rule_is_critical(engine: RuleEngine) -> None:

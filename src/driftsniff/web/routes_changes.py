@@ -1,4 +1,4 @@
-"""The change pages (frontend slice): the list, the detail and the three actions.
+"""The change pages: the list, the detail and the three actions.
 
 Roles: a viewer reads the change list and the change detail; an operator also
 acknowledges, writes notes, mutes a path and removes a mute. The role check is a dependency of

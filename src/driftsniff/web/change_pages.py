@@ -1,4 +1,4 @@
-"""The words and the small reads of the change pages (frontend slice).
+"""The words and the small reads of the change pages.
 
 The queries and the actions are ``driftsniff.changes``. This module adds what the
 pages need on top of them, all written for this product (nothing ported): the readable

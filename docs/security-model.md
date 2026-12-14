@@ -105,7 +105,7 @@ Collector rebinding is closed for UniFi and Xen Orchestra.
 |---|---|
 | Non-root uid 10001, read-only root, `cap_drop` ALL, no-new-privileges, memory limit, port on 127.0.0.1 | `scripts/container-smoke.sh` (CI Container smoke); compose validated in Build image |
 | No credential-like ARG or ENV | `test_check_dockerfile_credentials.py::test_shipped_dockerfile_has_no_credential_names` |
-| Access log and server header off; data directory 0700 | `cli.py`; no test found (gap G8) |
+| Access log and server header off; data directory 0700 | `cli.py`; no test found |
 
 #### Supply chain
 
@@ -113,7 +113,7 @@ Collector rebinding is closed for UniFi and Xen Orchestra.
 |---|---|
 | Hash-locked requirements, `--require-hashes`, no index | `test_check_lock_hashes.py`; Dockerfile |
 | pip-audit; Trivy HIGH/CRITICAL with a fix; licence allow list | CI Dependency audit, Image scan, Licences (`test_check_licenses.py`) |
-| gitleaks on files and pull request commits | CI Secret scan (gap G4) |
+| gitleaks on files and pull request commits | CI Secret scan |
 | Actions pinned by SHA; SBOM; one image built, scanned, smoked, then pushed | CI Build image, SBOM; `.github/workflows/ci.yml`, `docs/ci-cd.md` |
 
 #### Backups and data handling

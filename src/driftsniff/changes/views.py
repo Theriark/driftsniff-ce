@@ -1,7 +1,7 @@
-"""What the change list and the change detail hand to the interface (backend slice).
+"""What the change list and the change detail hand to the interface.
 
 These are plain frozen dataclasses. The route that renders them and the templates belong to the
-frontend slice; this module fixes the data contract between the two.
+interface; this module fixes the data contract between the two.
 
 The escaping contract
 ---------------------

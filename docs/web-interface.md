@@ -316,7 +316,7 @@ and the route table rows in `tests/security/routekit.py`.
 
 The services (queries, acknowledge, notes, mutes, their audit events and the escaping contract)
 are the service layer, described in
-[changes-service.md](changes-service.md). This slice adds the routes
+[changes-service.md](changes-service.md). This part adds the routes
 (`src/driftsniff/web/routes_changes.py`), the words and the small reads of the pages
 (`src/driftsniff/web/change_pages.py`: field labels, item summaries, move text, the marked
 difference, filter options, links and pager), the templates (`templates/changes/list.html`,

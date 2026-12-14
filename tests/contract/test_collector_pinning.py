@@ -1,4 +1,4 @@
-"""The collectors connect to the address they checked, not to the name (gap G1, DNS rebinding).
+"""The collectors connect to the address they checked, not to the name (DNS rebinding).
 
 ``probe()`` resolves the host name once, checks every answer and pins the first one. The host names
 below (``rebind.invalid``) do not exist in DNS: a request that succeeds can only have gone to the

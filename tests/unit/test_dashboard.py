@@ -546,7 +546,7 @@ def _column_tracks(rules: dict[str, list[str]], selector: str) -> list[str]:
 
 
 def test_the_dashboard_grids_cannot_widen_the_page() -> None:
-    """G1: every track of the dashboard grids is minmax(0, ...), at every width, so a wide child
+    """Every track of the dashboard grids is minmax(0, ...), at every width, so a wide child
     (the trend chart, a long stat value) scrolls or wraps inside its card instead of making the
     page scroll sideways."""
     rules = _css_rules()
@@ -1013,7 +1013,7 @@ def test_the_activity_timeline_is_newest_first_without_bodies_or_noise(
 def test_the_activity_names_every_target_and_lists_an_acknowledgement_once(
     store: Database, service: DashboardService, seeded: dict[str, int]
 ) -> None:
-    """G3: the audit rows of an acknowledgement and a note repeat their own entries and are left
+    """The audit rows of an acknowledgement and a note repeat their own entries and are left
     out; a mute names its resource type; no entry shows a raw ``kind:id`` target."""
     high, critical = seeded["high"], seeded["critical"]
     add_audit(store, at(days=-2), "ada", "change.acknowledged", f"event:{high}")
@@ -1080,7 +1080,7 @@ def test_a_never_checked_push_source_asks_for_its_first_push(
 def test_an_empty_attention_list_says_why_without_contradicting_the_card(
     store: Database, service: DashboardService
 ) -> None:
-    """G2: one healthy source and one disabled one: nothing waits, but the card counts the
+    """One healthy source and one disabled one: nothing waits, but the card counts the
     disabled source, so the list never says that every source is healthy."""
     with store.write() as connection:
         connection.execute(
@@ -1259,7 +1259,7 @@ def test_the_dashboard_page_shows_eight_activity_rows_and_a_disclosure_of_the_re
     # the readable labels link to their pages, and no raw target is printed
     assert f'<a href="/changes/{seeded["critical"]}">change {seeded["critical"]}</a>' in page
     assert not re.search(r"\b(event|mute|source):\d", text)
-    # G2: the never-checked source has its row and the card counts the disabled one
+    # The never-checked source has its row and the card counts the disabled one
     assert f"{HOSTILE_NAME}: no check yet" in text
     assert "1 disabled, 1 failing, 1 no check yet" in text
 

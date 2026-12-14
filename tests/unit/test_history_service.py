@@ -1,11 +1,11 @@
-"""The snapshot history and the current configuration (backend slice).
+"""The snapshot history and the current configuration.
 
 The tests drive the services against a migrated database. Snapshots are stored through the real
 ``store_if_changed`` (and the object bookkeeping a run does), so the manifests and states are the
 ones the product writes. Everything is synthetic; text that must never come back starts with
 CANARY-.
 
-The two acceptance checks of the design have a test each:
+Two checks have a test each:
 
 1. the view equals ``resolve_current_state`` for the fixture:
    ``test_the_view_equals_resolve_current_state``;

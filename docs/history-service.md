@@ -3,8 +3,8 @@
 This page is for people who build the History and Configuration pages or
 call the services from somewhere else. The code is `src/driftsniff/history/` and
 `src/driftsniff/web/routes_history.py`. The service layer holds the queries, the role checks and
-the data contract; the templates, the stylesheet and the navigation entries belong to the interface
-slice.
+the data contract; the templates, the stylesheet and the navigation entries belong to the
+interface.
 
 | Module | What it holds |
 |---|---|

@@ -1,8 +1,8 @@
-"""The change list, the change detail, and acknowledge, note and mute (backend slice).
+"""The change list, the change detail, and acknowledge, note and mute.
 
 The tests drive the services against a migrated database. Changes are written straight into the
 tables, the way the run pipeline writes them. Text that must never come back starts with CANARY-.
-The three acceptance checks of the task have a test each: markup in notes, names and enrichments
+Three checks have a test each: markup in notes, names and enrichments
 comes back as plain text and prints escaped (``test_every_text_is_plain_text_and_prints_escaped``),
 every item shows a rule id and a rationale (``test_every_item_shows_a_rule_id_and_a_rationale``),
 and acknowledging twice keeps both rows (``test_acknowledging_twice_keeps_both_rows``).

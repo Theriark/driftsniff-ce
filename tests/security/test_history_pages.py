@@ -1,4 +1,4 @@
-"""The History and Configuration pages through the real application (frontend slice).
+"""The History and Configuration pages through the real application.
 
 The JSON answers and their status codes are tested in ``test_history_routes.py``; these tests
 ask the same routes for pages, the way a browser does, and check what a person sees: the baseline

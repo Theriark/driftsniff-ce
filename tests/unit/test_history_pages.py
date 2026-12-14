@@ -1,7 +1,7 @@
-"""The History and Configuration pages (frontend slice): the words, the links and the
+"""The History and Configuration pages: the words, the links and the
 templates rendered in every state with fixture views.
 
-Acceptance checks, each with its test:
+The checks, each with its test:
 
 1. a baseline marker is visible in the history:
    ``test_the_ledger_marks_a_baseline_and_the_current_reading_in_words`` (and, through the
