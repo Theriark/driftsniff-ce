@@ -20,6 +20,7 @@ Three things live here:
   server still logs it.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 from urllib.parse import quote
@@ -30,7 +31,7 @@ from fastapi.exception_handlers import (
     request_validation_exception_handler,
 )
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 
@@ -68,8 +69,8 @@ STATUS_PAGES: Final = {
         "The page could not be built. Nothing was changed by opening it. Try again in a moment.",
     ),
     503: (
-        "This part is being restarted",
-        "It will be back in a moment. Try again shortly.",
+        "This part is not available",
+        "This installation was started without it, so the page cannot be shown.",
     ),
 }
 
@@ -219,11 +220,26 @@ def sign_in_target(path: str, *, admin_exists: bool, method: str = "GET") -> str
     return f"{LOGIN_PATH}?next={quote(local, safe='/?=')}"
 
 
-def status_page(request: Request, principal: Principal | None, status: int) -> HTMLResponse:
-    """The designed page of a status in ``STATUS_PAGES`` (403, 404, 405, 500, 503)."""
+def status_page(
+    request: Request,
+    principal: Principal | None,
+    status: int,
+    headers: Mapping[str, str] | None = None,
+) -> HTMLResponse:
+    """The designed page of a status in ``STATUS_PAGES`` (403, 404, 405, 500, 503).
+
+    ``headers`` are the headers the refusal carries (``Allow`` on a 405, ``Retry-After`` on a
+    503); the page keeps them, because a page instead of the JSON answer changes the body only.
+    """
     title, text = STATUS_PAGES[status]
     shell = shell_for(request, principal, title)
-    return page("status.html", shell, status=status, error=PageError(title, text))
+    return page(
+        "status.html",
+        shell,
+        status=status,
+        headers=dict(headers) if headers else None,
+        error=PageError(title, text),
+    )
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -251,8 +267,9 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
 
     Registered for ``HTTPException``. 401 sends the browser to sign in (or to the setup page
     while no admin exists); any status with a page in ``STATUS_PAGES`` (403, 404, 405, 500 and
-    503) renders it with the shell of whoever is signed in. Every other status, every API path
-    and every non-browser client get FastAPI's own answer, unchanged.
+    503) renders it with the shell of whoever is signed in and keeps the headers of the refusal
+    (``Allow`` on a 405). Every other status, every API path and every non-browser client get
+    FastAPI's own answer, unchanged.
     """
     if not isinstance(exc, StarletteHTTPException):
         raise exc
@@ -271,16 +288,17 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
                 principal = await run_in_threadpool(
                     auth.authenticate, request.cookies.get(SESSION_COOKIE)
                 )
-            return status_page(request, principal, exc.status_code)
+            return status_page(request, principal, exc.status_code, exc.headers)
     return await http_exception_handler(request, exc)
 
 
 async def handle_unhandled_error(request: Request, exc: Exception) -> Response:
-    """A browser that meets an unhandled error gets the designed 500 page; others keep the raw one.
+    """An unhandled error: the designed 500 page for a browser, a plain-text 500 otherwise.
 
-    Registered for ``Exception``. The page is sent and the error is raised again afterwards, so
-    the server still logs the traceback. An API path and every non-browser client keep the
-    plain answer, unchanged.
+    Registered for ``Exception``. Starlette raises the error again after this handler answers,
+    so the server still logs the traceback. An API path and every non-browser client get the
+    plain text "Internal Server Error", so the application owns the answer instead of leaving
+    it to the server's fallback (no body, no content type).
     """
     if wants_html(request) and is_page_path(request.url.path):
         principal = None
@@ -302,4 +320,4 @@ async def handle_unhandled_error(request: Request, exc: Exception) -> Response:
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
         return response
-    raise exc
+    return PlainTextResponse("Internal Server Error", status_code=500)

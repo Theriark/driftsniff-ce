@@ -78,7 +78,7 @@ class NoteView(BaseModel):
 
 
 class EnrichmentView(BaseModel):
-    """An enrichment an external program appended; not verified by the product."""
+    """An enrichment an external program appended; not checked by driftsniff."""
 
     id: int
     provider_label: str

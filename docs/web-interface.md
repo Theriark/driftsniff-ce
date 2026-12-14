@@ -145,13 +145,14 @@ request without it (the test client, curl, scripts, the API) keeps the JSON answ
 **Status pages.** The application's `HTTPException` handler (`handle_http_exception`) turns,
 for a browser and outside `/api/v1`, a 401 into the sign-in redirect above and a 403, 404, 405,
 500 or 503 into its page in `STATUS_PAGES` ("Your role does not allow this", "Page not found",
-"This address cannot be opened", "Something went wrong on the server", "This part is being
-restarted"), each with the shell of whoever is signed in and one action back to the start. The
-`Exception` handler (`handle_unhandled_error`) gives a browser the same 500 page for an
-unhandled error; the error is raised again afterwards, so the server still logs it. Every other
-status, every API path and every non-browser client get FastAPI's own JSON answer. The refusals
-the hardening middleware writes itself (wrong origin, missing CSRF value, oversized body) stay
-JSON.
+"This address cannot be opened", "Something went wrong on the server", "This part is not
+available"), each with the shell of whoever is signed in, one action back to the start and the
+headers of the refusal (`Allow` on a 405). The `Exception` handler (`handle_unhandled_error`)
+gives a browser the same 500 page for an unhandled error and every other client the plain text
+"Internal Server Error"; Starlette raises the error again afterwards, so the server still logs
+it. Every other status, and every `HTTPException` on an API path or for a non-browser client,
+gets FastAPI's own JSON answer. The refusals the hardening middleware writes itself (wrong
+origin, missing CSRF value, oversized body) stay JSON.
 
 **Composition.** Both pre-session pages are the designed empty state as a screen: the ferret
 mark on the guide's light rounded tile (`.mark-tile`, also added to the `empty_state` macro so
