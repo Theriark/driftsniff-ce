@@ -3,7 +3,8 @@
 
 Subcommands: deploy, assert-image, show-image (read only), health. Secrets come from the
 environment only (DOKPLOY_URL, DOKPLOY_API_KEY, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET)
-and are never printed.
+and are never printed. The Dokploy application id is used only in API calls: log lines, errors
+and job-summary text name the application by --application-label (e.g. "the Stage application").
 """
 
 from __future__ import annotations
@@ -43,13 +44,46 @@ READ_RETRYABLE_HTTP_CODES = RETRYABLE_HTTP_CODES | frozenset({401})
 POST_HEALTH_READ_ATTEMPTS = 7
 POST_HEALTH_READ_BACKOFF_SECONDS = (3, 10, 20, 30, 30, 30)
 
+DEFAULT_APPLICATION_LABEL = "the application"
+
+# An API error body is echoed into the public log, so anything that looks like a URL, an IPv4
+# address or a dotted host name in it is replaced with <host>.
+HOST_RE = re.compile(
+    r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>]+"
+    r"|\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b"
+    r"|\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b(?::\d+)?",
+    re.IGNORECASE,
+)
+
+
+# Exact strings that must never reach the log, each with its replacement. main() registers the
+# application id (-> its label) and the health host; the deploy API host is always included.
+_REDACTIONS: dict[str, str] = {}
+
 
 class DokployError(RuntimeError):
     pass
 
 
+def redact(value: str, replacement: str) -> None:
+    if value.strip():
+        _REDACTIONS[value.strip()] = replacement
+
+
+def sanitize(text: str) -> str:
+    """Single choke point for printed text: replace every registered id and known host."""
+    redactions = dict(_REDACTIONS)
+    host = urllib.parse.urlsplit(os.environ.get("DOKPLOY_URL", "").strip()).hostname
+    if host:
+        redactions.setdefault(host, "<host>")
+    for value, replacement in redactions.items():
+        text = re.sub(re.escape(value), lambda _match, r=replacement: r, text, flags=re.IGNORECASE)
+    return text
+
+
 def emit(message: str, *, error: bool = False) -> None:
-    """Print one line and flush so stdout and stderr lines reach the log in true order."""
+    """Print one sanitized line and flush so stdout and stderr lines reach the log in true order."""
+    message = sanitize(message)
     if error:
         sys.stdout.flush()
         print(message, file=sys.stderr, flush=True)
@@ -64,6 +98,13 @@ def required_env(name: str) -> str:
     return value
 
 
+def mask(text: str, application_id: str, label: str) -> str:
+    """Name the application by its label and hide every host in API error text."""
+    if application_id:
+        text = text.replace(application_id, label)
+    return HOST_RE.sub("<host>", sanitize(text))
+
+
 def request_json(
     method: str,
     path: str,
@@ -73,6 +114,7 @@ def request_json(
     timeout: int = 30,
     attempts: int = 1,
     backoff: tuple[int, ...] = UPDATE_BACKOFF_SECONDS,
+    label: str = DEFAULT_APPLICATION_LABEL,
 ) -> Any:
     url = f"{required_env('DOKPLOY_URL').rstrip('/')}/api/{path.lstrip('/')}"
     if query:
@@ -88,6 +130,7 @@ def request_json(
     if payload is not None:
         data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    application_id = str((payload or query or {}).get("applicationId") or "")
     retryable_codes = READ_RETRYABLE_HTTP_CODES if method == "GET" else RETRYABLE_HTTP_CODES
     body = ""
     for attempt in range(1, attempts + 1):
@@ -97,14 +140,16 @@ def request_json(
                 body = response.read().decode("utf-8", errors="replace")
             break
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            detail = mask(exc.read().decode("utf-8", errors="replace")[:500], application_id, label)
             error = DokployError(
-                f"Dokploy API {method} {path} failed with HTTP {exc.code}: {detail}"
+                f"The deploy API {method} {path} failed with HTTP {exc.code}: {detail}"
             )
             retryable = exc.code in retryable_codes
             cause: Exception = exc
         except (TimeoutError, urllib.error.URLError) as exc:
-            error = DokployError(f"Dokploy API {method} {path} failed: {exc}")
+            error = DokployError(
+                f"The deploy API {method} {path} failed: {mask(str(exc), application_id, label)}"
+            )
             retryable = True
             cause = exc
         if not retryable or attempt >= attempts:
@@ -161,6 +206,7 @@ def validate_commit(commit: str) -> None:
 def current_image(
     application_id: str,
     *,
+    label: str = DEFAULT_APPLICATION_LABEL,
     allow_missing: bool = False,
     attempts: int = READ_ATTEMPTS,
     backoff: tuple[int, ...] = READ_BACKOFF_SECONDS,
@@ -178,18 +224,23 @@ def current_image(
         query={"applicationId": application_id},
         attempts=attempts,
         backoff=backoff,
+        label=label,
     )
     image = find_key(response, "dockerImage")
     if isinstance(image, str) and image.strip():
         return image.strip()
     if allow_missing and (image is None or isinstance(image, str)):
         return ""
-    raise DokployError(f"Could not read dockerImage for Dokploy application {application_id}")
+    raise DokployError(f"Could not read dockerImage for {label}")
 
 
 def wait_health(url: str, timeout_seconds: int, expected_commit: str) -> None:
-    """Require two consecutive HTTP 200 answers with status ok and the exact commit."""
+    """Require two consecutive HTTP 200 answers with status ok and the exact commit.
+
+    The host is never printed: the repository is public, so the log names the health endpoint only.
+    """
     validate_commit(expected_commit)
+    host = urllib.parse.urlsplit(url).hostname or ""
     deadline = time.monotonic() + timeout_seconds
     last = "health endpoint did not respond"
     matches = 0
@@ -212,29 +263,30 @@ def wait_health(url: str, timeout_seconds: int, expected_commit: str) -> None:
             else:
                 matches += 1
                 if matches >= 2:
-                    emit(f"PASS: {url} healthy on commit {observed} (two consecutive answers)")
+                    emit(
+                        f"PASS: health endpoint healthy on commit {observed} (two consecutive answers)"
+                    )
                     return
                 last = "first matching answer; confirming"
         except (urllib.error.URLError, json.JSONDecodeError, TimeoutError, AttributeError) as exc:
             matches = 0
-            last = str(exc)
-        emit(f"WAIT: {url} {last}")
+            last = str(exc).replace(host, "<host>") if host else str(exc)
+        emit(f"WAIT: health endpoint: {last}")
         time.sleep(5)
-    raise DokployError(
-        f"Health check timed out for {url} (expected commit {expected_commit}): {last}"
-    )
+    raise DokployError(f"Health check timed out (expected commit {expected_commit}): {last}")
 
 
 def deploy(args: argparse.Namespace) -> None:
     validate_image(args.image)
     # A freshly prepared application has no image yet: that is a first deploy, never a no-op.
-    previous = current_image(args.application_id, allow_missing=True)
+    label = args.application_label
+    previous = current_image(args.application_id, label=label, allow_missing=True)
     write_output("previous_image", previous)
     write_output("deployed_image", args.image)
     if not previous:
-        emit(f"No previous image for {args.application_id}; first deployment")
+        emit(f"No previous image for {label}; first deployment")
     if previous == args.image and args.noop_ok:
-        emit(f"No image change required for {args.application_id}")
+        emit(f"No image change required for {label}")
     else:
         request_json(
             "POST",
@@ -242,6 +294,7 @@ def deploy(args: argparse.Namespace) -> None:
             payload={"applicationId": args.application_id, "dockerImage": args.image},
             timeout=UPDATE_TIMEOUT_SECONDS,
             attempts=UPDATE_ATTEMPTS,
+            label=label,
         )
         # Not retried: a repeated deploy request could queue a second deployment.
         request_json(
@@ -252,39 +305,39 @@ def deploy(args: argparse.Namespace) -> None:
                 "title": args.title,
                 "description": args.description,
             },
+            label=label,
         )
-        emit(f"Deployment requested for {args.application_id}: {args.image}")
+        emit(f"Deployment requested for {label}: {args.image}")
     wait_health(args.health_url, args.timeout, args.expected_commit)
     # The deployment is already live and healthy here; the re-read is side-effect free, so it
     # uses the longer post-health budget and still fails closed if it never succeeds.
     observed = current_image(
         args.application_id,
+        label=label,
         attempts=POST_HEALTH_READ_ATTEMPTS,
         backoff=POST_HEALTH_READ_BACKOFF_SECONDS,
     )
     if observed != args.image:
-        raise DokployError(
-            f"Dokploy application {args.application_id} reports {observed}, expected {args.image}"
-        )
-    emit(f"PASS: Dokploy application image is exactly {observed}")
+        raise DokployError(f"The deployment reports {observed} for {label}, expected {args.image}")
+    emit(f"PASS: {label} image is exactly {observed}")
 
 
 def assert_image(args: argparse.Namespace) -> None:
     validate_image(args.image)
-    observed = current_image(args.application_id)
+    label = args.application_label
+    observed = current_image(args.application_id, label=label)
     if observed != args.image:
-        raise DokployError(
-            f"Application {args.application_id} runs {observed}, expected {args.image}"
-        )
-    emit(f"PASS: {args.application_id} runs {observed}")
+        raise DokployError(f"{label} runs {observed}, expected {args.image}")
+    emit(f"PASS: {label} runs {observed}")
 
 
 def show_image(args: argparse.Namespace) -> None:
     """Read only: print the immutable image the application runs and write it as output image."""
-    observed = current_image(args.application_id)
+    label = args.application_label
+    observed = current_image(args.application_id, label=label)
     validate_image(observed)
     write_output("image", observed)
-    emit(f"{args.application_id} runs {observed}")
+    emit(f"{label} runs {observed}")
 
 
 def health(args: argparse.Namespace) -> None:
@@ -297,6 +350,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("deploy")
     p.add_argument("--application-id", required=True)
+    p.add_argument("--application-label", default=DEFAULT_APPLICATION_LABEL)
     p.add_argument("--image", required=True)
     p.add_argument("--health-url", required=True)
     p.add_argument("--expected-commit", required=True)
@@ -308,11 +362,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("assert-image")
     p.add_argument("--application-id", required=True)
+    p.add_argument("--application-label", default=DEFAULT_APPLICATION_LABEL)
     p.add_argument("--image", required=True)
     p.set_defaults(func=assert_image)
 
     p = sub.add_parser("show-image")
     p.add_argument("--application-id", required=True)
+    p.add_argument("--application-label", default=DEFAULT_APPLICATION_LABEL)
     p.set_defaults(func=show_image)
 
     p = sub.add_parser("health")
@@ -326,6 +382,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     try:
         args = build_parser().parse_args()
+        if getattr(args, "application_id", ""):
+            redact(args.application_id, args.application_label)
+        if getattr(args, "health_url", ""):
+            redact(urllib.parse.urlsplit(args.health_url).hostname or "", "<host>")
         args.func(args)
         return 0
     except DokployError as exc:

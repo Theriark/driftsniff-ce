@@ -86,12 +86,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}"
+          python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application"
           python3 .github/scripts/dokploy_release.py health \
             --health-url "https://${STAGE_HOST}/healthz" \
             --expected-commit "${STAGE_SHA}" \
             --timeout 120
-          echo "- Check: https://${STAGE_HOST}/healthz is ok and reports the stage branch head" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Check: Stage /healthz is ok and reports the stage branch head" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4

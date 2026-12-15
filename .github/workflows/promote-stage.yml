@@ -105,7 +105,7 @@ jobs:
           }
           [[ "${GITHUB_REF}" == "refs/heads/development" ]] || fail "Stage promotion runs from development; received ${GITHUB_REF}"
           [[ -n "${DEVELOPMENT_HOST}" ]] || fail "the repository variable DEVELOPMENT_HOST is missing"
-          health="$(curl -fsS --max-time 20 "https://${DEVELOPMENT_HOST}/healthz")" || fail "https://${DEVELOPMENT_HOST}/healthz did not answer"
+          health="$(curl --fail --silent --max-time 20 "https://${DEVELOPMENT_HOST}/healthz")" || fail "Development /healthz did not answer"
           commit="$(jq -r 'select(.status == "ok") | .commit // empty' <<< "${health}")"
           [[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || fail "Development /healthz is not ok with a full commit: ${health}"
           git cat-file -e "${commit}^{commit}" || fail "${commit} does not exist in this repository"
@@ -278,9 +278,11 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py assert-image \
             --application-id "${DOKPLOY_DEVELOPMENT_APPLICATION_ID}" \
+            --application-label "the Development application" \
             --image "${IMAGE_REF}"
           python3 .github/scripts/dokploy_release.py show-image \
-            --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" | tee "${RUNNER_TEMP}/stage-image.txt"
+            --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" | tee "${RUNNER_TEMP}/stage-image.txt"
           {
             echo "- Check: the Development app runs \`${IMAGE_REF}\`"
             echo "- Stage app before: $(cat "${RUNNER_TEMP}/stage-image.txt")"
@@ -327,6 +329,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \
             --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" \
             --image "${IMAGE_REF}" \
             --health-url "https://${STAGE_HOST}/healthz" \
             --expected-commit "${SOURCE_COMMIT}" \
@@ -366,6 +369,5 @@ jobs:
             echo "- Source commit: \`${SOURCE_COMMIT}\`"
             echo "- Immutable image: \`${IMAGE_REF}\`"
             echo "- CI push run: \`${CI_RUN_ID}\`"
-            echo "- Stage URL: https://${STAGE_HOST}/"
             echo "- Rebuild performed: no; branch moved: none (a maintainer moves stage)"
           } >> "${GITHUB_STEP_SUMMARY}"
