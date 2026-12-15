@@ -57,6 +57,19 @@ tool. The key volume is not part of this backup. Details: [retention-and-backup.
 4. Start the application: `docker compose start driftsniff`. It migrates an older database at
    start.
 
+## An admin who is disabled
+
+The last enabled admin cannot be disabled on the Settings page. If an installation still ends up
+with every admin disabled (for example after a database edit), `create-admin-code` and the setup
+page do not create a new admin, because a disabled admin still counts. Enable the user again in
+the database (the user name, in lower case, in place of `<user name>`: user names are stored in
+lower case); the command prints 1 when it found the user. This edit writes no audit event, so
+note it in your own records:
+
+```
+docker compose exec driftsniff python -c "import sqlite3, sys; db = sqlite3.connect('/data/driftsniff.db'); print(db.execute('UPDATE users SET disabled = 0 WHERE username = ?', (sys.argv[1],)).rowcount); db.commit()" <user name>
+```
+
 ## Retention
 
 Each night at 03:30 UTC driftsniff deletes changes older than the retention window (365 days by

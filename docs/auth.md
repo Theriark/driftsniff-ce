@@ -23,7 +23,7 @@ application built without the sign-in service gives **503**.
   is replaced by one with the current settings at the next successful sign-in.
 - 12 to 256 characters, counted as characters, and not the user name (in any case). There is no
   other composition rule. One check (`check_password_policy`) holds for the first setup, Settings
-  › Users, the Account page and the Development seed.
+  › Users, the Account page and the accounts of a test installation.
 - User names are 3 to 64 characters of letters, digits and `. _ @ + -`, start with a letter or a
   digit, and are stored in lower case.
 
