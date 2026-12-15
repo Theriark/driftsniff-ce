@@ -203,6 +203,3 @@ checks that nothing under `/history` or `/configuration` writes.
 - Comparing two snapshots side by side. An older reading can be opened (`?snapshot=`), but not
   set against another one.
 - Pagination of a search past 5,000 objects of one resource (reported through `search_truncated`).
-
-Rollback: the change adds modules, four read-only routes and one optional `create_app` argument;
-redeploying the previous approved digest removes them.

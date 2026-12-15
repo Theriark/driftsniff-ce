@@ -3,7 +3,7 @@ name: Promote - Production
 # Promotes the immutable image that Stage already runs to Production; never rebuilds.
 # NOT enabled: the first job (guard) fails the run before any deploy step unless the repository
 # variable PROMOTE_PRODUCTION_ENABLED is exactly 'true'. It stays unset until a production
-# promotion is separately authorised by the founders. The Production application id and host
+# promotion is authorised separately by a maintainer. The Production application id and host
 # come from the variables DOKPLOY_PRODUCTION_APPLICATION_ID and PRODUCTION_HOST of the
 # production environment; the run fails if either is missing.
 # Rollback is this workflow run again with an earlier approved source_sha and its digest.
@@ -210,7 +210,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## driftsniff-ce Production promotion completed"
+            echo "## driftsniff CE Production promotion completed"
             echo
             echo "- Source commit: \`${SOURCE_SHA}\`"
             echo "- Immutable image: \`${IMAGE_REF}\`"

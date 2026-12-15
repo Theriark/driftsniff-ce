@@ -846,7 +846,7 @@ jobs:
             echo "tag=${tag}"
           } >> "${GITHUB_OUTPUT}"
           {
-            echo "## driftsniff-ce Development image"
+            echo "## driftsniff CE Development image"
             echo
             echo "- Source commit: \`${SOURCE_SHA}\`"
             echo "- Tag: \`${IMAGE}:${tag}\` (${mode})"
@@ -887,12 +887,12 @@ jobs:
           TAG: ${{ steps.publish.outputs.tag }}
         run: |
           {
-            echo "## driftsniff-ce Development deployed"
+            echo "## driftsniff CE Development deployed"
             echo
             echo "- Source commit: \`${SOURCE_SHA}\`"
             echo "- Promotion tag: \`${IMAGE}:${TAG}\`"
             echo "- Immutable image: \`${IMAGE}@${DIGEST}\`"
-            echo "- Runtime verified: Dokploy image equals digest; https://${DEVELOPMENT_HOST}/healthz reports the commit"
+            echo "- Runtime verified: the deployed image equals the digest; https://${DEVELOPMENT_HOST}/healthz reports the commit"
           } >> "${GITHUB_STEP_SUMMARY}"
 
   nightly-properties:
