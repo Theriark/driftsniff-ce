@@ -52,8 +52,6 @@ jobs:
       DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-      DOKPLOY_STAGE_APPLICATION_ID: ${{ vars.DOKPLOY_STAGE_APPLICATION_ID }}
-      STAGE_HOST: ${{ vars.STAGE_HOST }}
 
     steps:
       - name: Checkout pipeline code with history and tags
@@ -63,6 +61,9 @@ jobs:
 
       - name: Read the stage branch head
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           fail() {
@@ -84,6 +85,9 @@ jobs:
       - name: Read the image the Stage app runs and its health
         id: stage
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \

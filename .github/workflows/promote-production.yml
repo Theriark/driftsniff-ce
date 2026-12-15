@@ -4,8 +4,9 @@ name: Promote - Production
 # NOT enabled: the first job (guard) fails the run before any deploy step unless the repository
 # variable PROMOTE_PRODUCTION_ENABLED is exactly 'true'. It stays unset until a production
 # promotion is authorised separately by a maintainer. The Production application id and host
-# come from the variables DOKPLOY_PRODUCTION_APPLICATION_ID and PRODUCTION_HOST of the
-# production environment; the run fails if either is missing.
+# come from the secrets DOKPLOY_PRODUCTION_APPLICATION_ID and PRODUCTION_HOST (secrets, so the
+# public run log masks them), passed only to the steps that use them; the run fails if either is
+# missing.
 # Rollback is this workflow run again with an earlier approved source_sha and its digest.
 
 on:
@@ -70,10 +71,6 @@ jobs:
       DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-      DOKPLOY_STAGE_APPLICATION_ID: ${{ vars.DOKPLOY_STAGE_APPLICATION_ID }}
-      STAGE_HOST: ${{ vars.STAGE_HOST }}
-      DOKPLOY_PRODUCTION_APPLICATION_ID: ${{ vars.DOKPLOY_PRODUCTION_APPLICATION_ID }}
-      PRODUCTION_HOST: ${{ vars.PRODUCTION_HOST }}
 
     steps:
       - name: Checkout pipeline code
@@ -83,6 +80,11 @@ jobs:
 
       - name: Validate promotion source and target
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
+          DOKPLOY_PRODUCTION_APPLICATION_ID: ${{ secrets.DOKPLOY_PRODUCTION_APPLICATION_ID }}
+          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
         run: |
           set -euo pipefail
           [[ "${SOURCE_SHA}" =~ ^[0-9a-f]{40}$ ]] || {
@@ -163,6 +165,9 @@ jobs:
       - name: Confirm Stage runs this exact image
         if: ${{ env.MODE == 'promotion' }}
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py assert-image \
@@ -175,6 +180,9 @@ jobs:
 
       - name: Deploy exact digest to Production and verify runtime
         shell: bash
+        env:
+          DOKPLOY_PRODUCTION_APPLICATION_ID: ${{ secrets.DOKPLOY_PRODUCTION_APPLICATION_ID }}
+          PRODUCTION_HOST: ${{ secrets.PRODUCTION_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \
