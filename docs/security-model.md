@@ -4,11 +4,11 @@ Threat model of driftsniff CE 27.0.0. Each control names the test that proves it
 
 ## What is sensitive
 
-Stored configuration is sensitive even when secret values are redacted. Redaction replaces secret-class values and scanner hits with keyed fingerprints, but everything else in a controller configuration is stored as it was: firewall rules, network and VLAN layout, host and user names, addresses, free text. That history is a map of the network and helps an attacker without a single credential. The scanner only catches secret shapes; a plain value in a free-text field is stored as it is (`test_a_plain_canary_in_a_configuration_text_field_is_not_redacted` documents this). Treat the data volume, every backup of it, the history pages and the API as confidential. The key volume (master key) is needed to read credentials and verify fingerprints; keep it apart from the data volume and from backups.
+Stored configuration is sensitive even when secret values are redacted. Redaction replaces secret-class values and scanner hits with keyed fingerprints, but everything else in the configuration of a system is stored as it was: firewall rules, network and VLAN layout, host and user names, addresses, free text. That history is a map of the network and helps an attacker without a single credential. The scanner only catches secret shapes; a plain value in a free-text field is stored as it is (`test_a_plain_canary_in_a_configuration_text_field_is_not_redacted` documents this). Treat the data volume, every backup of it, the history pages and the API as confidential. The key volume (master key) is needed to read credentials and verify fingerprints; keep it apart from the data volume and from backups.
 
 Assets: source credentials (encrypted), push keys and API tokens (hashed), password hashes, sessions (hashed cookie), master key, configuration history.
 
-Actors: anonymous client; signed-in viewer, operator or admin; API token or push key holder; malicious or compromised monitored controller; page in another origin acting through a signed-in browser; whoever can read a backup or the data volume.
+Actors: anonymous client; signed-in viewer, operator or admin; API token or push key holder; malicious or compromised monitored system; page in another origin acting through a signed-in browser; whoever can read a backup or the data volume.
 
 ## Controls
 
@@ -136,6 +136,6 @@ What driftsniff does not protect against, and what to do about it on your instal
 | HTTPS and headers | driftsniff sends no HSTS or Permissions-Policy header. The session cookie is Secure only when driftsniff sees HTTPS: behind a TLS proxy without `DRIFTSNIFF_TRUSTED_PROXY=true` it is not. | Run it behind a TLS proxy with `DRIFTSNIFF_TRUSTED_PROXY=true`, and add HSTS at the proxy. |
 | Updates of the image | Fixes in Python packages and in the base image (`python:3.12-slim-bookworm`, by tag) reach an installation only with a new release image. | Install new releases promptly; pin the image by digest as [install.md](install.md) shows. |
 | Backups | A backup holds the full configuration history and the encrypted credentials, and is as sensitive as the data volume. | Store backups like the data volume, apart from the key volume, and try a restore before you need one ([operations.md](operations.md)). |
-| Plain values in free text | The scanner catches secret shapes only; a password typed as plain words into a description or note of a controller is stored as it is (see What is sensitive). | Keep credentials out of free-text fields of your controllers. |
+| Plain values in free text | The scanner catches secret shapes only; a password typed as plain words into a description or note of a system is stored as it is (see What is sensitive). | Keep credentials out of free-text fields of your systems. |
 
 Report a suspected vulnerability privately, as [SECURITY.md](../SECURITY.md) describes.

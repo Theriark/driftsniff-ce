@@ -62,8 +62,9 @@ tool. The key volume is not part of this backup. Details: [retention-and-backup.
 The last enabled admin cannot be disabled on the Settings page. If an installation still ends up
 with every admin disabled (for example after a database edit), `create-admin-code` and the setup
 page do not create a new admin, because a disabled admin still counts. Enable the user again in
-the database (the user name in place of `<user name>`); the command prints 1 when it found the
-user:
+the database (the user name, in lower case, in place of `<user name>`: user names are stored in
+lower case); the command prints 1 when it found the user. This edit writes no audit event, so
+note it in your own records:
 
 ```
 docker compose exec driftsniff python -c "import sqlite3, sys; db = sqlite3.connect('/data/driftsniff.db'); print(db.execute('UPDATE users SET disabled = 0 WHERE username = ?', (sys.argv[1],)).rowcount); db.commit()" <user name>
