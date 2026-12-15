@@ -126,16 +126,31 @@ ACRONYMS: Final = frozenset(
 )
 
 
-# Short names with their own casing; they also hold together as one word in a field name.
-CASINGS: Final = {"ipv4": "IPv4", "ipv6": "IPv6", "oauth": "OAuth"}
+# Short names and units with their own casing; they also hold together as one word in a field
+# name.
+CASINGS: Final = {
+    "ipv4": "IPv4",
+    "ipv6": "IPv6",
+    "oauth": "OAuth",
+    "kib": "KiB",
+    "mib": "MiB",
+    "gib": "GiB",
+    "tib": "TiB",
+    "mbps": "Mbps",
+    "gbps": "Gbps",
+    "mhz": "MHz",
+    "ghz": "GHz",
+}
 
-# The words of a field name: a casing above; a short name with its version (SNMPv3) or plural
-# (VDIs) as written; one capital before a word (QWeb) as written; a run of capitals (CACert gives
-# CA, then Cert); a word with an optional capital first, digits staying with the word they follow
-# (eth0, sha256); or other characters ($, [n]), which keep to the words next to them. Underscores,
-# dashes and spaces only separate.
+# The words of a field name: a casing above (ipv4 and ipv6 also before a lower-case word, as in
+# ipv4gateway); a short name with its version (SNMPv3) or plural (VDIs) as written; one capital
+# before a word (QWeb) as written; a run of capitals (CACert gives CA, then Cert); a word with an
+# optional capital first, digits staying with the word they follow (eth0, sha256); or other
+# characters ($, [n]), which keep to the words next to them. Underscores, dashes and spaces only
+# separate.
 _WORDS: Final = re.compile(
-    r"(?i:ipv[46]|oauth)(?![a-z0-9])"
+    r"(?i:ipv[46])(?![0-9])"
+    r"|(?i:oauth|[kmgt]ib|[mg]bps|[mg]hz)(?![a-z0-9])"
     r"|[A-Z]{2,}v[0-9]+[a-z]?(?![a-z])"
     r"|[A-Z]{2,}s(?![a-z])"
     r"|(?<![A-Z])[A-Z][A-Z][a-z]+"

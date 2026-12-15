@@ -122,6 +122,17 @@ def test_a_short_name_with_an_s_is_its_plural(path: str, label: str) -> None:
         ("eth_ipv6_enable", "Eth IPv6 enable"),
         ("SSDP.NotifyIPv6Scope", "Notify IPv6 scope"),
         ("OAuthSettings.OAuthClaimName", "OAuth claim name"),
+        # run together with a lower-case word
+        ("ipv4gateway", "IPv4 gateway"),
+        ("attributes.ipv6address", "IPv6 address"),
+        ("additional_ipv4addresses", "Additional IPv4 addresses"),
+        # units
+        ("MemorySummary.TotalSystemMemoryGiB", "Total system memory GiB"),
+        ("SpeedMbps", "Speed Mbps"),
+        ("link_gbps", "Link Gbps"),
+        ("bufferKiB", "Buffer KiB"),
+        ("cpuMhz", "CPU MHz"),
+        ("radioGHz", "Radio GHz"),
     ],
 )
 def test_a_short_name_with_its_own_casing_keeps_it(path: str, label: str) -> None:

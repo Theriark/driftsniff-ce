@@ -355,8 +355,8 @@ first and read the leading items of those changes only (at most 31 marks per sou
 every change of the 30 days. The stored summary ("3 changes in 3 resource types, highest severity
 critical") stays as it is for the change API, the notification message and the search box, and
 names a change that has no stored item. Field labels write known short names in capitals (VLAN
-ID, MAC address, SSID, URL; `ACRONYMS`), their plurals with a small s (VMs, IDs), IPv4, IPv6 and
-OAuth in their own casing (`CASINGS`), and split a run of capitals before the next word
+ID, MAC address, SSID, URL; `ACRONYMS`), their plurals with a small s (VMs, IDs), IPv4, IPv6,
+OAuth and units (GiB, Mbps, GHz) in their own casing (`CASINGS`), and split a run of capitals before the next word
 (`tlsAuthWithCACert` reads TLS auth with CA cert).
 
 **The detail.** The summary head shows the severity and status badges, the title, the
