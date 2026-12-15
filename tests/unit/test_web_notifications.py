@@ -4,6 +4,7 @@ The tests drive the real application with a migrated database and a cheap argon2
 webhook of the test button is a tiny receiver on 127.0.0.1 in this file.
 """
 
+import html
 import json
 import re
 import threading
@@ -18,9 +19,33 @@ from fastapi.testclient import TestClient
 from driftsniff.config import Settings
 from driftsniff.db.engine import Database
 from driftsniff.main import create_app
-from driftsniff.notify.deliveries import NotificationService
+from driftsniff.notify import deliveries, smtp, targets, webhook
+from driftsniff.notify.deliveries import (
+    ERROR_BLOCKED,
+    ERROR_CONFIG_UNREADABLE,
+    ChannelUnreadableError,
+    NotificationService,
+)
+from driftsniff.notify.smtp import (
+    ERROR_SMTP_LOGIN,
+    ERROR_SMTP_NO_STARTTLS,
+    ERROR_SMTP_REFUSED,
+    ERROR_SMTP_TEMPORARY,
+)
+from driftsniff.notify.targets import ERROR_UNRESOLVED
+from driftsniff.notify.webhook import (
+    ERROR_CONNECTION,
+    ERROR_REDIRECT,
+    ERROR_REJECTED,
+    ERROR_SERVER,
+    ERROR_TIMEOUT,
+    ERROR_TLS,
+    ERROR_UNEXPECTED,
+    SendResult,
+)
 from driftsniff.secrets.keys import WEBHOOK_LABEL, MasterKey
 from driftsniff.web.auth import SESSION_COOKIE, AuthService, make_password_hasher
+from driftsniff.web.routes_notifications import TEST_ERROR_WORDS, _test_words
 
 ORIGIN = "http://testserver"
 CORRECT = "CANARY-correct horse battery"  # noqa: S105
@@ -304,6 +329,113 @@ def test_the_test_button_names_the_error_class_of_a_failure(
     assert response.status_code == 200
     assert response.json() == {"ok": False, "error_class": "connection"}
     assert URL_SECRET not in response.text
+
+
+BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
+
+# Every error class driftsniff.notify can report, with the one sentence the settings page says for
+# it. Written out here on purpose: a changed sentence must change this test.
+TEST_SENTENCES = {
+    ERROR_TIMEOUT: "The receiver did not answer in time.",
+    ERROR_CONNECTION: "No connection to the receiver could be made.",
+    ERROR_TLS: "The certificate of the receiver was not accepted.",
+    ERROR_REDIRECT: "The receiver answered with a redirect, which is never followed.",
+    ERROR_REJECTED: "The receiver refused the message.",
+    ERROR_SERVER: "The receiver had an error of its own.",
+    ERROR_UNEXPECTED: "Something unexpected went wrong while sending.",
+    ERROR_UNRESOLVED: "The host name of the receiver could not be looked up.",
+    ERROR_BLOCKED: "The receiver is at an address that is never allowed (such as a link-local or "
+    "cloud metadata address).",
+    ERROR_CONFIG_UNREADABLE: "The stored channel cannot be read; enter it again.",
+    ERROR_SMTP_LOGIN: "The mail server refused the user name or password.",
+    ERROR_SMTP_REFUSED: "The mail server refused the message.",
+    ERROR_SMTP_TEMPORARY: "The mail server asked to try again later.",
+    ERROR_SMTP_NO_STARTTLS: "The mail server does not offer STARTTLS.",
+}
+FAILED_TITLE = "The test message was not taken"
+NEXT_STEP = " Check the channel, then send another test."
+
+
+def test_every_error_class_of_the_senders_has_its_own_sentence() -> None:
+    reported = {
+        value
+        for module in (deliveries, smtp, targets, webhook)
+        for name, value in vars(module).items()
+        if name.startswith("ERROR_") and isinstance(value, str)
+    }
+    assert reported == set(TEST_SENTENCES) == set(TEST_ERROR_WORDS)
+    assert len(set(TEST_ERROR_WORDS.values())) == len(TEST_ERROR_WORDS)
+
+
+@pytest.mark.parametrize(("error_class", "sentence"), sorted(TEST_SENTENCES.items()))
+def test_each_failed_test_says_its_sentence_then_the_next_step(
+    error_class: str, sentence: str
+) -> None:
+    words = _test_words(False, error_class, None)
+    assert (words.title, words.text) == (FAILED_TITLE, sentence + NEXT_STEP)
+
+
+def test_a_failed_test_adds_the_status_the_receiver_answered() -> None:
+    words = _test_words(False, ERROR_REJECTED, 403)
+    assert words.text == (
+        "The receiver refused the message. The receiver answered with an error (403)." + NEXT_STEP
+    )
+
+
+def test_an_unknown_error_class_says_the_message_could_not_be_delivered() -> None:
+    for error_class in (None, "something_new"):
+        words = _test_words(False, error_class, None)
+        assert words.text == "The message could not be delivered." + NEXT_STEP
+
+
+def test_a_taken_test_says_to_check_that_it_arrived() -> None:
+    words = _test_words(True, None, 204)
+    assert (words.title, words.text) == (
+        "Test message sent",
+        "The channel took it. Check that it arrived where you expect.",
+    )
+
+
+@pytest.mark.parametrize(("error_class", "sentence"), sorted(TEST_SENTENCES.items()))
+def test_the_settings_page_shows_the_sentence_of_a_failed_test(
+    client: TestClient,
+    admin: Session,
+    notifications: NotificationService,
+    monkeypatch: pytest.MonkeyPatch,
+    error_class: str,
+    sentence: str,
+) -> None:
+    put_webhook(client, admin, f"https://a.example/{URL_SECRET}")
+    result = SendResult(ok=False, error_class=error_class)
+    monkeypatch.setattr(notifications, "send_test", lambda *, actor: result)
+    response = client.post("/notifications/test", headers={**admin.headers(), **BROWSER})
+    assert response.status_code == 200
+    page = html.unescape(response.text)
+    assert FAILED_TITLE in page and sentence + NEXT_STEP in page
+    assert URL_SECRET not in response.text
+
+
+def test_the_page_says_why_no_test_was_sent(
+    client: TestClient,
+    admin: Session,
+    notifications: NotificationService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    headers = {**admin.headers(), **BROWSER}
+    missing = client.post("/notifications/test", headers=headers)
+    assert missing.status_code == 404
+    assert "No test was sent" in missing.text
+    assert "There is no channel yet. Set one first." in missing.text
+
+    def unreadable(*, actor: str) -> SendResult:
+        raise ChannelUnreadableError("damaged")
+
+    monkeypatch.setattr(notifications, "send_test", unreadable)
+    damaged = client.post("/notifications/test", headers=headers)
+    assert damaged.status_code == 409
+    assert (
+        "The stored channel cannot be read. Enter the channel again, then test it." in damaged.text
+    )
 
 
 def test_the_signing_key_is_the_derived_webhook_key(client: TestClient, admin: Session) -> None:

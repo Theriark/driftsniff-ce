@@ -62,8 +62,9 @@ the service (`create_app(admin_settings=None)`) every route answers 503. The sec
   anyone (409, checked in the same transaction as the change). A disabled admin does not count.
 * Disabling a user deletes their sessions at once; their API tokens stop working too, because the
   token check reads the user.
-* Not built: changing a role, resetting a password, deleting a user and unlocking a locked
-  user. The lock ends by itself after 15 minutes (`docs/auth.md`).
+* Not built: resetting another user's password and unlocking a locked user. The lock ends by
+  itself after 15 minutes (`docs/auth.md`). Changing a role and deleting a user are on the Manage
+  page of a user (above).
 
 ## Audit
 
