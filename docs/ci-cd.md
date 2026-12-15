@@ -1,67 +1,110 @@
-# CI/CD baseline
+# CI and releases
 
-Four workflows. GitHub Actions builds and deploys; no other controller deploys this repository.
+How the checks run on a pull request, how a release is built and published, and how to verify a
+released image. The workflows live in `.github/workflows/`.
 
-| Workflow | Trigger | What it does |
-|---|---|---|
-| `CI` (`ci.yml`) | `ci-go` label on a pull request, push to `development`, manual dispatch | Tests and scans; builds one image; scans, smoke-tests and SBOMs that image; on push to `development` pushes that same image as `sha-<12>`, deploys its digest to Development and verifies runtime; `mode=lock` compiles hashed requirements |
-| `Promote - Stage` (`promote-stage.yml`) | one button from `development` after maintainer approval, optional `dry_run` | Takes the commit Development runs and its image, requires its successful `CI` push run, runs the test suite at that commit, tags the next release candidate, deploys the same digest to Stage, verifies `/healthz` and tags the image `stage`. No rebuild, no branch move. Fails at its first job until `PROMOTE_STAGE_ENABLED=true` |
-| `Release` (`release.yml`) | one button from `development` after maintainer approval, optional `dry_run` | Releases what Stage runs: the registry tag `<version>` on the same digest, the annotated tag `v<version>` and a GitHub Release with the pull requests since the last release. No rebuild, no deployment, no branch move |
-| `Promote - Production` (`promote-production.yml`) | manual dispatch only | Not part of the release path: Driftsniff-CE has no Production deployment. Fails at its first job until `PROMOTE_PRODUCTION_ENABLED=true` |
+## Checks on a pull request
 
-`prepare-rc.yml` and `finalize-release.yml` are no longer used: `Promote - Stage` computes the candidate itself and `Release` replaces `Finalize release`. They are not on `development`; until the release merge removes them, older copies remain on `main`, the branch GitHub dispatches from.
+Open pull requests against `development`, from a branch named `feat/<short-description>` or
+`fix/<short-description>`. The `CI` workflow (`ci.yml`) runs:
 
-## Branches: the maintainers move them
+- on a pull request when a maintainer adds the `ci-go` label (one request, one run; a newer
+  request for the same pull request cancels the superseded run);
+- on every push to `development`;
+- on manual dispatch.
 
-The workflows deploy, tag and publish only. They never push, update, merge or force-move `stage` or `main`: GitHub's Actions token may not move a branch to a commit that changes workflow files, so such a move would fail. A maintainer moves both with their own token:
+The check jobs are independent, so one failure never hides another:
 
-- `stage`: after a successful `Promote - Stage` run, a maintainer fast-forwards `stage` to the new candidate tag. Where `stage` is before the run (behind, ahead or diverged) never stops a promotion; the summary only reports it.
-- `main`: right before `Release` is dispatched, a maintainer merges `stage` into `main` (a merge commit with Stage's files). `Release` does not read or check `main`.
-- `tests/unit/test_publishing_workflows.py` fails CI if either workflow, or a script it calls, could write a branch: every `git push` must push a `refs/tags/` ref, and git ref, commit, merge and branch API calls, `git merge`, `git update-ref` and `gh pr merge` are refused.
+| Check | What it does |
+|---|---|
+| Lint, Types | ruff and mypy, configured in `pyproject.toml` |
+| Tests | the test suite with the coverage gate |
+| Browser e2e | the web interface in a browser |
+| Migrations | upgrades from every earlier schema on a copy and refuses every downgrade |
+| Canary leak harness | checks that planted `CANARY-` values never leak (see [canary-harness.md](canary-harness.md)) |
+| Dependency audit, Secret scan, Licences | pip-audit, a secret scan and `scripts/check_licenses.py` (fails on a non-permissive licence) |
+| Build image | builds the container image once |
+| Image scan, Container smoke, SBOM | scan, start and inventory that same image; the SBOM is a CycloneDX document |
+| First-run image check | walks the first-run setup of a published image in a browser |
+
+Two jobs are report only and never block anything: `Container measurement` (the built image under
+the 512 MB limit) and `Nightly property tests` (daily schedule or a manual `mode=nightly` dispatch).
+The branch protection of `development` lists the required checks.
+
+A manual dispatch with `mode=lock` compiles `requirements.in` / `requirements-dev.in` into the
+hashed `requirements.txt` / `requirements-dev.txt` and nothing else.
+
+## How a release is built
+
+The image is never rebuilt after CI has tested it.
+
+1. On a push to `development`, CI builds the image once, tests it as above and publishes that same
+   image as `ghcr.io/theriark/driftsniff-ce:sha-<first 12 characters of the commit>`.
+2. A maintainer tags a release candidate `v27.<minor>.<patch>-rc.<n>` on a tested commit. The
+   candidate keeps the image CI published for that commit.
+3. A maintainer releases a candidate. The `Release` workflow (`release.yml`) checks that the image
+   is the one published for the commit, then creates, in this order:
+   - the registry tag `ghcr.io/theriark/driftsniff-ce:<version>` on the same digest;
+   - the annotated tag `v<version>` on the commit; its message records the commit, the image
+     digest, the candidate and the workflow run;
+   - a GitHub Release whose notes list the pull requests merged since the previous release.
+
+There is no `latest` tag. A re-run of `Release` reuses each result that already matches and fails
+on one that exists but differs, so a release is never overwritten. The publishing workflows write
+tags, image tags and releases only, never a branch; `tests/unit/test_publishing_workflows.py`
+fails CI if a workflow, or a script it calls, could write a branch.
 
 ## Versions
 
 `scripts/release_version.py` reads the tags; nothing is typed in.
 
-- One line: the first release is `27.0.0`, its candidates `v27.0.0-rc.1`, `v27.0.0-rc.2`, ... Only tags `v27.<minor>.<patch>` and `v27.<minor>.<patch>-rc.<n>` count.
-- Until a stable `v27.0.0` exists the line is `27.0.0` and candidates of any other version are ignored.
-- After a release the line is the lowest version above the newest stable tag that already has candidates, else the next feature version `27.<minor + 1>.0`.
-- A commit that already carries a candidate of the line keeps it, so a re-run never tags a commit twice.
-- `Release` takes the version of the line from the candidate at the `stage` head; that commit must carry a candidate of the line. A commit that already has its stable tag keeps that version.
+- One line: the first release is `27.0.0`, its candidates `v27.0.0-rc.1`, `v27.0.0-rc.2`, ... Only
+  tags `v27.<minor>.<patch>` and `v27.<minor>.<patch>-rc.<n>` count.
+- Until a stable `v27.0.0` exists the line is `27.0.0` and candidates of any other version are
+  ignored.
+- After a release the line is the lowest version above the newest stable tag that already has
+  candidates, else the next feature version `27.<minor + 1>.0`.
+- A commit that already carries a candidate of the line keeps it, so a commit is never tagged
+  twice.
+- A release takes its version from the candidate at the released commit. A commit that already
+  has its stable tag keeps that version.
 - `tests/unit/test_release_version.py` covers these cases.
 
-## One button: `dry_run` and re-runs
+## Verify an image
 
-- Rollback: redeploy the previous approved digest; the summary of `Promote - Stage` records the image Stage ran before.
-- `dry_run=true` runs every check and writes nothing: no tag, image tag, deployment or release. The job summary lists each check, the computed candidate (`Promote - Stage`) or the stable version (`Release`), and what a real run would create.
-- `Release` checks each result first and reuses it when it already matches, so a re-run after a complete release changes nothing. A tag, image tag or release that exists but differs fails the run.
-- `Release` never merges `main` into `development`.
-- GitHub dispatches only workflows that `main` knows, so a new or changed workflow file must reach `main` before its button can be used.
+The release image is not signed and carries no provenance attestation. Verify it against the
+tag and the release instead:
 
-## Switches and secrets
+1. Read the digest of the release tag:
 
-- `DEPLOY_DEVELOPMENT_ENABLED` (repository variable): the Development publish and deploy job runs only when it is `true`. While it is not, no image is pushed.
-- `PROMOTE_STAGE_ENABLED` and `PROMOTE_PRODUCTION_ENABLED` (repository variables): unset until Stage or Production promotion is authorised. The first job of each promotion workflow runs `scripts/guard_enabled.py`, which exits with an error unless the variable is exactly `true`, so a disabled promotion is a failed run before any deploy step, not a skipped job. The guard script has a unit test. In a `dry_run` the guard only reports the switch. `Release` has no such variable; a maintainer starts it after approving the release.
-- `DOKPLOY_STAGE_APPLICATION_ID` and `STAGE_HOST` (variables): the Stage target that `Promote - Stage` deploys and `Release` reads. `Release` fails when either is missing.
-- `DOKPLOY_PRODUCTION_APPLICATION_ID` and `PRODUCTION_HOST` (variables of the `production` environment): the Production target. `Promote - Production` fails when either is missing or equals the Stage target.
-- Secrets (never printed): `DOKPLOY_URL`, `DOKPLOY_API_KEY`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. They are passed only to the jobs and steps that call Dokploy; `Release` uses them only to read the Stage application.
-- Environments: `development`, `stage`, `production`. `Release` uses `stage` to read the Stage application and deploys nothing.
+   ```
+   docker buildx imagetools inspect ghcr.io/theriark/driftsniff-ce:27.0.0 --format '{{.Manifest.Digest}}'
+   ```
 
-## Image
+2. Compare it with the `imageDigest` and `sourceCommit` recorded in the annotated tag:
 
-- Registry name `ghcr.io/theriark/driftsniff-ce`. Tag `sha-<first 12 characters of the commit>`; no `latest` and no mutable tag other than `stage` and `production` (set by the promotion workflows). The only other alias is the stable version `<version>`, written by `Release` on the released digest. A re-run for the same commit never overwrites the tag.
-- The image is built once by the `build` job. `scan`, `smoke` and `sbom` test that image and the Development job pushes exactly it. Deploy and promotion use the digest, not the tag.
-- Artifacts: `driftsniff-sbom` (CycloneDX, every CI run) and `driftsniff-image-digest` (`image-digest.txt`, push to `development` only).
-- The jobs and their order are defined in `.github/workflows/ci.yml`; the branch protection of `development` lists the required checks.
+   ```
+   git fetch origin tag v27.0.0
+   git for-each-ref --format='%(contents)' refs/tags/v27.0.0
+   ```
 
-## Concurrency
+   The GitHub Release notes list the same commit and image.
+3. Run the image by that digest (`ghcr.io/theriark/driftsniff-ce@sha256:<digest>`) and check that
+   `GET /healthz` reports the same `commit`.
 
-Pull request checks cancel superseded runs of the same branch. Deploy, both promotion workflows and `Release` share the group `driftsniff-ce-pipeline` with `cancel-in-progress: false`, so a running deployment is never cancelled and two deployments never run together.
+The CycloneDX SBOM of an image is the `driftsniff-sbom` artifact of the CI run that built it,
+kept for 30 days. To roll back, run the previous approved digest; the data is not rolled back
+(see [install.md](install.md)).
 
 ## Contract the application and Dockerfile must meet
 
-- Listens on port 8080 and runs as a non-root user; works with a read-only root file system (writable only `/tmp`, `/data`, `/keys`).
-- `GET /healthz` returns HTTP 200 with JSON `{"status": "ok", "commit": "<full source SHA>"}`. The commit comes from the `SOURCE_SHA` build argument. Deploy and promotion verify it. The container smoke test also requires a `version` field.
-- Environment names are listed in `deploy/dokploy.json` and described in [configuration.md](configuration.md). The master key lives on the `/keys` volume and must never be regenerated or removed as routine cleanup; source credentials are entered in the web page and encrypted.
-- Locked dependencies: `requirements.in` / `requirements-dev.in` compile to hashed `requirements.txt` / `requirements-dev.txt` through `CI` with `mode=lock`. `requirements-dev.in` must include pytest, pytest-cov, hypothesis, ruff, mypy and pip-audit. mypy and coverage targets are configured in `pyproject.toml`.
-- `scripts/check_licenses.py` fails on a non-permissive dependency licence.
+- Listens on port 8080 and runs as a non-root user; works with a read-only root file system
+  (writable only `/tmp`, `/data`, `/keys`).
+- `GET /healthz` returns HTTP 200 with JSON `{"status": "ok", "commit": "<full source SHA>"}`. The
+  commit comes from the `SOURCE_SHA` build argument and the release checks verify it. The container
+  smoke test also requires a `version` field.
+- Settings are described in [configuration.md](configuration.md). The master key lives on the
+  `/keys` volume and must never be regenerated or removed as routine cleanup; source credentials
+  are entered in the web page and encrypted.
+- `requirements-dev.in` must include pytest, pytest-cov, hypothesis, ruff, mypy and pip-audit.
+  mypy and coverage targets are configured in `pyproject.toml`.

@@ -59,7 +59,7 @@ The engineering notes of each part. They describe how the code works and which t
 | Changes and rules | [normaliser.md](normaliser.md), [diff.md](diff.md), [order.md](order.md), [rules.md](rules.md), [snapshots.md](snapshots.md), [changes-service.md](changes-service.md), [history-service.md](history-service.md), [golden-table.md](golden-table.md) |
 | Integrations | [enrichment-api.md](enrichment-api.md), [notifications.md](notifications.md), [plugin-api.md](plugin-api.md) |
 | Storage and settings | [database.md](database.md), [retention-and-backup.md](retention-and-backup.md), [settings.md](settings.md) |
-| Build, test and deploy | [ci-cd.md](ci-cd.md), [canary-harness.md](canary-harness.md) |
+| Build, test and release | [ci-cd.md](ci-cd.md), [canary-harness.md](canary-harness.md) |
 
 The design mock-ups of the web interface are HTML files in the `docs/mockups/` folder of this
 repository. They are published with the source as design history — an older sketch of the

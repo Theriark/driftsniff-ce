@@ -23,12 +23,7 @@ A change is done only when every line is true and this description shows the evi
       licence check entry.
 - [ ] 6. The change was tested independently and reviewed; both results are recorded on this
       pull request.
-- [ ] 7. UI changes carry screenshots at 1440, 768 and 390 pixels wide and a review against the
-      UI standard (write n/a if there is no UI change).
+- [ ] 7. UI changes carry screenshots at 1440, 768 and 390 px (write n/a if there is no UI
+      change).
 - [ ] 8. Every commit has a `Signed-off-by:` line; the branch is `feat/<short-description>` (or
       `fix/<short-description>`) from `development`; a maintainer merges the pull request.
-- [ ] 9. Rollback is stated for any deployed change: redeploy the previous approved digest.
-
-## Rollback
-
-Not deployed, or: redeploy the previous approved digest.

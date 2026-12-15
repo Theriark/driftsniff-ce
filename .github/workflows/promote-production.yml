@@ -210,7 +210,7 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## driftsniff-ce Production promotion completed"
+            echo "## driftsniff CE Production promotion completed"
             echo
             echo "- Source commit: \`${SOURCE_SHA}\`"
             echo "- Immutable image: \`${IMAGE_REF}\`"
