@@ -1076,14 +1076,19 @@ def test_render_uses_one_shared_environment() -> None:
     assert render("page_header.html", NOBODY).strip() == ""
 
 
-def test_escape_closes_the_change_list_floating_filters_panel_too() -> None:
-    # the panel opened over the table and closed on neither Escape nor a click outside,
-    # because the key handler knew only the shell's two menus
+def test_escape_closes_the_panel_that_holds_the_focus_and_the_shell_menus() -> None:
+    # the Filters panel, then every other details panel (a Revoke confirmation, Mute this path,
+    # a rule's reason, the number tables, the replay keys), stayed open on Escape because the
+    # key handler knew only the shell's menus; the open phone navigation dropped the focus to
+    # the page when Escape closed it, since the navigation is the toggle's sibling
     js = (TEMPLATES_DIR.parent / "static" / "menus.js").read_text(encoding="utf-8")
+    assert 'focused.closest("details[open]")' in js
     assert (
         'document.querySelectorAll("details.user-menu[open], details.menu-toggle[open], '
         'details.filter-more[open]")' in js
     )
+    assert 'panel.classList.contains("menu-toggle")' in js and "panel.nextElementSibling" in js
+    assert "summary.focus();" in js
 
 
 def test_the_focus_ring_is_drawn_inside_the_clipping_switches() -> None:
@@ -1146,18 +1151,25 @@ def test_the_bar_list_links_carry_no_title_that_repeats_their_text() -> None:
     assert 'title="' not in text
 
 
-def test_a_skipped_page_transition_is_handled_on_every_page() -> None:
-    # Right after the sign-in redirect the browser can skip the cross-fade and reject the
-    # transition's promises; unhandled, each rejection was a console error.
+def test_a_page_change_after_a_form_post_has_no_cross_fade() -> None:
+    # After a form post (Save name, a user added, a role changed, a sign-in or sign-out) the
+    # browser could abort the cross-fade because the new page was already shown and reject a
+    # transition no handler had been given: an uncaught error in the console. A POST notes
+    # itself; the posting page skips the transition and the answering page withdraws its
+    # opt-in before its body is read. Every transition the pages do get is still handled.
     js = (TEMPLATES_DIR.parent / "static" / "transitions.js").read_text(encoding="utf-8")
+    assert 'document.addEventListener("submit"' in js
+    assert 'method.toLowerCase() !== "post"' in js and "event.defaultPrevented" in js
+    assert "transition.skipTransition();" in js
+    assert '"@view-transition { navigation: none; }"' in js
     for event in ("pagereveal", "pageswap"):
-        assert f'window.addEventListener("{event}", quiet);' in js
-    assert "event.viewTransition" in js
+        assert f'window.addEventListener("{event}"' in js
     for promise in ("transition.ready", "transition.finished", "transition.updateCallbackDone"):
         assert promise in js
     assert "promise.catch(function () {});" in js
-    # without defer, on the signed-out pages as well: the sign-in page swaps out, the
-    # dashboard is revealed after it
+    # without defer, after the stylesheets, on the signed-out pages as well: the sign-in page
+    # posts, the dashboard answers
     for shell in (ADMIN, NOBODY):
-        scripts = Parsed(page(shell)).find("script")
-        assert {"src": static_url("transitions.js")} in scripts
+        text = page(shell)
+        assert {"src": static_url("transitions.js")} in Parsed(text).find("script")
+        assert text.index("app.css") < text.index("transitions.js")

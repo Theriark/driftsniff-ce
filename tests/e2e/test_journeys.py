@@ -14,7 +14,7 @@ import math
 import re
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from .server import LiveApp
 from .support import Accounts, Audit, Watch
@@ -344,6 +344,173 @@ def test_11_the_3d_replay_draws_a_day_with_one_changed_resource_type(
         assert not errors, "\n".join(errors)
     finally:
         gl.close()
+
+
+# Records, across page loads of one tab, whether each page was handed a cross-document view
+# transition, and every unhandled promise rejection. With e2e-force-skip set it skips each
+# transition a page is handed, as the browser does when it aborts one: the page's own handler
+# must still take the rejection.
+TRANSITION_RECORDER = """
+(() => {
+  // a document without storage (a blank page before the first load) records nothing
+  try { sessionStorage.length; } catch (error) { return; }
+  const read = (key) => JSON.parse(sessionStorage.getItem(key) || "[]");
+  const push = (key, value) => sessionStorage.setItem(key, JSON.stringify([...read(key), value]));
+  addEventListener("pagereveal", (event) => {
+    const transition = event.viewTransition;
+    const skip = Boolean(transition) && sessionStorage.getItem("e2e-force-skip") === "1";
+    if (skip) transition.skipTransition();
+    const path = location.pathname + location.search;
+    push("e2e-reveals", {path: path, transition: Boolean(transition), skipped: skip});
+  });
+  addEventListener("unhandledrejection", (event) => {
+    push("e2e-rejections", String((event.reason && event.reason.message) || event.reason));
+  });
+})();
+"""
+READ_REVEAL = "() => JSON.parse(sessionStorage.getItem('e2e-reveals') || '[]').at(-1)"
+REVEALED = (
+    "(path) => (JSON.parse(sessionStorage.getItem('e2e-reveals') || '[]').at(-1) || {}).path"
+    " === path"
+)
+
+
+def revealed(tab: Page, path: str) -> dict[str, object]:
+    """The record of the page at path, once it has been revealed (its URL can change first)."""
+    tab.wait_for_function(REVEALED, arg=path)
+    record: dict[str, object] = tab.evaluate(READ_REVEAL)
+    return record
+
+
+READ_REJECTIONS = "() => JSON.parse(sessionStorage.getItem('e2e-rejections') || '[]')"
+ABORTED_TRANSITION = (
+    "() => { Promise.reject(new DOMException('Transition was aborted because of invalid state."
+    " Page already revealed', 'InvalidStateError')); }"
+)
+
+
+def test_12_a_form_post_leaves_a_clean_console_and_no_page_transition(
+    browser: Browser, app: LiveApp, accounts: Accounts
+) -> None:
+    """After a form post and its redirect the browser could abort the cross-fade and reject a
+    transition the page had never been handed: "Uncaught (in promise) InvalidStateError:
+    Transition was aborted because of invalid state. Page already revealed". A page change
+    after a POST now has no transition; a link keeps it, and a skipped one stays quiet."""
+    context = browser.new_context(viewport={"width": 1440, "height": 900})
+    context.add_init_script(TRANSITION_RECORDER)
+    try:
+        tab = context.new_page()
+        tab_watch = Watch()
+        tab_watch.attach(tab)
+        sign_in(tab, app, accounts.admin, accounts.admin_password)  # POST /login, then /
+        assert revealed(tab, "/") == {"path": "/", "transition": False, "skipped": False}
+        open_page(tab, app, "/account")
+        tab.get_by_role("textbox", name="Display name").fill("Journey Admin")
+        tab.get_by_role("button", name="Save name").click()  # POST /account/name
+        expect(tab).to_have_url(f"{app.base_url}/account?done=name")
+        assert revealed(tab, "/account?done=name")["transition"] is False
+        # a link still cross-fades: the opt-out is for the page after a post only
+        tab.get_by_role("link", name="Changes").first.click()
+        expect(tab).to_have_url(f"{app.base_url}/changes")
+        assert revealed(tab, "/changes") == {
+            "path": "/changes",
+            "transition": True,
+            "skipped": False,
+        }
+        # a transition the browser gives up rejects its promises; the page takes them
+        tab.evaluate("() => sessionStorage.setItem('e2e-force-skip', '1')")
+        tab.get_by_role("link", name="Sources").first.click()
+        expect(tab).to_have_url(f"{app.base_url}/sources")
+        assert revealed(tab, "/sources") == {
+            "path": "/sources",
+            "transition": True,
+            "skipped": True,
+        }
+        # and a post with the forced skip on is handed nothing to give up
+        tab.locator(".user-menu summary").click()
+        tab.get_by_role("button", name="Sign out").click()  # POST /logout
+        expect(tab).to_have_url(f"{app.base_url}/login?signed-out=1")
+        assert revealed(tab, "/login?signed-out=1")["transition"] is False
+        tab.wait_for_timeout(500)
+        assert tab.evaluate(READ_REJECTIONS) == []
+        errors = tab_watch.drain()
+        assert not errors, "\n".join(errors)
+        # the race a test cannot time: the browser aborts a transition after pagereveal, which
+        # no page is handed; its rejection is taken by name, any other one still shows
+        tab.evaluate(ABORTED_TRANSITION)
+        tab.wait_for_timeout(300)
+        assert tab_watch.drain() == []
+        tab.evaluate("() => { Promise.reject(new Error('e2e control rejection')); }")
+        tab.wait_for_timeout(300)
+        assert any("e2e control rejection" in error for error in tab_watch.drain())
+    finally:
+        context.close()
+
+
+def escape_closes(tab: Page, summary: Locator, *, tab_inside: bool) -> None:
+    """Open the panel of a summary with Enter, optionally move into it with Tab, then press
+    Escape: the panel closes and the focus is back on its summary."""
+    panel = summary.locator("xpath=..")
+    summary.focus()
+    tab.keyboard.press("Enter")
+    expect(panel).to_have_attribute("open", "")
+    if tab_inside:
+        tab.keyboard.press("Tab")
+        assert tab.evaluate(
+            "(panel) => panel.contains(document.activeElement)", panel.element_handle()
+        )
+    tab.keyboard.press("Escape")
+    expect(panel).not_to_have_attribute("open", "")
+    expect(summary).to_be_focused()
+
+
+def test_13_escape_closes_the_open_panel_and_returns_the_focus(
+    page: Page, browser: Browser, app: LiveApp, accounts: Accounts
+) -> None:
+    """Escape closed the shell's menus and the Filters panel only; a Revoke confirmation, Mute
+    this path, a rule's reason, the number tables and the replay keys stayed open. Every open
+    details panel that holds the focus now closes on Escape, the focus back on its summary."""
+    open_page(page, app, "/settings")
+    page.fill("#token-name", "e2e-escape")
+    page.get_by_role("button", name="Make token").click()
+    expect(page.get_by_role("heading", name="New token e2e-escape, shown once")).to_be_visible()
+    open_page(page, app, "/settings")
+    escape_closes(page, page.locator("summary", has_text="Revoke e2e-escape"), tab_inside=True)
+    open_page(page, app, f"/changes/{STATE['changes'][0]}")
+    escape_closes(
+        page, page.locator("summary", has_text="Why is this rated").first, tab_inside=False
+    )
+    mute = page.locator("summary", has_text="Mute this path")
+    if mute.count():
+        escape_closes(page, mute.first, tab_inside=True)
+    open_page(page, app, "/")
+    escape_closes(
+        page,
+        page.locator("summary", has_text="Show the numbers as a table").first,
+        tab_inside=False,
+    )
+    open_page(page, app, "/sources")
+    href = page.get_by_role("link", name=FIXTURE_SOURCE).first.get_attribute("href")
+    open_page(page, app, str(href))
+    escape_closes(page, page.locator("summary", has_text="Keys of the replay"), tab_inside=False)
+
+    # the phone navigation is the sibling of its toggle: Escape on one of its links closed it
+    # and dropped the focus to the page; it goes back to Navigation
+    phone = browser.new_context(viewport={"width": 390, "height": 844})
+    try:
+        tab = phone.new_page()
+        sign_in(tab, app, accounts.admin, accounts.admin_password)
+        open_page(tab, app, "/changes")
+        toggle = tab.locator(".menu-toggle summary")
+        toggle.click()
+        expect(tab.locator(".menu-toggle")).to_have_attribute("open", "")
+        tab.keyboard.press("Tab")
+        assert tab.evaluate("() => document.activeElement.closest('.nav') !== null")
+        tab.keyboard.press("Escape")
+        expect(tab.locator(".menu-toggle")).not_to_have_attribute("open", "")
+        expect(toggle).to_be_focused()
+    finally:
+        phone.close()
 
 
 def test_99_the_server_log_has_no_traceback(app: LiveApp) -> None:
