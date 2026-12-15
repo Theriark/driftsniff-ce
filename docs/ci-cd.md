@@ -32,16 +32,19 @@ the 512 MB limit) and `Nightly property tests` (daily schedule or a manual `mode
 The branch protection of `development` lists the required checks.
 
 A manual dispatch with `mode=lock` compiles `requirements.in` / `requirements-dev.in` into the
-hashed `requirements.txt` / `requirements-dev.txt` and nothing else.
+hashed `requirements.txt` / `requirements-dev.txt` and commits the result to the branch it runs on
+(never `main` or `development`); it runs nothing else.
 
 ## How a release is built
 
 The image is never rebuilt after CI has tested it.
 
-1. On a push to `development`, CI builds the image once, tests it as above and publishes that same
-   image as `ghcr.io/theriark/driftsniff-ce:sha-<first 12 characters of the commit>`.
-2. A maintainer tags a release candidate `v27.<minor>.<patch>-rc.<n>` on a tested commit. The
-   candidate keeps the image CI published for that commit.
+1. On a push to `development` that changes more than documentation, CI builds the image once,
+   tests it as above and publishes that same image as
+   `ghcr.io/theriark/driftsniff-ce:sha-<first 12 characters of the commit>`.
+2. A maintainer runs the release-candidate workflow (`promote-stage.yml`); it takes the newest
+   published commit, requires its successful CI run, runs the tests at that commit and tags it
+   `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for that commit.
 3. A maintainer releases a candidate. The `Release` workflow (`release.yml`) checks that the image
    is the one published for the commit, then creates, in this order:
    - the registry tag `ghcr.io/theriark/driftsniff-ce:<version>` on the same digest;
@@ -49,14 +52,13 @@ The image is never rebuilt after CI has tested it.
      digest, the candidate and the workflow run;
    - a GitHub Release whose notes list the pull requests merged since the previous release.
 
-A maintainer tags a candidate with `promote-stage.yml`, which first requires a successful CI run
-of the commit and runs the tests at it; `promote-production.yml` is switched off and is not part of
-the release path.
+`promote-production.yml` is switched off and is not part of the release path.
 
 There is no `latest` tag. A re-run of `Release` reuses each result that already matches and fails
-on one that exists but differs, so a release is never overwritten. The publishing workflows write
-tags, image tags and releases only, never a branch; `tests/unit/test_publishing_workflows.py`
-fails CI if a workflow, or a script it calls, could write a branch.
+on one that exists but differs, so a release is never overwritten. The two release workflows
+(`promote-stage.yml`, `release.yml`) write tags, image tags and releases only, never a branch;
+`tests/unit/test_publishing_workflows.py` fails CI if either of them, or a script it calls, could
+write a branch.
 
 ## Versions
 
