@@ -278,9 +278,11 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py assert-image \
             --application-id "${DOKPLOY_DEVELOPMENT_APPLICATION_ID}" \
+            --application-label "the Development application" \
             --image "${IMAGE_REF}"
           python3 .github/scripts/dokploy_release.py show-image \
-            --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" | tee "${RUNNER_TEMP}/stage-image.txt"
+            --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" | tee "${RUNNER_TEMP}/stage-image.txt"
           {
             echo "- Check: the Development app runs \`${IMAGE_REF}\`"
             echo "- Stage app before: $(cat "${RUNNER_TEMP}/stage-image.txt")"
@@ -327,6 +329,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \
             --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" \
             --image "${IMAGE_REF}" \
             --health-url "https://${STAGE_HOST}/healthz" \
             --expected-commit "${SOURCE_COMMIT}" \

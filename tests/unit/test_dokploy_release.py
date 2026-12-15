@@ -58,6 +58,7 @@ class FakeDokploy:
 def make_args(**overrides: Any) -> argparse.Namespace:
     values: dict[str, Any] = {
         "application_id": APP,
+        "application_label": "the Stage application",
         "image": IMAGE,
         "health_url": "https://example.invalid/healthz",
         "expected_commit": COMMIT,
@@ -856,3 +857,120 @@ def test_the_error_line_is_flushed_after_pending_stdout(monkeypatch: pytest.Monk
     module.emit("ERROR: boom", error=True)
     assert log == [("stdout", "buffered stdout line"), ("stderr", "ERROR: boom")]
     assert out.pending == [] and err.pending == []
+
+
+REAL_APP_ID = "dokployAppId-9f3K2xQ7"
+
+
+@pytest.mark.parametrize(
+    ("argv", "answers"),
+    [
+        (
+            [
+                "deploy",
+                "--image",
+                IMAGE,
+                "--health-url",
+                "https://example.invalid/healthz",
+                "--expected-commit",
+                COMMIT,
+            ],
+            [{"dockerImage": ""}, {"dockerImage": IMAGE}],
+        ),
+        (
+            [
+                "deploy",
+                "--image",
+                IMAGE,
+                "--health-url",
+                "https://example.invalid/healthz",
+                "--expected-commit",
+                COMMIT,
+                "--noop-ok",
+            ],
+            [{"dockerImage": IMAGE}] * 2,
+        ),
+        (
+            [
+                "deploy",
+                "--image",
+                IMAGE,
+                "--health-url",
+                "https://example.invalid/healthz",
+                "--expected-commit",
+                COMMIT,
+            ],
+            [{"dockerImage": IMAGE}, {"dockerImage": OTHER_IMAGE}],
+        ),
+        (
+            [
+                "deploy",
+                "--image",
+                IMAGE,
+                "--health-url",
+                "https://example.invalid/healthz",
+                "--expected-commit",
+                COMMIT,
+            ],
+            [{"dockerImage": IMAGE}, {}],
+        ),
+        (["assert-image", "--image", IMAGE], [{"dockerImage": IMAGE}]),
+        (["assert-image", "--image", IMAGE], [{"dockerImage": OTHER_IMAGE}]),
+        (["assert-image", "--image", IMAGE], [{}]),
+        (["show-image"], [{"dockerImage": IMAGE}]),
+    ],
+)
+def test_the_application_id_is_never_printed_or_written_to_outputs(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    argv: list[str],
+    answers: list[dict[str, Any]],
+) -> None:
+    """The id goes to the API only; the log, errors and step outputs name the label instead."""
+    module = load_module()
+    fake = install_fake(monkeypatch, module, answers)
+    calls: list[dict[str, Any]] = []
+
+    def recording(method: str, path: str, **kwargs: Any) -> Any:
+        calls.append(kwargs)
+        return fake(method, path, **kwargs)
+
+    monkeypatch.setattr(module, "request_json", recording)
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    label = ["--application-id", REAL_APP_ID, "--application-label", "the Stage application"]
+    monkeypatch.setattr(sys, "argv", ["dokploy_release.py", argv[0], *label, *argv[1:]])
+    module.main()
+    captured = capsys.readouterr()
+    printed = captured.out + captured.err + (output.read_text() if output.exists() else "")
+    assert REAL_APP_ID not in printed
+    assert "the Stage application" in printed
+    # Behaviour is unchanged: every API call still addresses the real application id.
+    for kwargs in calls:
+        body = kwargs.get("query") or kwargs.get("payload") or {}
+        assert body["applicationId"] == REAL_APP_ID
+
+
+def test_messages_name_the_application_label(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = load_module()
+    log: list[tuple[str, str]] = []
+    monkeypatch.setattr(sys, "stdout", RecordingStream("stdout", log))
+    install_fake(monkeypatch, module, [{"dockerImage": ""}, {"dockerImage": IMAGE}])
+    module.deploy(make_args())
+    assert [text for _stream, text in log] == [
+        "No previous image for the Stage application; first deployment",
+        f"Deployment requested for the Stage application: {IMAGE}",
+        f"PASS: Dokploy application image is exactly {IMAGE}",
+    ]
+    install_fake(monkeypatch, module, [{"dockerImage": IMAGE}] * 2)
+    module.assert_image(make_args())
+    module.show_image(make_args())
+    assert log[-2][1] == f"PASS: the Stage application runs {IMAGE}"
+    assert log[-1][1] == f"the Stage application runs {IMAGE}"
+
+
+def test_the_label_defaults_to_a_neutral_name() -> None:
+    module = load_module()
+    args = module.build_parser().parse_args(["show-image", "--application-id", APP])
+    assert args.application_label == "the Dokploy application"

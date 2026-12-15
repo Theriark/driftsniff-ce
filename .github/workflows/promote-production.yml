@@ -167,6 +167,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py assert-image \
             --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" \
             --image "${IMAGE_REF}"
           python3 .github/scripts/dokploy_release.py health \
             --health-url "https://${STAGE_HOST}/healthz" \
@@ -178,6 +179,7 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \
             --application-id "${DOKPLOY_PRODUCTION_APPLICATION_ID}" \
+            --application-label "the Production application" \
             --image "${IMAGE_REF}" \
             --health-url "https://${PRODUCTION_HOST}/healthz" \
             --expected-commit "${SOURCE_SHA}" \

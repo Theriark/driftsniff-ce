@@ -86,7 +86,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}"
+          python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application"
           python3 .github/scripts/dokploy_release.py health \
             --health-url "https://${STAGE_HOST}/healthz" \
             --expected-commit "${STAGE_SHA}" \

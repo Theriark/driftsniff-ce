@@ -3,7 +3,8 @@
 
 Subcommands: deploy, assert-image, show-image (read only), health. Secrets come from the
 environment only (DOKPLOY_URL, DOKPLOY_API_KEY, CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET)
-and are never printed.
+and are never printed. The Dokploy application id is used only in API calls: log lines, errors
+and job-summary text name the application by --application-label (e.g. "the Stage application").
 """
 
 from __future__ import annotations
@@ -42,6 +43,8 @@ READ_RETRYABLE_HTTP_CODES = RETRYABLE_HTTP_CODES | frozenset({401})
 # any read reports another digest, the deployment fails.
 POST_HEALTH_READ_ATTEMPTS = 7
 POST_HEALTH_READ_BACKOFF_SECONDS = (3, 10, 20, 30, 30, 30)
+
+DEFAULT_APPLICATION_LABEL = "the Dokploy application"
 
 
 class DokployError(RuntimeError):
@@ -161,6 +164,7 @@ def validate_commit(commit: str) -> None:
 def current_image(
     application_id: str,
     *,
+    label: str = DEFAULT_APPLICATION_LABEL,
     allow_missing: bool = False,
     attempts: int = READ_ATTEMPTS,
     backoff: tuple[int, ...] = READ_BACKOFF_SECONDS,
@@ -184,7 +188,7 @@ def current_image(
         return image.strip()
     if allow_missing and (image is None or isinstance(image, str)):
         return ""
-    raise DokployError(f"Could not read dockerImage for Dokploy application {application_id}")
+    raise DokployError(f"Could not read dockerImage for {label}")
 
 
 def wait_health(url: str, timeout_seconds: int, expected_commit: str) -> None:
@@ -232,13 +236,14 @@ def wait_health(url: str, timeout_seconds: int, expected_commit: str) -> None:
 def deploy(args: argparse.Namespace) -> None:
     validate_image(args.image)
     # A freshly prepared application has no image yet: that is a first deploy, never a no-op.
-    previous = current_image(args.application_id, allow_missing=True)
+    label = args.application_label
+    previous = current_image(args.application_id, label=label, allow_missing=True)
     write_output("previous_image", previous)
     write_output("deployed_image", args.image)
     if not previous:
-        emit(f"No previous image for {args.application_id}; first deployment")
+        emit(f"No previous image for {label}; first deployment")
     if previous == args.image and args.noop_ok:
-        emit(f"No image change required for {args.application_id}")
+        emit(f"No image change required for {label}")
     else:
         request_json(
             "POST",
@@ -257,38 +262,37 @@ def deploy(args: argparse.Namespace) -> None:
                 "description": args.description,
             },
         )
-        emit(f"Deployment requested for {args.application_id}: {args.image}")
+        emit(f"Deployment requested for {label}: {args.image}")
     wait_health(args.health_url, args.timeout, args.expected_commit)
     # The deployment is already live and healthy here; the re-read is side-effect free, so it
     # uses the longer post-health budget and still fails closed if it never succeeds.
     observed = current_image(
         args.application_id,
+        label=label,
         attempts=POST_HEALTH_READ_ATTEMPTS,
         backoff=POST_HEALTH_READ_BACKOFF_SECONDS,
     )
     if observed != args.image:
-        raise DokployError(
-            f"Dokploy application {args.application_id} reports {observed}, expected {args.image}"
-        )
+        raise DokployError(f"Dokploy reports {observed} for {label}, expected {args.image}")
     emit(f"PASS: Dokploy application image is exactly {observed}")
 
 
 def assert_image(args: argparse.Namespace) -> None:
     validate_image(args.image)
-    observed = current_image(args.application_id)
+    label = args.application_label
+    observed = current_image(args.application_id, label=label)
     if observed != args.image:
-        raise DokployError(
-            f"Application {args.application_id} runs {observed}, expected {args.image}"
-        )
-    emit(f"PASS: {args.application_id} runs {observed}")
+        raise DokployError(f"{label} runs {observed}, expected {args.image}")
+    emit(f"PASS: {label} runs {observed}")
 
 
 def show_image(args: argparse.Namespace) -> None:
     """Read only: print the immutable image the application runs and write it as output image."""
-    observed = current_image(args.application_id)
+    label = args.application_label
+    observed = current_image(args.application_id, label=label)
     validate_image(observed)
     write_output("image", observed)
-    emit(f"{args.application_id} runs {observed}")
+    emit(f"{label} runs {observed}")
 
 
 def health(args: argparse.Namespace) -> None:
@@ -301,6 +305,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("deploy")
     p.add_argument("--application-id", required=True)
+    p.add_argument("--application-label", default=DEFAULT_APPLICATION_LABEL)
     p.add_argument("--image", required=True)
     p.add_argument("--health-url", required=True)
     p.add_argument("--expected-commit", required=True)
@@ -312,11 +317,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("assert-image")
     p.add_argument("--application-id", required=True)
+    p.add_argument("--application-label", default=DEFAULT_APPLICATION_LABEL)
     p.add_argument("--image", required=True)
     p.set_defaults(func=assert_image)
 
     p = sub.add_parser("show-image")
     p.add_argument("--application-id", required=True)
+    p.add_argument("--application-label", default=DEFAULT_APPLICATION_LABEL)
     p.set_defaults(func=show_image)
 
     p = sub.add_parser("health")
