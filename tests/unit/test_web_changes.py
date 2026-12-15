@@ -600,7 +600,8 @@ def test_a_phone_keeps_the_source_the_time_and_the_order_of_each_change(world: W
     order = order.split("</nav>", 1)[0]
     assert '<span aria-current="true">Newest first</span>' in order
     assert '<a href="/changes?sort=oldest">Oldest first</a>' in order
-    assert '<a href="/changes?sort=severity">Severity</a>' in order
+    # not "Severity": the Severity heading right after it sorts the same way under that name
+    assert '<a href="/changes?sort=severity">Highest severity first</a>' in order
     oldest = world.get("/changes?sort=oldest").text.split('class="sort-s"', 1)[1]
     assert '<span aria-current="true">Oldest first</span>' in oldest.split("</nav>", 1)[0]
     assert '<a href="/changes">Newest first</a>' in oldest.split("</nav>", 1)[0]
