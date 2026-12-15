@@ -374,6 +374,20 @@ def test_a_tokens_scopes_and_life_stand_under_its_name(kit: Kit) -> None:
     assert "Enrich · does not expire · last used never" in text
 
 
+def test_a_tokens_state_stands_under_its_name_on_a_phone(kit: Kit) -> None:
+    """With the State column on a 390 px screen an open Revoke panel widened the action
+    column past the edge of the table, cutting off Confirm revoke; below 480 px the state
+    goes under the token name and its column drops, so the panel fits beside the name."""
+    raw = show(kit, kit.new_session("admin")).text
+    table = raw.split("API tokens, only the start of each value", 1)[1].split("</table>", 1)[0]
+    assert '<th scope="col" class="col-hide-s">State</th>' in table
+    name = table.split('<th scope="row" class="settings-name">', 1)[1].split("</th>", 1)[0]
+    state = name.split('<span class="row-status-s">', 1)[1]
+    assert "Active" in state
+    cells = table.split("</th>", 2)[2]
+    assert '<td class="col-hide-s"><span class="status status--ok">' in cells
+
+
 # ---- 3. the notification channel --------------------------------------------------------------
 
 
