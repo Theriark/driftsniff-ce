@@ -42,9 +42,9 @@ The image is never rebuilt after CI has tested it.
 1. On a push to `development` that changes more than documentation, CI builds the image once,
    tests it as above and publishes that same image as
    `ghcr.io/theriark/driftsniff-ce:sha-<first 12 characters of the commit>`.
-2. A maintainer runs the release-candidate workflow (`promote-stage.yml`); it takes the newest
-   published commit, requires its successful CI run, runs the tests at that commit and tags it
-   `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for that commit.
+2. A maintainer runs the release-candidate workflow (`promote-stage.yml`); it normally takes the
+   newest published commit, requires its successful CI run, runs the tests at that commit and tags
+   it `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for that commit.
 3. A maintainer releases a candidate. The `Release` workflow (`release.yml`) checks that the image
    is the one published for the commit, then creates, in this order:
    - the registry tag `ghcr.io/theriark/driftsniff-ce:<version>` on the same digest;
