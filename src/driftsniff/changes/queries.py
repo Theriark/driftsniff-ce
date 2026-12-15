@@ -41,6 +41,7 @@ from driftsniff.changes.views import (
     MuteRow,
     NoteRow,
     ObjectGroup,
+    WorstItem,
 )
 from driftsniff.db.engine import Database
 from driftsniff.db.tables import (
@@ -171,7 +172,60 @@ def _counts(connection: Connection, table: sa.Table, event_ids: Sequence[int]) -
     return {int(row[0]): int(row[1]) for row in rows}
 
 
-def _change_row(row: Any, counts: tuple[int, int, int]) -> ChangeRow:
+_WORST_CHUNK: Final = 500
+
+
+def worst_items(connection: Connection, event_ids: Sequence[int]) -> dict[int, WorstItem]:
+    """The leading item of each change: the most severe, the first stored on a tie.
+
+    One query over the page: a window ranks the items of each change, so a change with many
+    items costs no more than one with a few.
+    """
+    if not event_ids:
+        return {}
+    if len(event_ids) > _WORST_CHUNK:
+        # the drift lines ask for 30 days of changes; keep each IN list well under SQLite's limit
+        found: dict[int, WorstItem] = {}
+        for start in range(0, len(event_ids), _WORST_CHUNK):
+            found.update(worst_items(connection, event_ids[start : start + _WORST_CHUNK]))
+        return found
+    severity = change_items.c.severity
+    rank = sa.case(*[(severity == name, value) for name, value in _SEVERITY_RANK.items()], else_=0)
+    ranked = (
+        sa.select(
+            change_items.c.event_id,
+            change_items.c.resource,
+            change_items.c.path,
+            change_items.c.change_kind,
+            change_items.c.object_name_at_time,
+            change_items.c.field_class,
+            sa.func.row_number()
+            .over(
+                partition_by=change_items.c.event_id,
+                order_by=(rank.desc(), change_items.c.id.asc()),
+            )
+            .label("place"),
+        )
+        .where(change_items.c.event_id.in_(event_ids))
+        .subquery()
+    )
+    rows = connection.execute(sa.select(ranked).where(ranked.c.place == 1)).all()
+    return {
+        int(row.event_id): WorstItem(
+            resource=str(row.resource),
+            path=scrub_text(str(row.path or "")),
+            change_kind=str(row.change_kind),
+            # vendor text: the log scrubber sees it before any page does, like every item text
+            object_name=_text_of(row.object_name_at_time),
+            field_class=str(row.field_class),
+        )
+        for row in rows
+    }
+
+
+def _change_row(
+    row: Any, counts: tuple[int, int, int], worst: WorstItem | None = None
+) -> ChangeRow:
     return ChangeRow(
         id=int(row.id),
         source_id=int(row.source_id),
@@ -187,6 +241,7 @@ def _change_row(row: Any, counts: tuple[int, int, int]) -> ChangeRow:
         acknowledgement_count=counts[0],
         note_count=counts[1],
         enrichment_count=counts[2],
+        worst=worst,
     )
 
 
@@ -203,6 +258,7 @@ def _rows(connection: Connection, event_ids: Sequence[int]) -> tuple[ChangeRow, 
     acks = _counts(connection, acknowledgements, event_ids)
     note_counts = _counts(connection, notes, event_ids)
     enrichment_counts = _counts(connection, enrichments, event_ids)
+    worst = worst_items(connection, event_ids)
     result: list[ChangeRow] = []
     for event_id in event_ids:
         if event_id in by_id:
@@ -211,7 +267,7 @@ def _rows(connection: Connection, event_ids: Sequence[int]) -> tuple[ChangeRow, 
                 note_counts.get(event_id, 0),
                 enrichment_counts.get(event_id, 0),
             )
-            result.append(_change_row(by_id[event_id], counts))
+            result.append(_change_row(by_id[event_id], counts, worst.get(event_id)))
     return tuple(result)
 
 

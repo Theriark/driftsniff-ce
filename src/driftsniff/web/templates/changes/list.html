@@ -84,7 +84,7 @@
   <tr>
     <td>{{ severity_badge(row.severity) }}</td>
     <th scope="row" class="primary-cell">
-      <a href="/changes/{{ row.id }}">{{ row.summary }}</a>
+      <a href="/changes/{{ row.id }}">{{ change_title(row.summary, row.worst, row.item_count) }}</a>
       <span class="sub">{{ count_words(row.item_count, "item") }}{% if row.acknowledgement_count %}, {{ count_words(row.acknowledgement_count, "acknowledgement") }}{% endif %}{% if row.note_count %}, {{ count_words(row.note_count, "note") }}{% endif %}{% if row.enrichment_count %}, {{ count_words(row.enrichment_count, "external analysis", "external analyses") }}{% endif %}</span>
       <span class="row-status-s">{{ row_status }}</span>
     </th>

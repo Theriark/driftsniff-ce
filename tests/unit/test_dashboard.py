@@ -9,7 +9,7 @@ acknowledgement comment) are canaries.
 
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
@@ -20,8 +20,10 @@ import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from driftsniff.changes import queries as change_queries
 from driftsniff.changes.filters import parse_filters
-from driftsniff.changes.queries import ChangeQueries
+from driftsniff.changes.queries import ChangeQueries, worst_items
+from driftsniff.changes.views import WorstItem
 from driftsniff.config import Settings
 from driftsniff.db.engine import Database, database_path
 from driftsniff.db.migrate import upgrade_to_head
@@ -37,6 +39,7 @@ from driftsniff.db.tables import (
     sources,
 )
 from driftsniff.main import create_app
+from driftsniff.web import dashboard as dashboard_module
 from driftsniff.web.auth import SESSION_COOKIE, AuthService, make_password_hasher
 from driftsniff.web.dashboard import (
     ACTIVITY_ROWS,
@@ -62,6 +65,7 @@ from driftsniff.web.dashboard import (
     resource_label,
     ring_segments,
     silent_text,
+    source_overview,
     stamp,
     storage_bytes,
     storage_stat,
@@ -452,7 +456,9 @@ def test_text_helpers() -> None:
     start, end = NOW - timedelta(hours=2), NOW - timedelta(hours=1)
     assert window_text(start, end, NOW) == "between 10:00 and 11:00 UTC today"
     earlier = NOW - timedelta(days=1)
-    assert window_text(earlier, earlier, NOW) == "between 12:00 and 12:00 UTC on 2026-10-21"
+    # one moment reads "at", never "between 12:00 and 12:00"
+    assert window_text(earlier, earlier, NOW) == "at 12:00 UTC on 2026-10-21"
+    assert window_text(NOW, NOW, NOW) == f"at {NOW:%H:%M} UTC today"
     assert window_text(earlier, NOW, NOW) == "between 2026-10-21 12:00 and 2026-10-22 12:00 UTC"
     assert parse_stamp("2026-10-22T08:00:00Z") == datetime(2026, 10, 22, 8, tzinfo=UTC)
     assert [silent_text(s) for s in (90, 5400, 7200, 100_000, 300_000)] == [
@@ -812,6 +818,37 @@ def test_a_viewer_opens_the_change_instead_of_the_acknowledge_form(
     assert (event.action_label, event.action_href) == ("Open", f"/changes/{seeded['critical']}")
 
 
+def test_the_leading_item_is_the_most_severe_then_the_first_stored(store: Database) -> None:
+    # source 1 is the store fixture's own push source
+    stored_first = add_event(
+        store,
+        1,
+        at(hours=-1),
+        "critical",
+        [("networks", "low"), ("policies", "critical"), ("wlans", "critical")],
+    )
+    tie = add_event(store, 1, at(hours=-2), "high", [("dns", "high"), ("vpn", "high")])
+    with store.read() as connection:
+        worst = worst_items(connection, [stored_first, tie])
+    assert worst[stored_first].resource == "policies"
+    assert worst[tie].resource == "dns"
+    assert worst[stored_first].object_name == "obj"
+
+
+def test_the_leading_items_of_many_changes_are_read_in_chunks(
+    store: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the drift lines ask for 30 days of changes at once; the lookup splits the id list
+    monkeypatch.setattr(change_queries, "_WORST_CHUNK", 2)
+    ids = [
+        add_event(store, 1, at(hours=-hour), "high", [(f"res-{hour}", "high")])
+        for hour in range(1, 6)
+    ]
+    with store.read() as connection:
+        worst = worst_items(connection, ids)
+    assert [worst[event_id].resource for event_id in ids] == [f"res-{h}" for h in range(1, 6)]
+
+
 def test_the_attention_list_puts_critical_events_first_then_the_sources(
     service: DashboardService, seeded: dict[str, int]
 ) -> None:
@@ -827,7 +864,8 @@ def test_the_attention_list_puts_critical_events_first_then_the_sources(
     ]
     event = attention[0]
     assert event.critical and event.href == f"/changes/{seeded['critical']}"
-    assert event.title == "3 changes in 2 resource types, highest severity critical"
+    # the title names the most severe item (the first critical one) and counts the rest
+    assert event.title == "Name changed on obj, and 2 more"
     assert event.where == "lab-controller, detected between 10:00 and 11:00 UTC today"
     assert (event.action_label, event.action_href) == (
         "Review",
@@ -902,7 +940,8 @@ def test_the_drift_lines_mark_each_check_or_each_day(
         "kind": "change",
         "age": lab.checks[1]["age"],
         "severity": "critical",
-        "summary": "3 changes in 2 resource types, highest severity critical",
+        # the drift line names a change by its title, like the list and Needs attention
+        "summary": "Name changed on obj, and 2 more",
         "href": f"/changes/{seeded['critical']}",
     }
     xo = lines["office-xo"]
@@ -925,6 +964,42 @@ def test_the_drift_lines_mark_each_check_or_each_day(
     assert [check["age"] for check in xo.checks] == [float(day) for day in range(10, 0, -1)]
     assert lines["branch-gw"].checks == () and lines[HOSTILE_NAME].checks == ()
     assert DRIFT_MAX_CHECKS == 31
+
+
+def test_only_the_changes_that_become_drift_marks_are_titled(
+    store: Database, seeded: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A month can hold thousands of changes; a strip keeps at most 31 marks per source, so only
+    the leading items of those changes are read."""
+    unmarked = [
+        add_event(store, 1, at(days=-5, minutes=-minute), "low", [("res", "low")])
+        for minute in range(1, 41)
+    ]
+    asked: list[list[int]] = []
+
+    def counted(connection: sa.Connection, event_ids: Sequence[int]) -> dict[int, WorstItem]:
+        asked.append(list(event_ids))
+        return worst_items(connection, event_ids)
+
+    monkeypatch.setattr(dashboard_module, "worst_items", counted)
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(
+                sources.c.id,
+                sources.c.name,
+                sources.c.type,
+                sources.c.enabled,
+                sources.c.last_checked_at,
+                sources.c.controller_version,
+                sources.c.state,
+                sources.c.options,
+            )
+        ).all()
+        _, lines = source_overview(connection, rows, NOW)
+    marks = [check["href"] for line in lines for check in line.checks if check["kind"] == "change"]
+    assert asked == [[seeded["critical"], seeded["high"]]]
+    assert marks == [f"/changes/{seeded['critical']}", f"/changes/{seeded['high']}"]
+    assert not set(unmarked) & set(asked[0])
 
 
 def test_the_checks_of_the_last_hours_are_drawn_at_the_today_end_of_the_strip(
@@ -992,8 +1067,7 @@ def test_the_activity_timeline_is_newest_first_without_bodies_or_noise(
     # an acknowledgement or a note names the source of its change
     assert texts[0] == f"ada added a note to change {seeded['critical']} on lab-controller"
     assert texts[1] == "Check of lab-controller failed: no answer within 30 seconds"
-    critical_text = "Critical change on lab-controller: 3 changes in 2 resource types, "
-    assert critical_text + "highest severity critical" in texts
+    assert "Critical change on lab-controller: Name changed on obj, and 2 more" in texts
     assert f"ada acknowledged change {seeded['high']} on office-xo" in texts
     assert "ada added source office-xo" in texts
     assert "system ran the retention job" not in texts  # older than the 20 newest entries

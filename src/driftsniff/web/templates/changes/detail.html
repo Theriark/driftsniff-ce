@@ -22,7 +22,7 @@
 <div class="summary-head">
   <div>
     <div class="badges">{{ severity_badge(change.severity) }} {% if change.status == "acknowledged" %}{{ status_badge("ok", "Acknowledged") }}{% else %}{{ status_badge("warn", "Open", "i-dash") }}{% endif %}{% if detail.muted_item_count %} {{ status_badge("stale", count_words(detail.muted_item_count, "muted item")) }}{% endif %}</div>
-    <h1>{{ change.summary }}</h1>
+    <h1>{{ change_title(change.summary, change.worst, change.item_count) }}</h1>
     <div class="meta">
       <span>Source <a href="/sources/{{ change.source_id }}">{{ change.source_name }}</a></span>
       <span>Detected {{ window }}</span>
