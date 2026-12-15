@@ -17,9 +17,11 @@ from argon2 import PasswordHasher, Type, extract_parameters
 
 from driftsniff.db import tables
 from driftsniff.db.engine import Database
+from driftsniff.web import bearer
 from driftsniff.web.auth import (
     ABSOLUTE_LIFETIME,
     ACTION_SETUP_COMPLETED,
+    ACTION_TOKEN_REVOKED,
     ACTION_USER_DELETED,
     ACTION_USER_DISABLED,
     ACTION_USER_LOCKED,
@@ -35,6 +37,7 @@ from driftsniff.web.auth import (
     SetupUnavailableError,
     UserInUseError,
     UsernameError,
+    UsernameRetiredError,
     check_password_policy,
     make_password_hasher,
     new_setup_code,
@@ -772,6 +775,17 @@ def test_a_deleted_user_takes_their_sessions_and_tokens_along(
     assert auth.delete_user(ada, actor="root")
     assert auth.authenticate(grant.cookie_value) is None
     with store.read() as connection:
+        actions = connection.execute(
+            sa.select(tables.audit_events.c.action, tables.audit_events.c.target)
+            .where(tables.audit_events.c.actor == "root")
+            .order_by(tables.audit_events.c.id)
+        ).all()
+    # the token that went with the user is named in the log before the delete
+    assert [tuple(row) for row in actions][-2:] == [
+        (ACTION_TOKEN_REVOKED, _TOKEN_ROW["token_prefix"]),
+        (ACTION_USER_DELETED, "ada"),
+    ]
+    with store.read() as connection:
         left = connection.execute(sa.select(sa.func.count()).select_from(tables.api_tokens))
         assert left.scalar_one() == 0
         audit = connection.execute(
@@ -802,3 +816,57 @@ def test_a_role_change_takes_effect_on_the_next_request_and_is_audited(
             )
         ).scalar_one()
     assert detail == {"from": "viewer", "to": "operator"}
+
+
+def test_only_taking_the_admin_role_away_revokes_tokens(auth: AuthService, store: Database) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada", CORRECT, "operator")
+    with store.write() as connection:
+        connection.execute(sa.insert(tables.api_tokens).values({**_TOKEN_ROW, "user_id": ada}))
+
+    def active() -> int:
+        with store.read() as connection:
+            query = sa.select(sa.func.count()).where(tables.api_tokens.c.revoked_at.is_(None))
+            return int(connection.execute(query.select_from(tables.api_tokens)).scalar_one())
+
+    # a change that does not take the admin role away revokes nothing
+    assert auth.set_user_role(ada, "viewer", actor="root")
+    assert auth.set_user_role(ada, "admin", actor="root")
+    assert auth.set_user_role(ada, "admin", actor="root")
+    assert active() == 1
+    assert auth.set_user_role(ada, "operator", actor="root")
+    assert active() == 0
+    # the same action a revoke in Settings writes
+    assert ACTION_TOKEN_REVOKED == bearer.ACTION_TOKEN_REVOKED
+
+
+def test_the_name_of_a_deleted_user_is_not_given_again(auth: AuthService) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada.lovelace", CORRECT, "operator")
+    assert auth.delete_user(ada, actor="root")
+    with pytest.raises(UsernameRetiredError, match="belonged to a deleted user"):
+        auth.create_user(" Ada.Lovelace ", CORRECT, "viewer")
+    assert isinstance(UsernameRetiredError("x"), UsernameError)
+    assert [user.username for user in auth.list_users()] == ["root"]
+    # another name is fine
+    auth.create_user("ada.byron", CORRECT, "viewer")
+
+
+def test_the_first_admin_cannot_take_the_name_of_a_deleted_user(
+    auth: AuthService, store: Database
+) -> None:
+    with store.write() as connection:
+        connection.execute(
+            sa.insert(tables.audit_events).values(
+                at="2026-12-15T10:00:00Z",
+                actor="old-admin",
+                action=ACTION_USER_DELETED,
+                target="ada",
+                detail={"role": "admin"},
+            )
+        )
+    code = auth.issue_setup_code()
+    with pytest.raises(UsernameRetiredError):
+        auth.complete_setup(code, "ada", CORRECT, ADDRESS)
+    # the refused name left the code valid
+    assert auth.complete_setup(code, "grace", CORRECT, ADDRESS).principal.username == "grace"

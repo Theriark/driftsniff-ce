@@ -21,7 +21,7 @@
 <section class="card settings-card" id="role" aria-labelledby="role-h">
   <div class="settings-card__head">
     <h2 id="role-h">Role</h2>
-    <p class="hint">The new role holds from their next page. At least one admin always stays enabled.</p>
+    <p class="hint">The new role holds from their next page. Taking the admin role away also revokes their API tokens. At least one admin always stays enabled.</p>
   </div>
   {% set role_error = failure.fields.get("role", "") if failure and failure.form == "role" else "" %}
   <form class="settings-form" method="post" action="/settings/users/{{ user.user_id }}/role" novalidate aria-labelledby="role-h">

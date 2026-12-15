@@ -385,7 +385,8 @@ async def change_role(
     if not found:
         raise HTTPException(status_code=404, detail="no such user")
     if html:
-        return _saved("user-role-changed")
+        unchanged = user.role == fields.get("role", "").strip().lower()
+        return _saved("user-role-unchanged" if unchanged else "user-role-changed")
     changed = await _found_user(service, user_id)
     return JSONResponse({"user": _user(changed)})
 

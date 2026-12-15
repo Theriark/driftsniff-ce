@@ -908,3 +908,28 @@ def test_a_bad_role_marks_the_role_field_and_a_user_with_work_is_kept(kit: Kit) 
     page = html(response, 409)
     assert "The user was not deleted" in page.text()
     assert "disable the user instead" in page.text()
+
+
+def test_saving_the_same_role_says_nothing_changed(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    before = actions(kit)
+    response = submit(kit, admin, f"/settings/users/{viewer_id}/role", {"role": "viewer"})
+    saved(response, "user-role-unchanged", "users")
+    page = html(kit.client.get("/settings?notice=user-role-unchanged", headers=browser(admin)))
+    assert "Role unchanged" in page.text() and "Role changed" not in page.text()
+    assert actions(kit) == before
+
+
+def test_a_deleted_users_name_marks_the_user_name_field(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    saved(
+        submit(kit, admin, f"/settings/users/{viewer_id}/delete", {"confirm": "viewer"}),
+        "user-deleted",
+        "users",
+    )
+    fields = {"username": "viewer", "password": NEW_PASSWORD, "role": "viewer"}
+    page = html(submit(kit, admin, "/settings/users", fields), 422)
+    marked(page, "user-username")
+    assert "This name belonged to a deleted user; choose another." in page.text()

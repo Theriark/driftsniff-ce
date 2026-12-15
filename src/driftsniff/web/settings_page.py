@@ -58,6 +58,7 @@ NOTICES: Final = {
     ),
     "user-enabled": ("User enabled", "They can sign in again."),
     "user-role-changed": ("Role changed", "Their next page already has the new role."),
+    "user-role-unchanged": ("Role unchanged", "They already had that role; nothing was changed."),
     "user-deleted": ("User deleted", "Their sessions and API tokens are gone with them."),
     "token-revoked": ("Token revoked", "Programs that send it are refused from now on."),
     "channel-saved": (
@@ -83,6 +84,7 @@ NOTICE_SECTIONS: Final = {
     "user-disabled": "users",
     "user-enabled": "users",
     "user-role-changed": "users",
+    "user-role-unchanged": "users",
     "user-deleted": "users",
     "token-revoked": "tokens",
     "channel-saved": "notifications",

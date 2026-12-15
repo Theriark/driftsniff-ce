@@ -91,6 +91,8 @@ ACTION_USER_DISABLED: Final = "user.disabled"
 ACTION_USER_ENABLED: Final = "user.enabled"
 ACTION_USER_ROLE_CHANGED: Final = "user.role_changed"
 ACTION_USER_DELETED: Final = "user.deleted"
+# The action TokenService.revoke writes (bearer.ACTION_TOKEN_REVOKED; bearer imports this module).
+ACTION_TOKEN_REVOKED: Final = "token.revoked"  # noqa: S105
 ACTION_PROFILE_CHANGED: Final = "user.profile_changed"
 ACTION_PASSWORD_CHANGED: Final = "user.password_changed"  # noqa: S105 (an audit action name)
 # The account page (docs/auth.md, Account): the shown name, the picture and the theme.
@@ -162,6 +164,10 @@ class UsernameError(AuthError, ValueError):
 
 class UsernameTakenError(UsernameError):
     """The user name follows the rules but another user already has it."""
+
+
+class UsernameRetiredError(UsernameError):
+    """The user name belonged to a deleted user; the audit log still names that person by it."""
 
 
 class PasswordPolicyError(AuthError, ValueError):
@@ -505,6 +511,10 @@ class AuthService:
         Returns False when no such user exists; ValueError for an unknown role. Taking the admin
         role from the only enabled admin raises LastAdminError and changes nothing (checked in the
         same transaction). The same role again changes nothing and writes no audit event.
+
+        Only an admin makes API tokens, so taking the admin role away also revokes every token of
+        the user that is still active, in the same transaction, each with its own
+        ``token.revoked`` event as a revoke in Settings writes.
         """
         if role not in ROLE_RANK:
             raise ValueError(f"the role must be one of: {', '.join(USER_ROLES)}")
@@ -524,10 +534,15 @@ class AuthService:
             connection.execute(sa.update(users).where(users.c.id == user_id).values(role=role))
             detail = {"from": str(row.role), "to": role}
             _audit(connection, now, actor, ACTION_USER_ROLE_CHANGED, row.username, detail)
+            if row.role == "admin" and role != "admin":
+                _revoke_tokens_of(connection, now, actor, user_id)
         return True
 
     def delete_user(self, user_id: int, *, actor: str) -> bool:
         """Delete a user with their sessions and API tokens; False when no such user exists.
+
+        Each token that is still active is revoked first, with its own ``token.revoked`` event, so
+        the audit log says which tokens went with the user.
 
         The only enabled admin raises LastAdminError. A user whose name stands on recorded work
         (an acknowledgement, a note, a mute, or a note sent with one of their tokens) raises
@@ -550,6 +565,7 @@ class AuthService:
                     "the user has acknowledgements, notes or mutes on record; disable the user"
                     " instead"
                 )
+            _revoke_tokens_of(connection, now, actor, user_id)
             connection.execute(sa.delete(users).where(users.c.id == user_id))
             _audit(connection, now, actor, ACTION_USER_DELETED, row.username, {"role": row.role})
         return True
@@ -859,6 +875,20 @@ def _keep_one_enabled_admin(connection: Connection, user_id: int) -> None:
         raise LastAdminError("at least one admin must stay enabled")
 
 
+def _revoke_tokens_of(connection: Connection, now: datetime, actor: str, user_id: int) -> None:
+    """Revoke every active API token of the user, one ``token.revoked`` event each."""
+    active = connection.execute(
+        sa.select(api_tokens.c.id, api_tokens.c.token_prefix)
+        .where(api_tokens.c.user_id == user_id, api_tokens.c.revoked_at.is_(None))
+        .order_by(api_tokens.c.id)
+    ).all()
+    for token in active:
+        connection.execute(
+            sa.update(api_tokens).where(api_tokens.c.id == token.id).values(revoked_at=stamp(now))
+        )
+        _audit(connection, now, actor, ACTION_TOKEN_REVOKED, token.token_prefix, None)
+
+
 def _has_recorded_work(connection: Connection, user_id: int) -> bool:
     """Whether an acknowledgement, a note, a mute or a token's note names the user."""
     tokens = sa.select(api_tokens.c.id).where(api_tokens.c.user_id == user_id)
@@ -906,6 +936,15 @@ def _code_matches(stored_hash: str | None, code: str) -> bool:
 def _insert_user(
     connection: Connection, username: str, password_hash: str, role: str, now: datetime
 ) -> int:
+    """Insert a user. A name a deleted user had is refused (UsernameRetiredError), so an older
+    audit entry or activity line that names it never reads as the new person's."""
+    retired = connection.execute(
+        sa.select(audit_events.c.id)
+        .where(audit_events.c.action == ACTION_USER_DELETED, audit_events.c.target == username)
+        .limit(1)
+    ).first()
+    if retired is not None:
+        raise UsernameRetiredError("this name belonged to a deleted user; choose another")
     try:
         result = connection.execute(
             sa.insert(users).values(

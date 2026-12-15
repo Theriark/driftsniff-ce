@@ -367,6 +367,36 @@ def test_an_admin_changes_a_role_which_holds_from_the_next_request(kit: Kit) -> 
     assert audit_actions(kit) == before
 
 
+def test_taking_the_admin_role_away_revokes_the_users_api_tokens(kit: Kit) -> None:
+    """Only an admin makes tokens; a demoted admin must not keep a working read or enrich token."""
+    admin = kit.new_session("admin")
+    body = {"username": "boss", "password": NEW_PASSWORD, "role": "admin"}
+    assert post(kit, admin, "/settings/users", body).status_code == 201
+    boss = kit.auth.login("boss", NEW_PASSWORD, "127.0.0.1")
+    boss_session = Session(boss.cookie_value, boss.principal.csrf_token)
+    assert kit.client.get("/api/v1/changes", headers=kit.bearer("read")).status_code == 200
+    already = len(audit_actions(kit))
+    admin_id = kit.user_ids["admin"]
+    changed = post(kit, boss_session, f"/settings/users/{admin_id}/role", {"role": "operator"})
+    assert changed.status_code == 200
+    assert kit.client.get("/api/v1/changes", headers=kit.bearer("read")).status_code == 401
+    enrich = kit.client.post(
+        "/api/v1/changes/1/enrichments",
+        headers=kit.bearer("enrich"),
+        json={"provider_label": "x", "summary": "y"},
+    )
+    assert enrich.status_code == 401
+    events = audit_actions(kit)[already:]
+    assert events[0] == ("boss", "user.role_changed", "admin")
+    revoked = [event for event in events if event[1] == "token.revoked"]
+    assert len(revoked) == len(kit.token_values) and {event[0] for event in revoked} == {"boss"}
+    listed = kit.client.get("/tokens", headers=boss_session.headers()).json()
+    assert {token["status"] for token in listed["tokens"]} == {"revoked"}
+    # the admin role given back does not bring the tokens back
+    post(kit, boss_session, f"/settings/users/{admin_id}/role", {"role": "admin"})
+    assert kit.client.get("/api/v1/changes", headers=kit.bearer("both")).status_code == 401
+
+
 def test_a_role_change_is_refused_for_yourself_and_for_an_unknown_role(kit: Kit) -> None:
     admin = kit.new_session("admin")
     admin_id = kit.user_ids["admin"]
@@ -425,6 +455,20 @@ def test_an_admin_deletes_a_user_with_the_typed_name(kit: Kit) -> None:
         ).status_code
         == 404
     )
+
+
+def test_the_name_of_a_deleted_user_is_refused_on_the_username_field(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    operator_id = kit.user_ids["operator"]
+    assert post(kit, admin, f"/settings/users/{operator_id}/delete", {"confirm": "operator"})
+    body = {"username": "Operator", "password": NEW_PASSWORD, "role": "operator"}
+    refused = post(kit, admin, "/settings/users", body)
+    assert refused.status_code == 422
+    assert refused.json() == {
+        "detail": "this name belonged to a deleted user; choose another",
+        "field": "username",
+    }
+    assert user_names(kit) == ["admin", "viewer"]
 
 
 def test_a_delete_is_refused_for_yourself_and_for_a_user_with_recorded_work(kit: Kit) -> None:

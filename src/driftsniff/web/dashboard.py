@@ -301,6 +301,9 @@ RESOURCE_LABELS: Final = {
     "zabbix-authentication": "Authentication settings",
 }
 
+# The roles as the timeline names them after "changed the role of user ... to".
+ROLE_WORDS: Final = {"viewer": "viewer", "operator": "operator", "admin": "admin"}
+
 # Audit actions as the timeline words them: actor, verb phrase, then the target.
 AUDIT_VERBS: Final = {
     "setup.completed": "completed the first-run setup",
@@ -1580,9 +1583,19 @@ def _activity(connection: Connection, names: Mapping[int, str]) -> tuple[Activit
         current = int(audit_row.id) >= created.get(target, 0)
         label, href = audit_target(target, names, detail, current=current)
         text = f"{audit_row.actor} {verb}" + (" " if label else "")
-        entries.append(Activity("", text, label, href, "", parse_stamp(str(audit_row.at))))
+        tail = _audit_tail(action, detail)
+        entries.append(Activity("", text, label, href, tail, parse_stamp(str(audit_row.at))))
     entries.sort(key=lambda entry: entry.when, reverse=True)
     return tuple(entries[:ACTIVITY_LIMIT])
+
+
+def _audit_tail(action: str, detail: Mapping[str, Any]) -> str:
+    """What an audit entry adds after its target: the new role of a role change."""
+    if action == "user.role_changed":
+        role = detail.get("to")
+        if isinstance(role, str) and role in ROLE_WORDS:
+            return f" to {ROLE_WORDS[role]}"
+    return ""
 
 
 def _source_created_ids(connection: Connection, targets: set[str]) -> dict[str, int]:

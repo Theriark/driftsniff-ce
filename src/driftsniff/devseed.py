@@ -43,6 +43,7 @@ from driftsniff.web.auth import (
     AuthService,
     PasswordPolicyError,
     UsernameError,
+    UsernameRetiredError,
     check_password_policy,
     make_password_hasher,
     normalise_username,
@@ -218,6 +219,10 @@ def seed_dev_accounts(
         elif row is None:
             try:
                 auth.create_user(names[role], passwords[role], role)
+            except UsernameRetiredError as error:
+                raise DevSeedError(
+                    f"{username_variable_for(role)} names a deleted user; choose another name"
+                ) from error
             except UsernameError as error:
                 raise DevSeedError(
                     f"the user {names[role]} appeared while seeding; run it again"
