@@ -1,6 +1,6 @@
 # Security model
 
-Threat model of driftsniff CE 27.0.0. Each control names the test that proves it. A control with no test, or with a known weakness, is listed under Known limits. The tests run in CI on every change.
+Threat model of driftsniff CE 27.0.0. Each control names the test that proves it, or says that no test was found. What the product does not protect against is listed under Known limits. The tests run in CI on every change.
 
 ## What is sensitive
 
@@ -113,7 +113,7 @@ Collector rebinding is closed for UniFi and Xen Orchestra.
 |---|---|
 | Hash-locked requirements, `--require-hashes`, no index | `test_check_lock_hashes.py`; Dockerfile |
 | pip-audit; Trivy HIGH/CRITICAL with a fix; licence allow list | CI Dependency audit, Image scan, Licences (`test_check_licenses.py`) |
-| gitleaks on files and pull request commits | CI Secret scan |
+| gitleaks on files and pull request commits (a push to `development` scans its files) | CI Secret scan |
 | Actions pinned by SHA; SBOM; one image built, scanned, smoked, then pushed | CI Build image, SBOM; `.github/workflows/ci.yml`, `docs/ci-cd.md` |
 
 #### Backups and data handling
@@ -126,19 +126,16 @@ Collector rebinding is closed for UniFi and Xen Orchestra.
 
 ## Known limits
 
-No high-severity weakness is known in 27.0.0. These limits are known and documented.
+What driftsniff does not protect against, and what to do about it on your installation.
 
-| Id | Severity | Gap | Fix |
-|---|---|---|---|
-| G2 | Low | With `DRIFTSNIFF_TRUSTED_PROXY=true` uvicorn uses `forwarded_allow_ips=*` (`cli.py`). If the port is reachable by anything but the proxy, `X-Forwarded-For` (resets the per-address throttle; per-user throttle and lock remain) and `X-Forwarded-Proto` are forgeable. Default compose binds 127.0.0.1, trusted proxy off. No test. | Proxy list from a setting; document that the port must not be exposed. |
-| G3 | Low | Anyone knowing a user name can lock that user for 15 minutes, including the only admin. Throttle is in memory, single worker, 4096 keys (eviction possible; stored lock unaffected). | Accept for CE and document; optional CLI unlock. |
-| G4 | Low | gitleaks runs only in CI: no documented local command or pre-commit config; commit scan only on pull requests, a push to `development` scans files only. `.gitleaksignore` has three exact-commit entries for synthetic fixtures with reasons; reviewed, acceptable. | Document a local command or pre-commit config; scan pushed commits. |
-| G5 | Low | The first-run setup code is printed once to stdout, so it lands in container logs. By design; single use. | Document that first-start logs are sensitive until setup is done. |
-| G6 | Low | Member hash: anonymous set members are ordered by an unsalted SHA-256 of canonical content (`core/normalize.py::_set_sort_key`). After redaction it is a sort key only; the shown label comes from a keyed fingerprint (`core/order.py`). Not stored or shown today; if it were, a low-entropy member could be guessed. | Keep it a sort key; add a test that fails if the digest is stored or rendered. |
-| G7 | Low | The last-admin guard sits only in the disable path, the only way an admin can be removed today (no role-change or delete route). A future such route would bypass it with no test to notice. | Call the same guard in any new route; add a service test. |
-| G8 | Low | No HSTS or Permissions-Policy. The cookie is Secure only when the app sees HTTPS: behind a TLS proxy without `TRUSTED_PROXY=true` it is not. Access log off and data directory 0700 are untested. | Document the proxy requirement; consider HSTS for an https base URL; add the two tests. |
-| G9 | Low | Dependabot covers GitHub Actions only; Python requirements and the base image `python:3.12-slim-bookworm` (tag, not digest) have no update automation; SBOM not signed or attested. | Add pip and docker ecosystems; pin the base by digest. |
-| G10 | Low | Backups hold the full configuration history and encrypted credentials; no automated test restores a backup and starts from it. | Add a restore test; document backup storage. |
-| G11 | Info | The scanner is a safety net: non-secret-shaped values in free text are stored as they are. | Covered by the sensitivity statement. |
+| Limit | What it means | What to do |
+|---|---|---|
+| Forwarded headers | With `DRIFTSNIFF_TRUSTED_PROXY=true`, driftsniff trusts `X-Forwarded-For` and `X-Forwarded-Proto` from any client (`cli.py`). If anything but the proxy can reach the port, both are forgeable: a forged address resets the per-address sign-in throttle (the per-user throttle and lock remain) and a forged scheme decides the cookie's Secure flag. The default compose binds 127.0.0.1 with the setting off. | Set it only behind a proxy you control that overwrites both headers, and never expose the application port beside the proxy. |
+| Locking a user | Anyone who knows a user name can lock that user for 15 minutes with ten wrong passwords, the only admin included. The sign-in throttle is kept in memory for one process (at most 4,096 keys); the stored lock is not affected by that. | Keep a second admin; a lock ends on its own after 15 minutes. |
+| The first-run setup code | The setup code is printed once to the container log at the first start, so the log holds it until the first admin exists. It works once. | Treat the first-start logs as sensitive until setup is done, or create the first admin at once. |
+| HTTPS and headers | driftsniff sends no HSTS or Permissions-Policy header. The session cookie is Secure only when driftsniff sees HTTPS: behind a TLS proxy without `DRIFTSNIFF_TRUSTED_PROXY=true` it is not. | Run it behind a TLS proxy with `DRIFTSNIFF_TRUSTED_PROXY=true`, and add HSTS at the proxy. |
+| Updates of the image | Fixes in Python packages and in the base image (`python:3.12-slim-bookworm`, by tag) reach an installation only with a new release image. | Install new releases promptly; pin the image by digest as [install.md](install.md) shows. |
+| Backups | A backup holds the full configuration history and the encrypted credentials, and is as sensitive as the data volume. | Store backups like the data volume, apart from the key volume, and try a restore before you need one ([operations.md](operations.md)). |
+| Plain values in free text | The scanner catches secret shapes only; a password typed as plain words into a description or note of a controller is stored as it is (see What is sensitive). | Keep credentials out of free-text fields of your controllers. |
 
 Report a suspected vulnerability privately, as [SECURITY.md](../SECURITY.md) describes.
