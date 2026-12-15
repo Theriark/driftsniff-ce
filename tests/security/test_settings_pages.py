@@ -21,9 +21,11 @@ settings page, each with its tests here:
 4. retention 29, 366 and text are refused with the field marked and nothing stored; 30 and 365
    are kept: ``test_retention_outside_its_rule_is_refused_with_the_field_marked``,
    ``test_retention_30_and_365_are_saved``, ``test_the_storage_warning_follows_its_rule_too``;
-5. users are added, disabled and enabled; a disabled user's sessions end:
+5. users are added, disabled and enabled; a disabled user's sessions end; a user's own page
+   changes the role and deletes the user with the typed name:
    ``test_an_admin_adds_disables_and_enables_a_user_from_the_page``,
-   ``test_a_taken_name_is_refused_with_the_name_marked``;
+   ``test_a_taken_name_is_refused_with_the_name_marked``,
+   ``test_a_role_is_changed_and_a_user_deleted_from_the_page``;
 6. every write needs the CSRF value, hostile names are escaped, the page has no inline style or
    script: ``test_every_form_of_the_page_posts_the_csrf_value_and_fails_without_it``,
    ``test_a_hostile_user_name_is_escaped``, ``test_the_page_has_no_inline_style_or_script``;
@@ -32,8 +34,10 @@ settings page, each with its tests here:
 
 Carry-overs of the PR 107 verdicts: the last-admin guard through the HTTP
 route (``test_the_last_enabled_admin_cannot_be_disabled_through_the_route`` and
-``test_an_admin_cannot_disable_their_own_account_from_the_page``; there is no route that changes
-a role, see ``test_no_route_changes_a_role``) and the generic text for an unknown field
+``test_an_admin_cannot_disable_their_own_account_from_the_page``; the role and delete routes
+bring their own,
+``test_the_last_enabled_admin_keeps_the_role_and_the_account_through_the_routes``) and the
+generic text for an unknown field
 (``test_an_unknown_field_is_refused_without_repeating_its_name``). Carry-overs of the PR 108
 review (notes): number fields carry the server's bounds, a refused channel
 does not fill the SMTP login back in, and a show-once answer turns a reload into the plain page.
@@ -55,7 +59,7 @@ import pytest
 import sqlalchemy as sa
 from httpx import Response
 
-from driftsniff.db.tables import audit_events, settings, users
+from driftsniff.db.tables import audit_events, path_mutes, settings, users
 from driftsniff.sources.retention import MAX_RETENTION_DAYS, MIN_RETENTION_DAYS
 from driftsniff.web.bearer import MAX_EXPIRY_DAYS, hash_token
 from driftsniff.web.settings_page import UNKNOWN_FIELD_TEXT
@@ -63,7 +67,6 @@ from driftsniff.web.settings_store import MAX_STORAGE_WARNING_GB, MIN_STORAGE_WA
 from driftsniff.web.templating import static_url
 
 from .appkit import CORRECT, Kit, Session
-from .routekit import real_routes
 
 BROWSER = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 NEW_PASSWORD = "CANARY-a new user password"  # noqa: S105
@@ -617,15 +620,54 @@ def test_the_last_enabled_admin_cannot_be_disabled_through_the_route(
     assert "user.disabled" not in actions(kit)
 
 
-def test_no_route_changes_a_role(kit: Kit) -> None:
-    # The services have no role change or demotion; the page offers none, so the last-admin rule has
-    # only the disable route to guard. A new route here must bring its own last-admin test.
-    for method, path in real_routes(kit.app):
-        if path.startswith("/settings/users"):
-            assert path.endswith(("/disable", "/enable")) or path == "/settings/users", path
-            assert method == "POST", path
-    text = show(kit, kit.new_session("admin")).text
-    assert "/role" not in text and "demote" not in text.lower()
+@pytest.mark.parametrize(
+    ("action", "fields", "title"),
+    [
+        ("role", {"role": "viewer"}, "The role was not changed"),
+        ("delete", {"confirm": "boss"}, "The user was not deleted"),
+    ],
+)
+def test_the_last_enabled_admin_keeps_the_role_and_the_account_through_the_routes(
+    kit: Kit, monkeypatch: pytest.MonkeyPatch, action: str, fields: dict[str, str], title: str
+) -> None:
+    """Every route that can take an admin away brings its own last-admin test. As for disable,
+    the other admin's disabling of the first lands while the first's request is on its way: the
+    request finds the second admin the last one enabled, is refused with 409 and changes nothing,
+    for JSON and for the page."""
+    admin = kit.new_session("admin")
+    created = {"username": "boss", "password": NEW_PASSWORD, "role": "admin"}
+    saved(submit(kit, admin, "/settings/users", created), "user-added", "users")
+    boss_id = next(user.user_id for user in kit.auth.list_users() if user.username == "boss")
+    service = kit.app.state.admin_settings
+    name = "set_user_role" if action == "role" else "delete_user"
+    real = getattr(service, name)
+
+    def raced(*args: Any, **kwargs: Any) -> bool:
+        with kit.store.write() as connection:
+            connection.execute(
+                sa.update(users).where(users.c.id == kit.user_ids["admin"]).values(disabled=True)
+            )
+        return bool(real(*args, **kwargs))
+
+    def enable_first_admin() -> None:
+        with kit.store.write() as connection:
+            connection.execute(
+                sa.update(users).where(users.c.id == kit.user_ids["admin"]).values(disabled=False)
+            )
+
+    monkeypatch.setattr(service, name, raced)
+    path = f"/settings/users/{boss_id}/{action}"
+    as_json = kit.client.post(path, headers=admin.headers(), json=fields)
+    assert as_json.status_code == 409
+    assert as_json.json() == {"detail": "at least one admin must stay enabled"}
+    enable_first_admin()
+    page = html(submit(kit, admin, path, fields), 409)
+    assert title in page.text() and "At least one admin must stay enabled." in page.text()
+    enable_first_admin()
+    with kit.store.read() as connection:
+        role = connection.execute(sa.select(users.c.role).where(users.c.id == boss_id)).scalar()
+    assert role == "admin"
+    assert "user.role_changed" not in actions(kit) and "user.deleted" not in actions(kit)
 
 
 # ---- 6. CSRF, escaping, policy ----------------------------------------------------------------
@@ -794,3 +836,75 @@ def test_a_show_once_answer_turns_a_reload_into_the_plain_page(kit: Kit) -> None
     assert 'window.history.replaceState(null, "", "/settings");' in script.text
     for banned in ("fetch(", "XMLHttpRequest", "innerHTML", "eval(", "location.reload"):
         assert banned not in script.text, banned
+
+
+# ---- 5b. a user's own page: role and delete ----------------------------------------------------
+
+
+def test_manage_opens_the_page_of_a_user_with_role_and_delete(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    settings_page = html(show(kit, admin))
+    links = {str(attrs.get("href")) for attrs in settings_page.attrs("a")}
+    assert f"/settings/users/{viewer_id}" in links
+    # your own row has no Manage link, like it has no disable form
+    assert f"/settings/users/{kit.user_ids['admin']}" not in links
+    page = html(kit.client.get(f"/settings/users/{viewer_id}", headers=browser(admin)))
+    forms = {attrs.get("action") for attrs in page.attrs("form")}
+    assert forms >= {f"/settings/users/{viewer_id}/role", f"/settings/users/{viewer_id}/delete"}
+    assert page.by_id("confirm-name").get("value") is None
+    assert "Type viewer to confirm" in page.text()
+
+
+def test_your_own_page_offers_neither_a_role_nor_a_delete(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    page = html(kit.client.get(f"/settings/users/{kit.user_ids['admin']}", headers=browser(admin)))
+    assert not [a for a in page.attrs("form") if "/settings/users/" in str(a.get("action"))]
+    assert "You cannot change your own role or delete your own account." in page.text()
+
+
+def test_a_role_is_changed_and_a_user_deleted_from_the_page(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    response = submit(kit, admin, f"/settings/users/{viewer_id}/role", {"role": "operator"})
+    saved(response, "user-role-changed", "users")
+    assert (
+        "Role changed"
+        in html(kit.client.get("/settings?notice=user-role-changed", headers=browser(admin))).text()
+    )
+    response = submit(kit, admin, f"/settings/users/{viewer_id}/delete", {"confirm": "viewer"})
+    saved(response, "user-deleted", "users")
+    assert actions(kit)[-2:] == ["user.role_changed", "user.deleted"]
+
+
+def test_a_wrong_name_marks_the_confirm_field_and_is_not_filled_back(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    response = submit(kit, admin, f"/settings/users/{viewer_id}/delete", {"confirm": "CANARY-x"})
+    page = html(response, 422)
+    marked(page, "confirm-name")
+    assert "Type the user name exactly as it is shown to delete the user." in page.text()
+    assert "The user was not deleted" in page.text() and "CANARY-x" not in response.text
+    assert page.by_id("confirm-name").get("value") is None
+
+
+def test_a_bad_role_marks_the_role_field_and_a_user_with_work_is_kept(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    page = html(submit(kit, admin, f"/settings/users/{viewer_id}/role", {"role": "root"}), 422)
+    marked(page, "user-role")
+    assert "The role must be one of: viewer, operator, admin." in page.text()
+    with kit.store.write() as connection:
+        connection.execute(
+            sa.insert(path_mutes).values(
+                workspace_id=1,
+                resource="networks",
+                path_pattern="name",
+                user_id=viewer_id,
+                created_at="2026-12-15T10:00:00Z",
+            )
+        )
+    response = submit(kit, admin, f"/settings/users/{viewer_id}/delete", {"confirm": "viewer"})
+    page = html(response, 409)
+    assert "The user was not deleted" in page.text()
+    assert "disable the user instead" in page.text()

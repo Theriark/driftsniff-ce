@@ -37,6 +37,7 @@ from driftsniff.web.settings_service import Overview, SettingsService
 
 SETTINGS_PATH: Final = "/settings"
 TEMPLATE: Final = "settings/page.html"
+USER_TEMPLATE: Final = "settings/user.html"
 GIGABYTE: Final = 1024**3
 
 # The sections of the page, in order: the id of each card and the label of its tab.
@@ -56,6 +57,8 @@ NOTICES: Final = {
         "Their sessions ended. They cannot sign in until you enable them again.",
     ),
     "user-enabled": ("User enabled", "They can sign in again."),
+    "user-role-changed": ("Role changed", "Their next page already has the new role."),
+    "user-deleted": ("User deleted", "Their sessions and API tokens are gone with them."),
     "token-revoked": ("Token revoked", "Programs that send it are refused from now on."),
     "channel-saved": (
         "Notification channel saved",
@@ -79,6 +82,8 @@ NOTICE_SECTIONS: Final = {
     "user-added": "users",
     "user-disabled": "users",
     "user-enabled": "users",
+    "user-role-changed": "users",
+    "user-deleted": "users",
     "token-revoked": "tokens",
     "channel-saved": "notifications",
     "channel-removed": "notifications",
@@ -367,3 +372,22 @@ async def render_settings(
         context["storage"] = storage_meter(about.database_bytes, overview.storage_warning_gb)
         context["retention"] = retention_meter(overview.retention_days)
     return page(TEMPLATE, shell, status=status, **context)
+
+
+async def render_user_page(
+    request: Request,
+    admin: Principal,
+    user: UserRow,
+    *,
+    status: int = 200,
+    failure: Failure | None = None,
+) -> HTMLResponse:
+    """The page of one user (``/settings/users/{id}``): their role, and deleting them.
+
+    ``failure`` marks the refused form (``role`` or ``delete``); the typed confirmation is never
+    filled back in.
+    """
+    shell = shell_for(request, admin, "User", "settings")
+    return page(
+        USER_TEMPLATE, shell, status=status, user=user, failure=failure, now=datetime.now(UTC)
+    )

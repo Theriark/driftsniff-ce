@@ -308,6 +308,8 @@ AUDIT_VERBS: Final = {
     "user.locked": "locked user",
     "user.disabled": "disabled user",
     "user.enabled": "enabled user",
+    "user.role_changed": "changed the role of user",
+    "user.deleted": "deleted user",
     "token.created": "created API token",
     "token.revoked": "revoked API token",
     "source.create": "added source",

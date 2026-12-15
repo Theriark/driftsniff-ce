@@ -14,8 +14,9 @@ from fastapi.testclient import TestClient
 
 from driftsniff import __version__
 from driftsniff.config import Settings
-from driftsniff.db.tables import audit_events, settings, users
+from driftsniff.db.tables import audit_events, path_mutes, settings, users
 from driftsniff.main import create_app
+from driftsniff.web.auth import LastAdminError
 
 from .appkit import CORRECT, ORIGIN, Kit, Session
 
@@ -33,6 +34,8 @@ def writes(kit: Kit) -> list[tuple[str, dict[str, str]]]:
         ("/settings/users", {"username": "ada", "password": NEW_PASSWORD, "role": "viewer"}),
         (f"/settings/users/{viewer}/disable", {}),
         (f"/settings/users/{viewer}/enable", {}),
+        (f"/settings/users/{viewer}/role", {"role": "operator"}),
+        (f"/settings/users/{viewer}/delete", {"confirm": "viewer"}),
     ]
 
 
@@ -326,6 +329,150 @@ def test_a_second_admin_may_disable_the_first_whose_session_then_ends(kit: Kit) 
     assert disabled_users(kit) == ["admin"]
 
 
+# -- role change and delete -----------------------------------------------------------------
+
+
+def roles(kit: Kit) -> dict[str, str]:
+    with kit.store.read() as connection:
+        rows = connection.execute(sa.select(users.c.username, users.c.role))
+        return {str(row.username): str(row.role) for row in rows}
+
+
+def audit_detail(kit: Kit, action: str) -> Any:
+    with kit.store.read() as connection:
+        query = sa.select(audit_events.c.detail).where(audit_events.c.action == action)
+        return connection.execute(query).scalar_one()
+
+
+def test_an_admin_changes_a_role_which_holds_from_the_next_request(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer = kit.new_session("viewer")
+    viewer_id = kit.user_ids["viewer"]
+    assert kit.client.get("/settings", headers=viewer.headers()).status_code == 403
+    response = post(kit, admin, f"/settings/users/{viewer_id}/role", {"role": " Admin "})
+    assert response.status_code == 200
+    assert response.json()["user"]["role"] == "admin"
+    assert roles(kit)["viewer"] == "admin"
+    # the same session has the new role at once: no sign-in again
+    assert kit.client.get("/settings", headers=viewer.headers()).status_code == 200
+    assert audit_detail(kit, "user.role_changed") == {"from": "viewer", "to": "admin"}
+    # the same role again changes nothing and writes no second event
+    before = audit_actions(kit)
+    assert (
+        post(kit, admin, f"/settings/users/{viewer_id}/role", {"role": "admin"}).json()["user"][
+            "role"
+        ]
+        == "admin"
+    )
+    assert audit_actions(kit) == before
+
+
+def test_a_role_change_is_refused_for_yourself_and_for_an_unknown_role(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    admin_id = kit.user_ids["admin"]
+    own = post(kit, admin, f"/settings/users/{admin_id}/role", {"role": "viewer"})
+    assert own.status_code == 409 and own.json()["detail"] == "you cannot change your own role"
+    bad = post(kit, admin, f"/settings/users/{kit.user_ids['viewer']}/role", {"role": "root"})
+    assert bad.status_code == 422 and bad.json()["field"] == "role"
+    assert "root" not in bad.text
+    assert roles(kit) == {"admin": "admin", "operator": "operator", "viewer": "viewer"}
+
+
+def test_the_last_enabled_admin_keeps_the_admin_role_and_cannot_be_deleted(kit: Kit) -> None:
+    """Through the routes the acting admin is another enabled admin, so the guard holds for a
+    disabled actor or a change made in between; it sits in the same transaction as the write."""
+    admin = kit.new_session("admin")
+    body = {"username": "boss", "password": NEW_PASSWORD, "role": "admin"}
+    boss_id = post(kit, admin, "/settings/users", body).json()["user"]["id"]
+    # with two enabled admins, one may take the admin role from the other
+    assert (
+        post(kit, admin, f"/settings/users/{boss_id}/role", {"role": "operator"}).json()["user"][
+            "role"
+        ]
+        == "operator"
+    )
+    admin_id = kit.user_ids["admin"]
+    for change in (
+        lambda: kit.auth.set_user_role(admin_id, "viewer", actor="boss"),
+        lambda: kit.auth.delete_user(admin_id, actor="boss"),
+    ):
+        with pytest.raises(LastAdminError):
+            change()
+    assert roles(kit)["admin"] == "admin" and "admin" in user_names(kit)
+    # a disabled admin does not count as the one that stays, and is no obstacle either
+    assert kit.auth.set_user_role(boss_id, "admin", actor="admin")
+    assert post(kit, admin, f"/settings/users/{boss_id}/disable", {}).status_code == 200
+    with pytest.raises(LastAdminError):
+        kit.auth.set_user_role(admin_id, "operator", actor="boss")
+    assert kit.auth.delete_user(boss_id, actor="admin")
+
+
+def test_an_admin_deletes_a_user_with_the_typed_name(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    operator = kit.new_session("operator")
+    operator_id = kit.user_ids["operator"]
+    wrong = post(kit, admin, f"/settings/users/{operator_id}/delete", {"confirm": "operat0r"})
+    assert wrong.status_code == 422 and wrong.json()["field"] == "confirm"
+    assert "operat0r" not in wrong.text
+    response = post(kit, admin, f"/settings/users/{operator_id}/delete", {"confirm": " Operator "})
+    assert response.status_code == 200 and response.json() == {"deleted": True}
+    assert user_names(kit) == ["admin", "viewer"]
+    assert kit.auth.authenticate(operator.cookie) is None
+    assert audit_detail(kit, "user.deleted") == {"role": "operator"}
+    assert (
+        post(
+            kit, admin, f"/settings/users/{operator_id}/delete", {"confirm": "operator"}
+        ).status_code
+        == 404
+    )
+
+
+def test_a_delete_is_refused_for_yourself_and_for_a_user_with_recorded_work(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    admin_id = kit.user_ids["admin"]
+    own = post(kit, admin, f"/settings/users/{admin_id}/delete", {"confirm": "admin"})
+    assert own.status_code == 409 and own.json()["detail"] == "you cannot delete your own account"
+    viewer_id = kit.user_ids["viewer"]
+    with kit.store.write() as connection:
+        connection.execute(
+            sa.insert(path_mutes).values(
+                workspace_id=1,
+                resource="networks",
+                path_pattern="name",
+                user_id=viewer_id,
+                created_at="2026-12-15T10:00:00Z",
+            )
+        )
+    kept = post(kit, admin, f"/settings/users/{viewer_id}/delete", {"confirm": "viewer"})
+    assert kept.status_code == 409 and "disable the user instead" in kept.json()["detail"]
+    assert user_names(kit) == ["admin", "operator", "viewer"]
+    # the admin's own tokens (the kit made them) are not work: the operator has none either
+    assert (
+        post(
+            kit,
+            admin,
+            f"/settings/users/{kit.user_ids['operator']}/delete",
+            {"confirm": "operator"},
+        ).status_code
+        == 200
+    )
+
+
+def test_an_unknown_user_or_field_is_refused_on_role_and_delete(kit: Kit) -> None:
+    admin = kit.new_session("admin")
+    viewer_id = kit.user_ids["viewer"]
+    assert post(kit, admin, "/settings/users/99999/role", {"role": "viewer"}).status_code == 404
+    assert post(kit, admin, "/settings/users/99999/delete", {"confirm": "x"}).status_code == 404
+    assert kit.client.get("/settings/users/99999", headers=admin.headers()).status_code == 404
+    assert post(kit, admin, "/settings/users/0/role", {"role": "viewer"}).status_code == 422
+    extra = post(kit, admin, f"/settings/users/{viewer_id}/role", {"role": "admin", "x": "1"})
+    assert extra.status_code == 422 and roles(kit)["viewer"] == "viewer"
+    shown = kit.client.get(f"/settings/users/{viewer_id}", headers=admin.headers())
+    assert shown.json() == {
+        "user": {**shown.json()["user"], "username": "viewer", "role": "viewer"}
+    }
+
+
 # -- audit ----------------------------------------------------------------------------------
 
 
@@ -339,6 +486,8 @@ def test_every_write_is_audited_with_the_admin_as_actor_and_no_secret(kit: Kit) 
         ("/settings/users", {"username": "ada", "password": NEW_PASSWORD, "role": "viewer"}),
         (f"/settings/users/{viewer}/disable", {}),
         (f"/settings/users/{viewer}/enable", {}),
+        (f"/settings/users/{viewer}/role", {"role": "operator"}),
+        (f"/settings/users/{viewer}/delete", {"confirm": "viewer"}),
     ):
         assert post(kit, admin, path, body).status_code in (200, 201), path
     assert audit_actions(kit)[already:] == [
@@ -347,6 +496,8 @@ def test_every_write_is_audited_with_the_admin_as_actor_and_no_secret(kit: Kit) 
         ("admin", "user.created", "ada"),
         ("admin", "user.disabled", "viewer"),
         ("admin", "user.enabled", "viewer"),
+        ("admin", "user.role_changed", "viewer"),
+        ("admin", "user.deleted", "viewer"),
     ]
     with kit.store.read() as connection:
         text = str([tuple(row) for row in connection.execute(sa.select(audit_events))])

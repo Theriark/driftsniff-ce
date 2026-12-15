@@ -100,8 +100,9 @@ only their own account (`driftsniff.web.routes_account`, migration 0007).
 
 Passwords, cookie values and setup codes are never written to a log. The audit log records
 `setup.completed`, `user.created`, `user.locked`, `user.disabled`, `user.enabled`,
+`user.role_changed`, `user.deleted`,
 `user.profile_changed` (the field, never its value) and `user.password_changed` (actor and
-target are user names; no secret). A user added or disabled from the settings routes is audited
+target are user names; no secret). A user added, disabled, given another role or deleted from the settings routes is audited
 with the admin as the actor; the two admin settings have their own actions (`docs/settings.md`).
 
 ## Related parts

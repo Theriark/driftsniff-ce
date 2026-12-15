@@ -1,0 +1,63 @@
+{# The page of one user (driftsniff.web.settings_page.render_user_page, docs/settings.md), admins
+   only, opened from Manage in the Users table: change the role, or delete the user with the name
+   typed to confirm, as a source is deleted. Your own account has neither: another admin changes
+   it. A refused form comes back marked, with focus on its message; the typed name is never filled
+   back in. #}
+{% extends "base.html" %}
+{% from "page_header.html" import page_header %}
+{% from "components/states.html" import banner %}
+{% block head %}<link rel="stylesheet" href="{{ static_url('settings.css') }}">{% endblock %}
+
+{% block content %}
+{{ page_header(user.username, user.role | capitalize ~ (", disabled" if user.disabled else ""), crumbs=[{"href": "/settings#users", "label": "Settings"}]) }}
+
+<div class="settings">
+{% if user.is_you %}
+<section class="card settings-card" aria-labelledby="you-h">
+  <div class="settings-card__head"><h2 id="you-h">Your own account</h2></div>
+  <p class="hint">You cannot change your own role or delete your own account. Another admin can.</p>
+</section>
+{% else %}
+<section class="card settings-card" id="role" aria-labelledby="role-h">
+  <div class="settings-card__head">
+    <h2 id="role-h">Role</h2>
+    <p class="hint">The new role holds from their next page. At least one admin always stays enabled.</p>
+  </div>
+  {% set role_error = failure.fields.get("role", "") if failure and failure.form == "role" else "" %}
+  <form class="settings-form" method="post" action="/settings/users/{{ user.user_id }}/role" novalidate aria-labelledby="role-h">
+    <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+    {% if failure and failure.form == "role" %}<div class="page-banner" tabindex="-1" autofocus>{{ banner("error", failure.title, "" if role_error else failure.text) }}</div>{% endif %}
+    <div class="settings-form__fields">
+      <div class="field">
+        <label for="user-role">Role</label>
+        <select class="input" id="user-role" name="role" aria-describedby="user-role-help{% if role_error %} user-role-error{% endif %}"{% if role_error %} aria-invalid="true"{% endif %}>
+          {% for role in ("viewer", "operator", "admin") %}
+          <option value="{{ role }}"{% if role == user.role %} selected{% endif %}>{{ role | capitalize }}</option>
+          {% endfor %}
+        </select>
+        <span class="help" id="user-role-help">Viewer: sees changes, sources and history. Operator: also runs checks and acknowledges changes. Admin: also changes sources, users and settings.</span>
+        {% if role_error %}<span class="error" id="user-role-error">{{ role_error }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="form-actions"><button class="btn" type="submit">Save role</button></div>
+  </form>
+</section>
+
+<section class="card confirm" id="delete" aria-labelledby="del-h">
+  <h2 id="del-h">Delete this user</h2>
+  <p class="item__rule">Removes the user with their sessions and API tokens; the audit log keeps their name. A user who acknowledged a change, wrote a note or set a mute cannot be deleted: disable them instead. Type the user name to confirm.</p>
+  {% set confirm_error = failure.fields.get("confirm", "") if failure and failure.form == "delete" else "" %}
+  <form method="post" action="/settings/users/{{ user.user_id }}/delete" class="stack" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+    {% if failure and failure.form == "delete" %}<div class="page-banner" tabindex="-1" autofocus>{{ banner("error", failure.title, "" if confirm_error else failure.text) }}</div>{% endif %}
+    <div class="field">
+      <label for="confirm-name">Type {{ user.username }} to confirm</label>
+      <input class="input" id="confirm-name" name="confirm" autocomplete="off" required{% if confirm_error %} aria-invalid="true" aria-describedby="confirm-name-error"{% endif %}>
+      {% if confirm_error %}<span class="error" id="confirm-name-error">{{ confirm_error }}</span>{% endif %}
+    </div>
+    <div class="form-row"><button class="btn btn--danger" type="submit">Delete user</button></div>
+  </form>
+</section>
+{% endif %}
+</div>
+{% endblock %}

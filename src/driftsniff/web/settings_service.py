@@ -33,6 +33,7 @@ from driftsniff.web.auth import (
     AuthService,
     LastAdminError,
     PasswordPolicyError,
+    UserInUseError,
     UsernameError,
     UsernameTakenError,
     UserSummary,
@@ -56,6 +57,7 @@ ACTION_STORAGE_CHANGED: Final = "settings.storage_warning_changed"
 FIELD_USERNAME: Final = "username"
 FIELD_PASSWORD: Final = "password"  # noqa: S105 - a form field name, not a password
 FIELD_ROLE: Final = "role"
+FIELD_CONFIRM: Final = "confirm"
 _LAST_RUN_KEYS: Final = ("events_deleted", "snapshots_thinned", "states_removed", "freed_bytes")
 
 
@@ -232,4 +234,46 @@ class SettingsService:
                 user_id, disabled=disabled, actor=actor, keep_one_admin=True
             )
         except LastAdminError as error:
+            raise SettingConflictError(str(error)) from None
+
+    def find_user(self, user_id: int) -> UserSummary | None:
+        """The user as the Users table lists them, or None."""
+        return next((user for user in self._auth.list_users() if user.user_id == user_id), None)
+
+    def set_user_role(self, user_id: int, role: str, *, actor_id: int, actor: str) -> bool:
+        """Give a user another role; False when there is no such user.
+
+        SettingInputError (field ``role``) for an unknown role; SettingConflictError for your own
+        account and for the last enabled admin.
+        """
+        wanted_role = role.strip().lower()
+        if wanted_role not in USER_ROLES:
+            allowed = ", ".join(USER_ROLES)
+            raise SettingInputError(FIELD_ROLE, f"the role must be one of: {allowed}")
+        if user_id == actor_id:
+            raise SettingConflictError("you cannot change your own role")
+        try:
+            return self._auth.set_user_role(user_id, wanted_role, actor=actor)
+        except LastAdminError as error:
+            raise SettingConflictError(str(error)) from None
+
+    def delete_user(self, user_id: int, confirm: str, *, actor_id: int, actor: str) -> bool:
+        """Delete a user whose name was typed to confirm; False when there is no such user.
+
+        SettingInputError (field ``confirm``) when the typed name is not the user name;
+        SettingConflictError for your own account, the last enabled admin and a user with recorded
+        work (disable them instead).
+        """
+        if user_id == actor_id:
+            raise SettingConflictError("you cannot delete your own account")
+        user = self.find_user(user_id)
+        if user is None:
+            return False
+        if confirm.strip().lower() != user.username:
+            raise SettingInputError(
+                FIELD_CONFIRM, "type the user name exactly as it is shown to delete the user"
+            )
+        try:
+            return self._auth.delete_user(user_id, actor=actor)
+        except (LastAdminError, UserInUseError) as error:
             raise SettingConflictError(str(error)) from None
