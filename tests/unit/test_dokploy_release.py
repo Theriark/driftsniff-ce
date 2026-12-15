@@ -842,7 +842,7 @@ def test_stderr_warnings_and_stdout_lines_appear_in_true_order(
     assert log[0][1].startswith("No previous image")
     assert log[1][1].startswith("Deployment requested")
     assert log[2][1].startswith("WARN:") and "HTTP 401" in log[2][1]
-    assert log[3][1].startswith("PASS: Dokploy application image is exactly")
+    assert log[3][1].startswith("PASS: the Stage application image is exactly")
     assert out.pending == [] and err.pending == []
 
 
@@ -952,6 +952,71 @@ def test_the_application_id_is_never_printed_or_written_to_outputs(
         assert body["applicationId"] == REAL_APP_ID
 
 
+FAKE_HOST = "deploy-7h2.internal.example.net"
+OTHER_HOST = "10.20.30.40"
+
+
+@pytest.mark.parametrize(
+    ("argv", "outcomes"),
+    [
+        (
+            ["assert-image", "--image", IMAGE],
+            [
+                urllib.error.HTTPError(
+                    f"https://{FAKE_HOST}/api/application.one",
+                    404,
+                    "status",
+                    Message(),
+                    io.BytesIO(
+                        json.dumps(
+                            {
+                                "message": f"Application {REAL_APP_ID} not found on {FAKE_HOST}",
+                                "url": f"https://{FAKE_HOST}/api/application.one?"
+                                f"applicationId={REAL_APP_ID}",
+                                "upstream": f"{OTHER_HOST}:3000",
+                            }
+                        ).encode("utf-8")
+                    ),
+                )
+            ],
+        ),
+        (
+            ["show-image"],
+            [
+                urllib.error.URLError(
+                    "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: "
+                    f"certificate is not valid for '{FAKE_HOST}' ({REAL_APP_ID})"
+                )
+            ]
+            * 4,
+        ),
+    ],
+)
+def test_api_errors_never_print_the_application_id_or_a_host(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    argv: list[str],
+    outcomes: list[BaseException],
+) -> None:
+    """An HTTP error body or a transport error naming the id or a host is masked everywhere."""
+    module = load_module()
+    install_http(monkeypatch, module, {"application.one": list(outcomes)})
+    monkeypatch.setenv("DOKPLOY_URL", f"https://{FAKE_HOST}")
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    label = ["--application-id", REAL_APP_ID, "--application-label", "the Stage application"]
+    monkeypatch.setattr(sys, "argv", ["dokploy_release.py", argv[0], *label, *argv[1:]])
+    assert module.main() == 1
+    captured = capsys.readouterr()
+    printed = captured.out + captured.err + (output.read_text() if output.exists() else "")
+    for secret in (REAL_APP_ID, FAKE_HOST, OTHER_HOST, "internal.example"):
+        assert secret not in printed
+    assert "ERROR: The deploy API GET application.one failed" in captured.err
+    assert "<host>" in captured.err
+    assert "Dokploy" not in printed
+
+
 def test_messages_name_the_application_label(monkeypatch: pytest.MonkeyPatch) -> None:
     module = load_module()
     log: list[tuple[str, str]] = []
@@ -961,7 +1026,7 @@ def test_messages_name_the_application_label(monkeypatch: pytest.MonkeyPatch) ->
     assert [text for _stream, text in log] == [
         "No previous image for the Stage application; first deployment",
         f"Deployment requested for the Stage application: {IMAGE}",
-        f"PASS: Dokploy application image is exactly {IMAGE}",
+        f"PASS: the Stage application image is exactly {IMAGE}",
     ]
     install_fake(monkeypatch, module, [{"dockerImage": IMAGE}] * 2)
     module.assert_image(make_args())
@@ -973,4 +1038,4 @@ def test_messages_name_the_application_label(monkeypatch: pytest.MonkeyPatch) ->
 def test_the_label_defaults_to_a_neutral_name() -> None:
     module = load_module()
     args = module.build_parser().parse_args(["show-image", "--application-id", APP])
-    assert args.application_label == "the Dokploy application"
+    assert args.application_label == "the application"
