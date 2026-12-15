@@ -899,7 +899,8 @@ def source_overview(
         _source_health(row, last_runs.get(int(row.id)), streaks.get(int(row.id), 0), now)
         for row in source_rows
     )
-    return health, _driftlines(health, runs_30, events_30, now)
+    lines = _driftlines(health, runs_30, events_30, now, titles=_titles_of(connection))
+    return health, lines
 
 
 # ---- the service -------------------------------------------------------------------------
@@ -954,6 +955,9 @@ class DashboardService:
             activity = _activity(connection, names)
             warning_bytes = storage_warning_bytes(connection)
             open_by_source = _open_items_by_source(connection)
+            driftlines = _driftlines(
+                health, runs_30, events_30, now, open_by_source, titles=_titles_of(connection)
+            )
         return Dashboard(
             now=now,
             has_sources=True,
@@ -962,7 +966,7 @@ class DashboardService:
             ),
             posture=_posture(open_events),
             attention=attention,
-            driftlines=_driftlines(health, runs_30, events_30, now, open_by_source),
+            driftlines=driftlines,
             trend=trend,
             by_source=by_source,
             by_resource=by_resource,
@@ -1050,13 +1054,14 @@ def _runs_since(connection: Connection, since: str) -> list[Any]:
 
 @dataclass(frozen=True, slots=True)
 class _Event:
-    """A change of the drift lines, named by its title like everywhere else."""
+    """A change of the drift lines; only the changes that become marks get a title."""
 
     id: int
     source_id: int
     created_at: str
     max_severity: str
-    title: str
+    summary: str
+    item_count: int
 
 
 def _events_since(connection: Connection, since: str) -> list[_Event]:
@@ -1072,17 +1077,28 @@ def _events_since(connection: Connection, since: str) -> list[_Event]:
         .where(change_events.c.created_at >= since)
         .order_by(change_events.c.created_at, change_events.c.id)
     ).all()
-    worst = worst_items(connection, [int(row.id) for row in rows])
     return [
         _Event(
             int(row.id),
             int(row.source_id),
             str(row.created_at),
             str(row.max_severity),
-            change_title(str(row.summary), worst.get(int(row.id)), int(row.item_count)),
+            str(row.summary),
+            int(row.item_count),
         )
         for row in rows
     ]
+
+
+def _mark_titles(connection: Connection, marks: Sequence[_Event]) -> dict[int, str]:
+    """The titles of the changes that became drift marks, read for those changes only.
+
+    A window can hold thousands of changes, but a strip keeps at most 31 marks per source.
+    """
+    worst = worst_items(connection, [mark.id for mark in marks])
+    return {
+        mark.id: change_title(mark.summary, worst.get(mark.id), mark.item_count) for mark in marks
+    }
 
 
 def _failed_streaks(runs_30: Sequence[Any]) -> dict[int, int]:
@@ -1230,19 +1246,23 @@ def _attention(
 def _driftlines(
     health: Sequence[SourceHealth],
     runs_30: Sequence[Any],
-    events_30: Sequence[Any],
+    events_30: Sequence[_Event],
     now: datetime,
     open_by_source: Mapping[int, Mapping[str, int]] | None = None,
+    *,
+    titles: Callable[[Sequence[_Event]], Mapping[int, str]] | None = None,
 ) -> tuple[DriftRow, ...]:
     """One strip per source: per check up to 31 checks in 30 days, else one mark per UTC day.
 
-    Every check carries its age in days, so the strip draws it at its time.
+    Every check carries its age in days, so the strip draws it at its time. The marks are chosen
+    first; ``titles`` then names only the changes that became marks (without it a mark keeps the
+    stored summary).
     """
     by_source: dict[int, list[Any]] = defaultdict(list)
     for run in runs_30:
         by_source[int(run.source_id)].append(run)
-    events_by_key: dict[tuple[int, str], Any] = {}
-    events_by_day: dict[tuple[int, date], Any] = {}
+    events_by_key: dict[tuple[int, str], _Event] = {}
+    events_by_day: dict[tuple[int, date], _Event] = {}
     for event in events_30:
         source_id = int(event.source_id)
         created = str(event.created_at)
@@ -1251,14 +1271,20 @@ def _driftlines(
         current = events_by_day.get((source_id, day))
         if current is None or _rank(event) > _rank(current):
             events_by_day[(source_id, day)] = event
-    rows: list[DriftRow] = []
+    strips: list[tuple[SourceHealth, list[Any], bool, list[_Mark]]] = []
     for source in health:
         source_runs = by_source.get(source.id, [])
         per_day = len(source_runs) > DRIFT_MAX_CHECKS
         if per_day:
-            checks = _checks_per_day(source.id, source_runs, events_by_day, now)
+            marks = _checks_per_day(source.id, source_runs, events_by_day, now)
         else:
-            checks = _checks_per_run(source.id, source_runs, events_by_key, now)
+            marks = _checks_per_run(source.id, source_runs, events_by_key, now)
+        strips.append((source, source_runs, per_day, marks))
+    marked = {event.id: event for *_, marks in strips for event, _, _ in marks if event is not None}
+    named = titles(list(marked.values())) if titles is not None and marked else {}
+    rows: list[DriftRow] = []
+    for source, source_runs, per_day, marks in strips:
+        checks = [_check_of(event, failed, age, named) for event, failed, age in marks]
         count = len(source_runs)
         meta = source_type_label(source.type)
         if source.version:
@@ -1290,14 +1316,24 @@ def _rank(event: Any) -> int:
     return SEVERITIES.index(str(event.max_severity))
 
 
-def _check_of(event: Any | None, failed: bool, age: float) -> dict[str, Any]:
+# One mark of a strip before it is drawn: its change (if any), whether the check failed, its age.
+_Mark = tuple[_Event | None, bool, float]
+
+
+def _titles_of(connection: Connection) -> Callable[[Sequence[_Event]], Mapping[int, str]]:
+    return lambda marks: _mark_titles(connection, marks)
+
+
+def _check_of(
+    event: _Event | None, failed: bool, age: float, titles: Mapping[int, str]
+) -> dict[str, Any]:
     if event is not None:
         return {
             "kind": "change",
             "age": age,
             "severity": str(event.max_severity),
-            "summary": event.title,
-            "href": f"/changes/{int(event.id)}",
+            "summary": titles.get(event.id, event.summary),
+            "href": f"/changes/{event.id}",
         }
     return {"kind": "failed" if failed else "ok", "age": age}
 
@@ -1305,25 +1341,25 @@ def _check_of(event: Any | None, failed: bool, age: float) -> dict[str, Any]:
 def _checks_per_run(
     source_id: int,
     source_runs: Sequence[Any],
-    events_by_key: Mapping[tuple[int, str], Any],
+    events_by_key: Mapping[tuple[int, str], _Event],
     now: datetime,
-) -> list[dict[str, Any]]:
+) -> list[_Mark]:
     """One check per run, aged from when it finished."""
-    checks: list[dict[str, Any]] = []
+    checks: list[_Mark] = []
     for run in source_runs:
         finished = str(run.finished_at)
         event = events_by_key.get((source_id, finished))
         age = (now - parse_stamp(finished)).total_seconds() / 86400
-        checks.append(_check_of(event, run.status != "ok" and event is None, age))
+        checks.append((event, run.status != "ok" and event is None, age))
     return checks
 
 
 def _checks_per_day(
     source_id: int,
     source_runs: Sequence[Any],
-    events_by_day: Mapping[tuple[int, date], Any],
+    events_by_day: Mapping[tuple[int, date], _Event],
     now: datetime,
-) -> list[dict[str, Any]]:
+) -> list[_Mark]:
     """One check per UTC day of the window that had a run: the worst outcome of that day.
 
     A day's mark sits at its day: today at the right end, 30 days ago at the left."""
@@ -1335,13 +1371,13 @@ def _checks_per_day(
         if run.status != "ok":
             bad_days.add(day)
     today = now.date()
-    checks: list[dict[str, Any]] = []
+    checks: list[_Mark] = []
     for offset in range(DRIFT_DAYS, -1, -1):
         day = today - timedelta(days=offset)
         if day not in run_days:
             continue
         event = events_by_day.get((source_id, day))
-        checks.append(_check_of(event, day in bad_days and event is None, float(offset)))
+        checks.append((event, day in bad_days and event is None, float(offset)))
     return checks
 
 

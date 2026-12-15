@@ -4,6 +4,7 @@ The page modules and the dashboard share them, so a change reads the same on eve
 here reads the database; the caller hands over the stored item that leads a change.
 """
 
+import re
 from typing import Final
 
 from driftsniff.changes.views import WorstItem
@@ -79,8 +80,6 @@ ACRONYMS: Final = frozenset(
     {
         "id",
         "ip",
-        "ipv4",
-        "ipv6",
         "mac",
         "url",
         "uri",
@@ -97,14 +96,12 @@ ACRONYMS: Final = frozenset(
         "uuid",
         "cpu",
         "vm",
-        "vms",
         "wan",
         "lan",
         "vpn",
         "nat",
         "mtu",
         "acl",
-        "acls",
         "http",
         "https",
         "smb",
@@ -122,36 +119,71 @@ ACRONYMS: Final = frozenset(
         "bmc",
         "ipmi",
         "smtp",
-        "pin",
         "otp",
+        "ca",
         "cidr",
     }
 )
 
 
+# Short names with their own casing; they also hold together as one word in a field name.
+CASINGS: Final = {"ipv4": "IPv4", "ipv6": "IPv6", "oauth": "OAuth"}
+
+# The words of a field name: a casing above; a short name with its version (SNMPv3) or plural
+# (VDIs) as written; one capital before a word (QWeb) as written; a run of capitals (CACert gives
+# CA, then Cert); a word with an optional capital first, digits staying with the word they follow
+# (eth0, sha256); or other characters ($, [n]), which keep to the words next to them. Underscores,
+# dashes and spaces only separate.
+_WORDS: Final = re.compile(
+    r"(?i:ipv[46]|oauth)(?![a-z0-9])"
+    r"|[A-Z]{2,}v[0-9]+[a-z]?(?![a-z])"
+    r"|[A-Z]{2,}s(?![a-z])"
+    r"|(?<![A-Z])[A-Z][A-Z][a-z]+"
+    r"|[A-Z]+[0-9]*(?![a-z])"
+    r"|[A-Z]?[a-z0-9]+"
+    r"|[^A-Za-z0-9_\s-]+"
+)
+
+
 def _word(word: str) -> str:
-    """One spelled-out word, in capitals when it is a known short name."""
-    return word.upper() if word.lower() in ACRONYMS else word
+    """One spelled-out word: a known short name in capitals, its plural with a small s.
+
+    ``vlan`` reads VLAN, ``vms`` VMs and a run of two, ``TLSCA``, TLS CA; a word the field name
+    writes with more than one capital (FQDN, SNMPv3) stays as written; any other word is lower
+    case.
+    """
+    lower = word.lower()
+    if lower in CASINGS:
+        return CASINGS[lower]
+    if lower in ACRONYMS:
+        return lower.upper()
+    if lower.endswith("s") and lower[:-1] in ACRONYMS:
+        return f"{lower[:-1].upper()}s"
+    if word.isupper():
+        for cut in range(2, len(lower) - 1):
+            if lower[:cut] in ACRONYMS and lower[cut:] in ACRONYMS:
+                return f"{word[:cut]} {word[cut:]}"
+    if sum(character.isupper() for character in word) > 1:
+        return word
+    return lower
 
 
 def _spell_out(name: str) -> str:
     """A field name as words: ``secureBoot`` and ``secure_boot`` both read Secure boot.
 
     A known short name is written in capitals: ``vlanId`` reads VLAN ID, ``mac_address`` MAC
-    address.
+    address, ``tlsAuthWithCACert`` TLS auth with CA cert.
     """
-    letters: list[str] = []
-    previous = ""
-    for character in name:
-        if character in "_-":
-            letters.append(" ")
-        elif character.isupper() and previous and (previous.islower() or previous.isdigit()):
-            letters.append(" " + character.lower())
-        else:
-            letters.append(character)
-        previous = character
-    words = [_word(word) for word in "".join(letters).split()]
-    text = " ".join(words)
+    text = ""
+    glue = True
+    for match in _WORDS.finditer(name):
+        word = match.group()
+        if not word[0].isalnum():
+            text += word
+            glue = True
+            continue
+        text += ("" if glue else " ") + _word(word)
+        glue = False
     return text[:1].upper() + text[1:]
 
 
@@ -181,6 +213,11 @@ def kind_label(change_kind: str) -> str:
     return KIND_LABELS.get(change_kind, _spell_out(change_kind))
 
 
+def _on(head: str, object_name: str | None) -> str:
+    """The head of a title with the object it happened on, when the object has a name."""
+    return f"{head} on {object_name}" if object_name else head
+
+
 def change_title(summary: str, worst: WorstItem | None, item_count: int) -> str:
     """The title of a change: what its most severe item did, and how many more there are.
 
@@ -191,17 +228,25 @@ def change_title(summary: str, worst: WorstItem | None, item_count: int) -> str:
         return summary
     if worst.change_kind == "schema_drift":
         head = "New fields appeared with this version"
-    elif worst.change_kind in ("moved", "order_changed"):
-        head = f"{field_label(worst.path) if worst.path.strip() else 'Order'} order changed"
+    elif worst.change_kind == "order_changed":
+        label = field_label(worst.path) if worst.path.strip() else ""
+        if not label:
+            head = "Order changed"
+        elif label.lower().endswith("order"):
+            head = f"{label} changed"
+        else:
+            head = f"{label} order changed"
+        head = _on(head, worst.object_name)
+    elif worst.change_kind == "moved":
+        label = field_label(worst.path).replace(", entry ", " entry ") if worst.path.strip() else ""
+        head = _on(f"{label or 'An entry'} moved", worst.object_name)
     elif worst.path.strip() == "":
         subject = worst.object_name or "An object"
         head = f"{subject} {kind_label(worst.change_kind).lower()}"
     else:
         label = field_label(worst.path)
         secret = " (secret)" if worst.field_class == "secret" else ""
-        head = f"{label}{secret} {kind_label(worst.change_kind).lower()}"
-        if worst.object_name:
-            head = f"{head} on {worst.object_name}"
+        head = _on(f"{label}{secret} {kind_label(worst.change_kind).lower()}", worst.object_name)
     more = item_count - 1
     if more <= 0:
         return head

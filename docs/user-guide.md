@@ -86,6 +86,8 @@ diamond for high, a triangle for medium and a dot for low.
 
 - Search by text, or filter by source, severity (critical, high and above, and so on), status,
   resource type and a range of UTC days, then select Apply.
+- Search finds a change by its stored summary and the names of its objects, not by every word of
+  the title the list shows.
 - Sort by Severity or Detected with the column heads.
 - Comfortable and Compact change the row height; the choice is kept in your browser.
 - A muted path is hidden from this list only. The hint line says how many changes mutes hide, and

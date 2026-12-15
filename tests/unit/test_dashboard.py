@@ -9,7 +9,7 @@ acknowledgement comment) are canaries.
 
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
@@ -23,6 +23,7 @@ from httpx import Response
 from driftsniff.changes import queries as change_queries
 from driftsniff.changes.filters import parse_filters
 from driftsniff.changes.queries import ChangeQueries, worst_items
+from driftsniff.changes.views import WorstItem
 from driftsniff.config import Settings
 from driftsniff.db.engine import Database, database_path
 from driftsniff.db.migrate import upgrade_to_head
@@ -38,6 +39,7 @@ from driftsniff.db.tables import (
     sources,
 )
 from driftsniff.main import create_app
+from driftsniff.web import dashboard as dashboard_module
 from driftsniff.web.auth import SESSION_COOKIE, AuthService, make_password_hasher
 from driftsniff.web.dashboard import (
     ACTIVITY_ROWS,
@@ -63,6 +65,7 @@ from driftsniff.web.dashboard import (
     resource_label,
     ring_segments,
     silent_text,
+    source_overview,
     stamp,
     storage_bytes,
     storage_stat,
@@ -961,6 +964,42 @@ def test_the_drift_lines_mark_each_check_or_each_day(
     assert [check["age"] for check in xo.checks] == [float(day) for day in range(10, 0, -1)]
     assert lines["branch-gw"].checks == () and lines[HOSTILE_NAME].checks == ()
     assert DRIFT_MAX_CHECKS == 31
+
+
+def test_only_the_changes_that_become_drift_marks_are_titled(
+    store: Database, seeded: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A month can hold thousands of changes; a strip keeps at most 31 marks per source, so only
+    the leading items of those changes are read."""
+    unmarked = [
+        add_event(store, 1, at(days=-5, minutes=-minute), "low", [("res", "low")])
+        for minute in range(1, 41)
+    ]
+    asked: list[list[int]] = []
+
+    def counted(connection: sa.Connection, event_ids: Sequence[int]) -> dict[int, WorstItem]:
+        asked.append(list(event_ids))
+        return worst_items(connection, event_ids)
+
+    monkeypatch.setattr(dashboard_module, "worst_items", counted)
+    with store.read() as connection:
+        rows = connection.execute(
+            sa.select(
+                sources.c.id,
+                sources.c.name,
+                sources.c.type,
+                sources.c.enabled,
+                sources.c.last_checked_at,
+                sources.c.controller_version,
+                sources.c.state,
+                sources.c.options,
+            )
+        ).all()
+        _, lines = source_overview(connection, rows, NOW)
+    marks = [check["href"] for line in lines for check in line.checks if check["kind"] == "change"]
+    assert asked == [[seeded["critical"], seeded["high"]]]
+    assert marks == [f"/changes/{seeded['critical']}", f"/changes/{seeded['high']}"]
+    assert not set(unmarked) & set(asked[0])
 
 
 def test_the_checks_of_the_last_hours_are_drawn_at_the_today_end_of_the_strip(

@@ -46,7 +46,26 @@ def test_a_schema_drift_and_a_reorder_read_in_words() -> None:
     assert change_title(STORED, worst("", "schema_drift"), 4) == (
         "New fields appeared with this version, and 3 more"
     )
-    assert change_title(STORED, worst("rules", "order_changed"), 1) == "Rules order changed"
+    assert change_title(STORED, worst("rules", "order_changed"), 1) == (
+        "Rules order changed on zabbix-authentication"
+    )
+
+
+@pytest.mark.parametrize(
+    ("path", "kind", "name", "expected"),
+    [
+        # a label that already ends with "order" does not say it twice
+        ("boot.order", "order_changed", "vm-db-01", "Order changed on vm-db-01"),
+        ("rules", "order_changed", None, "Rules order changed"),
+        ("", "order_changed", None, "Order changed"),
+        ("rules.3", "moved", "vm-db-01", "Rules entry 4 moved on vm-db-01"),
+        ("rules.3", "moved", None, "Rules entry 4 moved"),
+    ],
+)
+def test_a_reorder_and_a_moved_entry_name_the_list_and_the_object(
+    path: str, kind: str, name: str | None, expected: str
+) -> None:
+    assert change_title(STORED, worst(path, kind, name), 1) == expected
 
 
 def test_a_change_without_a_stored_item_keeps_its_stored_summary() -> None:
@@ -64,7 +83,67 @@ def test_a_change_without_a_stored_item_keeps_its_stored_summary() -> None:
         ("dhcp_relay_ip", "DHCP relay IP"),
         ("ssh-enabled", "SSH enabled"),
         ("secureBoot", "Secure boot"),
+        # ordinary words that start or end like a short name stay ordinary words
+        ("capitalCity", "Capital city"),
+        ("shipName", "Ship name"),
+        ("pins", "Pins"),
+        ("groups", "Groups"),
+        ("upsets", "Upsets"),
+        # a certificate pin is not a PIN
+        ("tls_pin", "TLS pin"),
     ],
 )
 def test_short_names_are_written_in_capitals(path: str, label: str) -> None:
+    assert field_label(path) == label
+
+
+@pytest.mark.parametrize(
+    ("path", "label"),
+    [
+        ("residentVms", "Resident VMs"),
+        ("vms", "VMs"),
+        ("aclRoleIds", "ACL role IDs"),
+        ("vpnServerIds", "VPN server IDs"),
+        ("allowlist_external_urls", "Allowlist external URLs"),
+        ("VDIs", "VDIs"),
+    ],
+)
+def test_a_short_name_with_an_s_is_its_plural(path: str, label: str) -> None:
+    assert field_label(path) == label
+
+
+@pytest.mark.parametrize(
+    ("path", "label"),
+    [
+        ("allowedIpv4Addresses", "Allowed IPv4 addresses"),
+        ("IPv4Addresses", "IPv4 addresses"),
+        ("IPv6DefaultGateway", "IPv6 default gateway"),
+        ("ipv4_dhcp", "IPv4 DHCP"),
+        ("eth_ipv6_enable", "Eth IPv6 enable"),
+        ("SSDP.NotifyIPv6Scope", "Notify IPv6 scope"),
+        ("OAuthSettings.OAuthClaimName", "OAuth claim name"),
+    ],
+)
+def test_a_short_name_with_its_own_casing_keeps_it(path: str, label: str) -> None:
+    assert field_label(path) == label
+
+
+@pytest.mark.parametrize(
+    ("path", "label"),
+    [
+        ("jsonData.tlsAuthWithCACert", "TLS auth with CA cert"),
+        ("TLSConfig.TLSSkipVerify", "TLS skip verify"),
+        ("TLSConfig.TLSCACert", "TLS CA cert"),
+        ("PermanentMACAddress", "Permanent MAC address"),
+        ("DHCPv4.UseDNSServers", "Use DNS servers"),
+        ("folderUID", "Folder UID"),
+        ("jsonData.allowDangerousHTTPMethods", "Allow dangerous HTTP methods"),
+        ("SNMP.EnableSNMPv3", "Enable SNMPv3"),
+        ("QWebSSLPort", "QWeb SSL port"),
+        ("$poolId", "$pool ID"),
+        ("net[n]", "Net[n]"),
+        ("eth0", "Eth0"),
+    ],
+)
+def test_a_run_of_capitals_ends_before_the_capital_of_the_next_word(path: str, label: str) -> None:
     assert field_label(path) == label
