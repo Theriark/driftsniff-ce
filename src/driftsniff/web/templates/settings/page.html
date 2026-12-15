@@ -162,18 +162,21 @@
     <table class="data-table">
       <caption class="visually-hidden">API tokens, only the start of each value</caption>
       <thead>
-        <tr><th scope="col">Name</th><th scope="col" class="col-hide-s">Starts with</th><th scope="col" class="col-hide-s">Scopes</th><th scope="col">State</th><th scope="col" class="col-hide-m">Last used</th><th scope="col" class="col-hide-m">Expires</th><th scope="col" class="row-action"><span class="visually-hidden">Action</span></th></tr>
+        <tr><th scope="col">Name</th><th scope="col" class="col-hide-s">Starts with</th><th scope="col" class="col-hide-s">Scopes</th><th scope="col" class="col-hide-s">State</th><th scope="col" class="col-hide-m">Last used</th><th scope="col" class="col-hide-m">Expires</th><th scope="col" class="row-action"><span class="visually-hidden">Action</span></th></tr>
       </thead>
       <tbody>
         {% for token in tokens %}
+        {% set token_state %}{% if token.status == "active" %}{{ status_badge("ok", "Active") }}{% elif token.status == "expired" %}{{ status_badge("stale", "Expired") }}{% else %}{{ status_badge("open", "Revoked") }}{% endif %}{% endset %}
         <tr>
           {# the sub stands in for the columns the narrow screens drop: the expiry and the
              last use below the desktop width, the scopes below 480 px, where their column
-             goes too (between 480 and 1023 px the Scopes column is still on screen) #}
-          <th scope="row" class="settings-name"><span>{{ token.name }}</span><code class="settings-sub">{{ token.prefix }}</code><span class="row-sub-m"><span class="row-sub-s">{{ token.scopes | map("capitalize") | join(", ") }} · </span>{{ "expires " ~ time_tag(token.expires, now) if token.expires else "does not expire" }} · last used {{ time_tag(token.last_used, now) if token.last_used else "never" }}</span></th>
+             goes too (between 480 and 1023 px the Scopes column is still on screen); below
+             480 px the state goes under the name as well, so an open Revoke panel fits beside
+             it (with the State column on screen the panel ran past the edge of the table) #}
+          <th scope="row" class="settings-name"><span>{{ token.name }}</span><code class="settings-sub">{{ token.prefix }}</code><span class="row-sub-m"><span class="row-sub-s">{{ token.scopes | map("capitalize") | join(", ") }} · </span>{{ "expires " ~ time_tag(token.expires, now) if token.expires else "does not expire" }} · last used {{ time_tag(token.last_used, now) if token.last_used else "never" }}</span><span class="row-status-s">{{ token_state }}</span></th>
           <td class="col-hide-s"><code>{{ token.prefix }}</code></td>
           <td class="col-hide-s">{{ token.scopes | map("capitalize") | join(", ") }}</td>
-          <td>{% if token.status == "active" %}{{ status_badge("ok", "Active") }}{% elif token.status == "expired" %}{{ status_badge("stale", "Expired") }}{% else %}{{ status_badge("open", "Revoked") }}{% endif %}</td>
+          <td class="col-hide-s">{{ token_state }}</td>
           <td class="col-hide-m">{% if token.last_used %}{{ time_tag(token.last_used, now) }}{% else %}<span class="quiet">Never</span>{% endif %}</td>
           <td class="col-hide-m">{% if token.expires %}{{ time_tag(token.expires, now) }}{% else %}<span class="quiet">Never</span>{% endif %}</td>
           <td class="row-action">

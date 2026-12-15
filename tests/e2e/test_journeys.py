@@ -208,14 +208,16 @@ def test_08_create_and_revoke_an_api_token(page: Page, app: LiveApp, audit: Audi
     open_page(page, app, "/settings")
     expect(page.locator("#new-token")).to_have_count(0)
     row = page.locator("tr", has_text=READER_NAME)
-    expect(row.get_by_text("Active")).to_be_visible()
+    # the state is in its column and in the line under the name a phone reads instead of the
+    # dropped column; at this width the column shows
+    expect(row.locator("td").get_by_text("Active")).to_be_visible()
     # revoking asks first: the step opens, names the token, and only Confirm posts
     page.get_by_text(f"Revoke {READER_NAME}", exact=True).click()
     expect(row.get_by_text(f"Revoke {READER_NAME}?")).to_be_visible()
     expect(row.get_by_text("Scripts using it stop at once.")).to_be_visible()
     row.get_by_role("button", name="Confirm revoke").click()
     row = page.locator("tr", has_text=READER_NAME)
-    expect(row.get_by_text("Revoked")).to_be_visible()
+    expect(row.locator("td").get_by_text("Revoked")).to_be_visible()
     expect(page.get_by_text(f"Revoke {READER_NAME}", exact=True)).to_have_count(0)
     audit.current(page, "settings-token-revoked")
 

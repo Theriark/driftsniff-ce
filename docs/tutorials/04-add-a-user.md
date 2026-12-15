@@ -26,7 +26,11 @@ to the person yourself.
 To take access away, select **Disable** on the user's row. Their sessions end at once and their
 API tokens stop working. You cannot disable yourself or the last enabled admin.
 
-To give a user another role or delete them, select **Manage** on their row.
+To give a user another role or delete them, select **Manage** on their row. Its page has a
+**Role** card with **Save role** and a **Delete this user** card, where you type the user name
+before **Delete user**.
+
+![The page of a user: the Role card with Save role, and the Delete this user card](../images/user-manage-1440.png)
 
 ## Step 3: Make a token
 
