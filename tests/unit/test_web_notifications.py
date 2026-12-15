@@ -5,7 +5,9 @@ webhook of the test button is a tiny receiver on 127.0.0.1 in this file.
 """
 
 import html
+import importlib
 import json
+import pkgutil
 import re
 import threading
 from collections.abc import Iterator
@@ -16,10 +18,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from driftsniff import notify
 from driftsniff.config import Settings
 from driftsniff.db.engine import Database
 from driftsniff.main import create_app
-from driftsniff.notify import deliveries, smtp, targets, webhook
 from driftsniff.notify.deliveries import (
     ERROR_BLOCKED,
     ERROR_CONFIG_UNREADABLE,
@@ -357,12 +359,18 @@ NEXT_STEP = " Check the channel, then send another test."
 
 
 def test_every_error_class_of_the_senders_has_its_own_sentence() -> None:
+    # Every module of the notify package, so a new sender module cannot be missed.
+    modules = [
+        importlib.import_module(info.name)
+        for info in pkgutil.iter_modules(notify.__path__, f"{notify.__name__}.")
+    ]
     reported = {
         value
-        for module in (deliveries, smtp, targets, webhook)
+        for module in modules
         for name, value in vars(module).items()
         if name.startswith("ERROR_") and isinstance(value, str)
     }
+    assert {"driftsniff.notify.smtp", "driftsniff.notify.webhook"} <= {m.__name__ for m in modules}
     assert reported == set(TEST_SENTENCES) == set(TEST_ERROR_WORDS)
     assert len(set(TEST_ERROR_WORDS.values())) == len(TEST_ERROR_WORDS)
 
