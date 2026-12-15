@@ -500,6 +500,19 @@ def test_a_password_below_the_policy_is_refused_without_showing_it() -> None:
     assert short not in str(caught.value)
 
 
+def test_a_password_that_is_its_accounts_user_name_is_refused_without_showing_it() -> None:
+    name = "CANARY-operator-name"
+    env = {
+        **configured_env(),
+        username_variable_for("operator"): name,
+        password_variable_for("operator"): name.upper(),
+    }
+    with pytest.raises(DevSeedError, match="must not be the user name") as caught:
+        passwords_from_env(env)
+    assert password_variable_for("operator") in str(caught.value)
+    assert name.upper() not in str(caught.value) and name not in str(caught.value).lower()
+
+
 def test_passwords_from_env_returns_the_values_by_role() -> None:
     assert passwords_from_env(configured_env()) == configured_values()
 

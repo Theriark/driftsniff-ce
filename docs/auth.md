@@ -21,7 +21,9 @@ application built without the sign-in service gives **503**.
 
 - Hashed with argon2id: 64 MiB of memory, 3 passes, 1 lane. A stored hash with weaker settings
   is replaced by one with the current settings at the next successful sign-in.
-- 12 to 256 characters, counted as characters. There is no other composition rule.
+- 12 to 256 characters, counted as characters, and not the user name (in any case). There is no
+  other composition rule. One check (`check_password_policy`) holds for the first setup, Settings
+  › Users, the Account page and the Development seed.
 - User names are 3 to 64 characters of letters, digits and `. _ @ + -`, start with a letter or a
   digit, and are stored in lower case.
 
@@ -84,9 +86,12 @@ only their own account (`driftsniff.web.routes_account`, migration 0007).
   The picture's address carries a version, so a new one shows at once. account.js sends the file
   as the request body with the session's CSRF value in the `X-CSRF-Token` header, because the
   browser-write check reads a form body only up to 16 KB; without script the form is not offered.
-- **Password**: the current password, then the new one twice (the rules of a new user, and not the
-  user name). A wrong current password counts like a failed sign-in of the user name (the same
-  waits). A change ends every other session of the user; the one that made it stays.
+- **Password**: the current password, then the new one twice (the password rules, and not the
+  current password). A wrong current password counts like a failed sign-in of the user name (the
+  same waits). A refused change marks the field it is about with its message (`aria-invalid`):
+  the current password, the new one, or the repeat that does not match; the banner names the form,
+  and says the wait after too many attempts. A change ends every other session of the user; the
+  one that made it stays.
 - **Theme**: light, dark, or the same as the device (the default). It is kept in the `users` row,
   so it follows the person to every browser; the page carries it as `data-theme` on the html
   element, which the stylesheet, the logo and the 3D views read.

@@ -163,6 +163,28 @@ def test_a_password_over_256_characters_is_refused() -> None:
         check_password_policy("a" * 257)
 
 
+@pytest.mark.parametrize("password", ["adalovelace12", "ADALOVELACE12", "AdaLovelace12"])
+def test_a_password_that_is_the_user_name_in_any_case_is_refused(password: str) -> None:
+    with pytest.raises(PasswordPolicyError, match="must not be the user name"):
+        check_password_policy(password, "adalovelace12")
+    # without a user name (or with another one) the same value passes
+    check_password_policy(password)
+    check_password_policy(password, "ada")
+
+
+def test_a_user_and_the_first_admin_cannot_have_their_user_name_as_password(
+    auth: AuthService,
+) -> None:
+    with pytest.raises(PasswordPolicyError, match="must not be the user name"):
+        auth.create_user(" AdaLovelace12 ", "adalovelace12", "viewer")
+    code = auth.issue_setup_code()
+    with pytest.raises(PasswordPolicyError, match="must not be the user name"):
+        auth.complete_setup(code, "adalovelace12", "ADALOVELACE12", ADDRESS)
+    assert not auth.has_admin() and auth.list_users() == ()
+    # the code stays valid after a refused password
+    assert auth.complete_setup(code, "adalovelace12", CORRECT, ADDRESS).principal.role == "admin"
+
+
 def test_the_password_length_counts_characters_not_bytes() -> None:
     check_password_policy("é" * 12)
     with pytest.raises(PasswordPolicyError):

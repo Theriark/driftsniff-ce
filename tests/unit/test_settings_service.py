@@ -319,6 +319,8 @@ def test_a_taken_user_name_is_a_conflict_whatever_its_case(
         ("ada lovelace", OTHER, "viewer", "username"),
         ("ada", "short", "viewer", "password"),
         ("ada", "x" * 257, "viewer", "password"),
+        # one password rule everywhere: the Account page refuses the user name, so does this form
+        ("adalovelace12", "AdaLovelace12", "viewer", "password"),
         ("ada", OTHER, "superuser", "role"),
         ("ada", OTHER, "", "role"),
     ],
