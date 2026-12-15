@@ -84,7 +84,6 @@ jobs:
 
     env:
       IMAGE: ghcr.io/theriark/driftsniff-ce
-      DEVELOPMENT_HOST: ${{ vars.DEVELOPMENT_HOST }}
       GH_TOKEN: ${{ github.token }}
 
     steps:
@@ -97,6 +96,8 @@ jobs:
       - name: Read the commit Development runs
         id: commit
         shell: bash
+        env:
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           fail() {
@@ -104,7 +105,7 @@ jobs:
             exit 1
           }
           [[ "${GITHUB_REF}" == "refs/heads/development" ]] || fail "Stage promotion runs from development; received ${GITHUB_REF}"
-          [[ -n "${DEVELOPMENT_HOST}" ]] || fail "the repository variable DEVELOPMENT_HOST is missing"
+          [[ -n "${DEVELOPMENT_HOST}" ]] || fail "the repository secret DEVELOPMENT_HOST is missing"
           health="$(curl --fail --silent --max-time 20 "https://${DEVELOPMENT_HOST}/healthz")" || fail "Development /healthz did not answer"
           commit="$(jq -r 'select(.status == "ok") | .commit // empty' <<< "${health}")"
           [[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || fail "Development /healthz is not ok with a full commit: ${health}"
@@ -241,9 +242,6 @@ jobs:
       DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-      DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ vars.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
-      DOKPLOY_STAGE_APPLICATION_ID: ${{ vars.DOKPLOY_STAGE_APPLICATION_ID }}
-      STAGE_HOST: ${{ vars.STAGE_HOST }}
 
     steps:
       - name: Checkout pipeline code
@@ -253,6 +251,10 @@ jobs:
 
       - name: Check the run and the secrets
         shell: bash
+        env:
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           fail() {
@@ -274,6 +276,9 @@ jobs:
 
       - name: Confirm Development runs this image and read what Stage runs
         shell: bash
+        env:
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py assert-image \
@@ -325,6 +330,9 @@ jobs:
       - name: Deploy exact digest to Stage and verify runtime
         if: ${{ !inputs.dry_run }}
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \

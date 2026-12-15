@@ -713,7 +713,8 @@ jobs:
 
   # Decides whether a push changes only documentation. Fail closed: anything unproven is treated as
   # an application change and the normal publish and deploy run. It only reads the repository and
-  # the public /healthz answer and holds no secret.
+  # the public /healthz answer. Its one secret, the Development host name, is passed only to the
+  # step that reads /healthz.
   classify:
     name: Classify push
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/development' }}
@@ -722,9 +723,6 @@ jobs:
 
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
-
-    env:
-      DEVELOPMENT_HOST: ${{ vars.DEVELOPMENT_HOST }}
 
     steps:
       - name: Checkout full history
@@ -735,6 +733,8 @@ jobs:
       - name: Compare the pushed commit with the commit Development runs
         id: classify
         shell: bash
+        env:
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           python3 scripts/classify_changes.py \
@@ -787,8 +787,6 @@ jobs:
     env:
       IMAGE: ghcr.io/theriark/driftsniff-ce
       SOURCE_SHA: ${{ github.sha }}
-      DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ vars.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
-      DEVELOPMENT_HOST: ${{ vars.DEVELOPMENT_HOST }}
 
     steps:
       - name: Verify Development source branch
@@ -812,6 +810,8 @@ jobs:
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET DOKPLOY_DEVELOPMENT_APPLICATION_ID DEVELOPMENT_HOST; do
@@ -908,6 +908,8 @@ jobs:
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \

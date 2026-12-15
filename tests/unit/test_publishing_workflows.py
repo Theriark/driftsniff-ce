@@ -165,7 +165,7 @@ def test_promote_computes_the_candidate_and_tests_the_commit_development_runs() 
 def test_promote_deploys_the_same_digest_to_the_existing_stage_application() -> None:
     text = read_text("promote-stage.yml")
     scripts = scripts_of("promote-stage.yml")
-    assert "DOKPLOY_STAGE_APPLICATION_ID: ${{ vars.DOKPLOY_STAGE_APPLICATION_ID }}" in text
+    assert "DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}" in text
     assert '--image "${IMAGE_REF}"' in scripts
     assert '--expected-commit "${SOURCE_COMMIT}"' in scripts
     assert "--noop-ok" in scripts
@@ -309,21 +309,33 @@ DEPLOYMENT_TARGETS = (
 )
 
 
-def test_deployment_targets_come_from_github_variables() -> None:
-    """The Dokploy application ids and the site host names are GitHub variables, never literals
-    in a public workflow file, and every job that uses one fails when it is missing."""
+def test_deployment_targets_come_from_secrets_on_the_steps_that_use_them() -> None:
+    """The Dokploy application ids and the site host names are GitHub secrets, never literals
+    or variables in a public workflow file: GitHub prints every step's env in the public run log
+    and masks only secrets. Each is set on exactly the steps whose script reads it, never on a job
+    or the workflow, so unrelated steps do not list it, and every job that uses one fails when it
+    is missing."""
     seen: set[str] = set()
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        jobs = load(path.name)["jobs"]
-        for job_name, job in jobs.items():
-            env = job.get("env") or {}
-            for name in DEPLOYMENT_TARGETS:
-                if name in env:
-                    assert env[name] == f"${{{{ vars.{name} }}}}", (path.name, job_name, name)
-                    seen.add(name)
+        text = read_text(path.name)
+        document = load(path.name)
+        assert not set(DEPLOYMENT_TARGETS) & set(document.get("env") or {}), path.name
+        for name in DEPLOYMENT_TARGETS:
+            assert f"vars.{name}" not in text, (path.name, name)
+        for job_name, job in document["jobs"].items():
+            assert not set(DEPLOYMENT_TARGETS) & set(job.get("env") or {}), (path.name, job_name)
             for step in job["steps"]:
+                env = step.get("env") or {}
+                script = step.get("run", "")
                 for name in DEPLOYMENT_TARGETS:
-                    assert name not in (step.get("env") or {}), (path.name, step["name"], name)
+                    # Read directly, or by name in a "for required in ..." loop of presence checks.
+                    in_loop = "${!required}" in script and re.search(rf"\b{name}\b", script)
+                    where = (path.name, step["name"], name)
+                    if "${" + name + "}" in script or in_loop:
+                        assert env.get(name) == f"${{{{ secrets.{name} }}}}", where
+                        seen.add(name)
+                    else:
+                        assert name not in env, where
     assert seen == set(DEPLOYMENT_TARGETS)
     expected = {
         "ci.yml": ("DOKPLOY_DEVELOPMENT_APPLICATION_ID", "DEVELOPMENT_HOST"),
