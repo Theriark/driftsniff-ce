@@ -22,9 +22,7 @@ from driftsniff.secrets.rekey import (
     RekeyInProgressError,
     RekeyState,
     Restamp,
-    Verdict,
     begin_rekey,
-    check_fingerprint,
     load_rekey_state,
     record_clean_cycle,
     rekey_credentials,
@@ -86,73 +84,52 @@ def state_of(database: Database) -> RekeyState:
     return state
 
 
-# --- fingerprint verdicts -------------------------------------------------------------------
+# --- fingerprint re-stamps (one implementation: restamp_items) -----------------------------
 
 
-def test_an_unchanged_secret_under_the_current_key_is_unchanged() -> None:
-    stored = NEW_FP.fingerprint(TYPE, PATH, CANARY)
-    check = check_fingerprint(stored, NEW_FP, None, TYPE, PATH, CANARY)
-    assert check.verdict is Verdict.UNCHANGED
-    assert check.fingerprint == stored
-    assert check.is_change is False
+def _restamp_with_old_key(stored_value: str, collected: str) -> tuple[ChangeItem, Restamp]:
+    """The item a run makes when the stored fingerprint is the old key's, and the re-stamp."""
+    stored = OLD_FP.fingerprint(TYPE, PATH, stored_value).marker()
+    fresh = NEW_FP.fingerprint(TYPE, PATH, collected).marker()
+    twin = OLD_FP.fingerprint(TYPE, PATH, collected).marker()
+    return secret_item(stored, fresh), Restamp(NEW.key_id, OLD.key_id, {fresh: twin})
 
 
-def test_a_changed_secret_under_the_current_key_is_a_change() -> None:
-    stored = NEW_FP.fingerprint(TYPE, PATH, CANARY)
-    check = check_fingerprint(stored, NEW_FP, None, TYPE, PATH, CANARY + "-2")
-    assert check.verdict is Verdict.CHANGED
-    assert check.is_change is True
-    assert check.fingerprint.key_id == NEW.key_id
+def test_an_item_under_the_current_key_is_kept_as_it_is() -> None:
+    stored = NEW_FP.fingerprint(TYPE, PATH, CANARY).marker()
+    fresh = NEW_FP.fingerprint(TYPE, PATH, CANARY + "-2").marker()
+    item = secret_item(stored, fresh)
+    assert restamp_items([item], Restamp(NEW.key_id, OLD.key_id, {})) == ([item], 0)
 
 
 def test_a_fingerprint_of_the_old_key_is_restamped_when_the_secret_is_equal() -> None:
-    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY)
-    check = check_fingerprint(stored, NEW_FP, OLD_FP, TYPE, PATH, CANARY)
-    assert check.verdict is Verdict.RESTAMPED
-    assert check.is_change is False
-    assert check.fingerprint == NEW_FP.fingerprint(TYPE, PATH, CANARY)
-    assert check.fingerprint.key_id == NEW.key_id
+    item, restamp = _restamp_with_old_key(CANARY, CANARY)
+    assert restamp_items([item], restamp) == ([], 1)
 
 
 def test_a_real_change_during_the_cycle_still_shows() -> None:
-    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY)
-    check = check_fingerprint(stored, NEW_FP, OLD_FP, TYPE, PATH, "CANARY-secret-0002")
-    assert check.verdict is Verdict.CHANGED
-    assert check.is_change is True
-    assert check.fingerprint == NEW_FP.fingerprint(TYPE, PATH, "CANARY-secret-0002")
+    item, restamp = _restamp_with_old_key(CANARY, "CANARY-secret-0002")
+    assert restamp_items([item], restamp) == ([item], 0)
 
 
 def test_without_the_old_key_the_fingerprint_is_restamped_without_a_comparison() -> None:
-    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY)
+    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY).marker()
     for value in (CANARY, "CANARY-secret-0002"):
-        check = check_fingerprint(stored, NEW_FP, None, TYPE, PATH, value)
-        assert check.verdict is Verdict.UNKNOWN
-        assert check.is_change is False
-        assert check.fingerprint == NEW_FP.fingerprint(TYPE, PATH, value)
-
-
-def test_an_old_key_that_did_not_make_the_fingerprint_gives_no_comparison() -> None:
-    third = Fingerprinter(bytes(KEY_BYTES), "0a1b2c3d")
-    stored = third.fingerprint(TYPE, PATH, CANARY)
-    check = check_fingerprint(stored, NEW_FP, OLD_FP, TYPE, PATH, CANARY)
-    assert check.verdict is Verdict.UNKNOWN
+        fresh = NEW_FP.fingerprint(TYPE, PATH, value).marker()
+        kept, restamped = restamp_items([secret_item(stored, fresh)], Restamp(NEW.key_id, None, {}))
+        assert (kept, restamped) == ([], 1)
 
 
 def test_a_whole_cycle_with_no_secret_change_produces_no_change() -> None:
-    fields = {f"field{index}": f"CANARY-value-{index:04d}" for index in range(20)}
-    checks = [
-        check_fingerprint(OLD_FP.fingerprint(TYPE, path, value), NEW_FP, OLD_FP, TYPE, path, value)
-        for path, value in fields.items()
-    ]
-    assert not any(check.is_change for check in checks)
-    assert {check.verdict for check in checks} == {Verdict.RESTAMPED}
-
-
-def test_after_the_restamp_the_next_check_is_a_plain_comparison() -> None:
-    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY)
-    restamped = check_fingerprint(stored, NEW_FP, OLD_FP, TYPE, PATH, CANARY).fingerprint
-    again = check_fingerprint(restamped, NEW_FP, OLD_FP, TYPE, PATH, CANARY)
-    assert again.verdict is Verdict.UNCHANGED
+    items: list[ChangeItem] = []
+    twins: dict[str, str] = {}
+    for index in range(20):
+        value = f"CANARY-value-{index:04d}"
+        path = f"field{index}"
+        fresh = NEW_FP.fingerprint(TYPE, path, value).marker()
+        twins[fresh] = OLD_FP.fingerprint(TYPE, path, value).marker()
+        items.append(secret_item(OLD_FP.fingerprint(TYPE, path, value).marker(), fresh))
+    assert restamp_items(items, Restamp(NEW.key_id, OLD.key_id, twins)) == ([], 20)
 
 
 # --- the cycle state ------------------------------------------------------------------------
@@ -428,10 +405,10 @@ def test_a_lost_key_with_no_credentials_records_an_unknown_old_key_id(store: Dat
 
 
 def test_a_lost_key_is_not_a_change_for_any_stored_fingerprint() -> None:
-    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY)
-    check = check_fingerprint(stored, NEW_FP, None, TYPE, PATH, CANARY)
-    assert check.is_change is False
-    assert check.verdict is Verdict.UNKNOWN
+    stored = OLD_FP.fingerprint(TYPE, PATH, CANARY).marker()
+    fresh = NEW_FP.fingerprint(TYPE, PATH, CANARY).marker()
+    kept, restamped = restamp_items([secret_item(stored, fresh)], Restamp(NEW.key_id, None, {}))
+    assert (kept, restamped) == ([], 1)
 
 
 # --- a rekey that sources cannot finish ----------------------------------------------------

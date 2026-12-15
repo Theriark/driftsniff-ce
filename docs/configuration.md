@@ -68,7 +68,7 @@ Each polled source has its own TLS mode, chosen in its form:
 | Mode | When to use it |
 |---|---|
 | Verify with the system trust store | The default. The certificate chains to a public CA and names the host. |
-| Verify with your own CA bundle | Your controller has a certificate from your own CA. Put the PEM file (at most 64 KB) in the `ca` folder of the data volume (`/data/ca`) and type its file name in the source form; there is no upload. |
+| Verify with your own CA bundle | Your system has a certificate from your own CA. Put the PEM file (at most 64 KB) in the `ca` folder of the data volume (`/data/ca`) and type its file name in the source form; there is no upload. |
 | Pinned certificate | A self-signed certificate. Only the certificate with the SHA-256 you enter is accepted. |
 | Insecure, certificate checks off | Never for a real network. Anyone on the path can read the credential. The form asks you to type `I understand the risk` to confirm, and saving writes an audit event. The source carries the Insecure TLS badge and the dashboard lists it under Needs attention. |
 

@@ -100,6 +100,12 @@ write_output="$(docker exec "${container}" touch /etc/driftsniff-smoke 2>&1 || t
   || fail "write to /etc was not refused as read-only (output: ${write_output})"
 pass "write to /etc is refused (read-only root file system)"
 
+notices="$(docker exec "${container}" sh -c 'head -c 4096 /licenses/THIRD_PARTY_NOTICES')" \
+  || fail "/licenses/THIRD_PARTY_NOTICES is missing"
+[[ "${notices}" == *"Runtime dependencies (shipped in the image)"* ]] \
+  || fail "/licenses/THIRD_PARTY_NOTICES does not list the runtime dependencies"
+pass "third-party licences are in /licenses/THIRD_PARTY_NOTICES"
+
 for directory in /data /keys; do
   docker exec "${container}" sh -c "touch '${directory}/.smoke' && rm '${directory}/.smoke'" \
     || fail "${directory} is not writable by uid ${uid}"

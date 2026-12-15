@@ -25,6 +25,8 @@ The first release. The full notes are in
   configuration, settings and an Account page. Light and dark themes, phone and tablet layouts.
 - Viewer, operator and admin roles, first-admin setup, API tokens, the `/api/v1` API and one
   notification channel (webhook or SMTP mail).
+- Changing a user's role and deleting a user (Settings › Users › Manage). Taking the admin role
+  away revokes the user's API tokens; the name of a deleted user is not given to a new user.
 - A health route, online backup, nightly retention, master key rotation and a hardened container
   image at `ghcr.io/theriark/driftsniff-ce:27.0.0`.
 

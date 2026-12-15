@@ -45,14 +45,15 @@ backup.
 
 ## Derived keys
 
-Four purpose keys are derived with HKDF-SHA256 (no salt, 32 bytes, the label as context):
+Three purpose keys are derived with HKDF-SHA256 (no salt, 32 bytes, the label as context):
 
 | Purpose | Label |
 |---|---|
 | Secret fingerprints | `driftsniff/fingerprint/v1` |
 | Source credential encryption | `driftsniff/credential/v1` |
-| Sessions | `driftsniff/session/v1` |
 | Webhook signing | `driftsniff/webhook/v1` |
+
+Sessions use no derived key: a session token is random and only its SHA-256 is stored.
 
 The master key and the derived keys are never logged, shown in an error message or returned by
 the interface. A test checks the hex, base64 and bytes forms of every key against the

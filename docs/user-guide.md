@@ -148,8 +148,8 @@ Select a source to open its page.
   device's lights show the day's worst change.
   Point at a card to read it and select it to open those changes. It follows Previous day, Next
   day, Play and the slider.
-- **Coverage by resource.** For each resource: the last answer of the controller, the number of
-  objects and the last good read. A resource that the controller refused or does not have says so.
+- **Coverage by resource.** For each resource: the last answer of the system, the number of
+  objects and the last good read. A resource that the system refused or does not have says so.
 - **Recent runs.** The newest checks or pushes and their outcome.
 - **About this source** and the actions your role allows: Run now for an operator or admin (polled
   sources only, at most once every 30 seconds), and Edit, Disable or Enable and Delete for an admin.

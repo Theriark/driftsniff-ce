@@ -37,7 +37,7 @@ HEALTH_URL = "https://dev.driftsniff.example/healthz"
         "docs/user-guide.md",
         "docs/images/dashboard-1440.png",
         "docs/images/a.jpg",
-        "docs/release-notes/v27.0.0-rc.1.md",
+        "docs/release-notes/v1.2.3.md",
         "docs/documentation-manifest.json",
         "docs/tutorials/01-first-sign-in.md",
     ],

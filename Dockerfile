@@ -38,9 +38,12 @@ RUN apt-get update \
         zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
-# Install only the locked wheels (no index access, hashes enforced), then drop pip itself.
+# Install only the locked wheels (no index access, hashes enforced), then drop pip itself. The
+# licences of the installed packages are written to /licenses/THIRD_PARTY_NOTICES from the lock
+# and the installed metadata (scripts/gen_notices.py); the scripts are not copied into the image.
 RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \
     --mount=type=bind,source=requirements.txt,target=/requirements.txt \
+    --mount=type=bind,source=scripts,target=/build-scripts \
     python -m pip install \
         --no-index \
         --find-links /wheels \
@@ -48,7 +51,10 @@ RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \
         --no-deps \
         --no-cache-dir \
         --requirement /requirements.txt \
-    && python -m pip uninstall --yes pip
+    && python -m pip uninstall --yes pip \
+    && install --directory --mode 0755 /licenses \
+    && PYTHONDONTWRITEBYTECODE=1 python /build-scripts/gen_notices.py \
+        --output /licenses/THIRD_PARTY_NOTICES /requirements.txt /no-development-lock
 
 
 FROM scratch AS runtime

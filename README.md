@@ -95,6 +95,9 @@ Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-MIT, Copyright (c) 2026 Theriark. The licences of the packages driftsniff uses are listed in
-`THIRD_PARTY_NOTICES`. It is not kept in the repository: `scripts/gen_notices.py` generates it
-from the lock files (see [CONTRIBUTING.md](CONTRIBUTING.md#run-the-tests)).
+MIT, Copyright (c) 2026 Theriark. The licences of the packages the image ships are in the image,
+in `/licenses/THIRD_PARTY_NOTICES` (driftsniff's own licence is `/licenses/driftsniff-LICENSE`).
+Read them with `docker compose exec driftsniff cat /licenses/THIRD_PARTY_NOTICES`, or without a
+running container with `docker run --rm --entrypoint cat ghcr.io/theriark/driftsniff-ce:27.0.0
+/licenses/THIRD_PARTY_NOTICES`. The file is built from the lock files by `scripts/gen_notices.py`
+and is not kept in the repository (see [CONTRIBUTING.md](CONTRIBUTING.md#run-the-tests)).

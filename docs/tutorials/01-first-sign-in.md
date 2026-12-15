@@ -53,4 +53,4 @@ page confirms it:
 
 ![The sign-in page with the "Signed out" banner](../images/signed-out-1440.png)
 
-**Next:** [Add a source](03-add-a-source.md).
+**Next:** [Review a change and acknowledge it](02-review-a-change.md).

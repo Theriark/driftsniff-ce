@@ -4,14 +4,14 @@ Credentials are encrypted with a key derived from the master key, so they are re
 one transaction when the rekey starts (:func:`run_rekey`). Secret fingerprints cannot be
 converted: a fingerprint is a keyed hash and the secret itself is not stored. They are
 re-stamped during one full collection cycle instead. While the cycle runs, the old key file is
-supplied through ``DRIFTSNIFF_OLD_KEY_FILE``, and for each stored fingerprint
-:func:`check_fingerprint` computes it again with the key that made it:
+supplied through ``DRIFTSNIFF_OLD_KEY_FILE``, and :func:`restamp_items` compares each item whose
+stored fingerprint carries another key with the same value fingerprinted by the old key:
 
 * equal: the secret did not change; the fingerprint is stored again under the new key
-  (verdict ``restamped``) and no change item is produced;
-* different: the secret really changed (verdict ``changed``);
+  (``restamped``) and no change item is produced;
+* different: the secret really changed and the item is kept;
 * the key that made it is not available (old key lost): the fingerprint is re-stamped without a
-  comparison (verdict ``unknown``); the gap is recorded once, see below.
+  comparison (``unknown``); the gap is recorded once, see below.
 
 The state of a rekey lives in the ``settings`` table under ``rekey_state`` (key ids and source
 ids only). When every enabled source has finished one clean cycle (:func:`record_clean_cycle`)
@@ -22,8 +22,8 @@ is written per rekey: ``fingerprint_rekey`` when it completes with the old key, 
 A source that can no longer finish its cycle does not hold the rekey open: disabling or
 deleting it releases it (:func:`release_source`, recorded under ``skipped``), and a run in which
 every resource that failed was refused or is missing (403, 404) counts as clean. Fingerprints
-such a source still holds are re-stamped without a comparison when it is read again (verdict
-``unknown``), also after the rekey completed. A rekey whose remaining sources are all disabled
+such a source still holds are re-stamped without a comparison when it is read again
+(``unknown``), also after the rekey completed. A rekey whose remaining sources are all disabled
 or deleted (for example one left over from an older version) is replaced by a new rekey, with
 the audit event ``fingerprint_rekey_abandoned``.
 
@@ -38,7 +38,6 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from enum import StrEnum
 from typing import Any, Self
 
 import sqlalchemy as sa
@@ -55,7 +54,6 @@ from driftsniff.db.tables import (
     sources,
 )
 from driftsniff.secrets.crypto import CredentialCipher, CredentialCryptoError
-from driftsniff.secrets.fingerprint import Fingerprint, Fingerprinter
 from driftsniff.secrets.keys import MasterKey
 
 REKEY_SETTING = "rekey_state"
@@ -82,52 +80,6 @@ class RekeyError(Exception):
 
 class RekeyInProgressError(RekeyError):
     """A rekey is already running; it must finish before another one starts."""
-
-
-class Verdict(StrEnum):
-    """What a stored fingerprint turned out to be when it was checked during a rekey."""
-
-    UNCHANGED = "unchanged"
-    RESTAMPED = "restamped"
-    CHANGED = "changed"
-    UNKNOWN = "unknown"
-
-
-@dataclass(frozen=True, slots=True)
-class FingerprintCheck:
-    """The verdict and the fingerprint to store (always made with the current key)."""
-
-    verdict: Verdict
-    fingerprint: Fingerprint
-
-    @property
-    def is_change(self) -> bool:
-        """True only when the secret really changed; a re-stamp or a gap is never a change."""
-        return self.verdict is Verdict.CHANGED
-
-
-def check_fingerprint(
-    stored: Fingerprint,
-    current: Fingerprinter,
-    old: Fingerprinter | None,
-    resource_type: str,
-    path: str,
-    value: JsonValue,
-) -> FingerprintCheck:
-    """Compare a stored fingerprint with the value just collected, across a key change.
-
-    ``current`` is the fingerprinter of the new master key; ``old`` is the one of the old key
-    while a rekey runs (None otherwise or when the old key is lost). Outside a rekey the stored
-    fingerprint always carries the current key id, so the first branch decides.
-    """
-    fresh = current.fingerprint(resource_type, path, value)
-    if stored.key_id == current.key_id:
-        verdict = Verdict.UNCHANGED if stored.same_as(fresh) else Verdict.CHANGED
-        return FingerprintCheck(verdict, fresh)
-    if old is not None and old.key_id == stored.key_id:
-        same = old.matches(stored, resource_type, path, value)
-        return FingerprintCheck(Verdict.RESTAMPED if same else Verdict.CHANGED, fresh)
-    return FingerprintCheck(Verdict.UNKNOWN, fresh)
 
 
 _MARKER = re.compile(r"fp1:([0-9a-f]{8}):[0-9a-f]{32}")
@@ -161,11 +113,11 @@ def _blur(text: str, key_ids: set[str]) -> str:
 def restamp_items(items: Sequence[ChangeItem], restamp: Restamp) -> tuple[list[ChangeItem], int]:
     """Drop the items that only re-stamp a fingerprint; return the rest and the re-stamp count.
 
-    This is :func:`check_fingerprint` applied to the items of a run: an item whose before side
-    holds a fingerprint of another key is a re-stamp, not a change, when the after side made
-    with the old key is the same (verdict ``restamped``). When the key that made it is not at
-    hand the fingerprint is re-stamped without a comparison (verdict ``unknown``). Every other
-    item, and a real secret change, is kept.
+    An item whose before side holds a fingerprint of another key is a re-stamp, not a change,
+    when the after side made with the old key is the same (``restamped``). When the key that
+    made it is not at hand the fingerprint is re-stamped without a comparison (``unknown``).
+    Every other item, and a real secret change, is kept. This is the only comparison across a
+    key change: the secret itself is not stored, so it works on the stored fingerprints.
     """
     kept: list[ChangeItem] = []
     restamped = 0
