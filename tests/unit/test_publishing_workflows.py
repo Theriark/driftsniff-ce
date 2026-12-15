@@ -329,9 +329,9 @@ def test_deployment_targets_come_from_secrets_on_the_steps_that_use_them() -> No
                 script = step.get("run", "")
                 for name in DEPLOYMENT_TARGETS:
                     # Read directly, or by name in a "for required in ..." loop of presence checks.
-                    checked = "${!required}" in script and re.search(rf"\b{name}\b", script)
+                    in_loop = "${!required}" in script and re.search(rf"\b{name}\b", script)
                     where = (path.name, step["name"], name)
-                    if "${" + name + "}" in script or checked:
+                    if "${" + name + "}" in script or in_loop:
                         assert env.get(name) == f"${{{{ secrets.{name} }}}}", where
                         seen.add(name)
                     else:
