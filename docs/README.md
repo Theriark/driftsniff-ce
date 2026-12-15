@@ -67,4 +67,4 @@ interface, not the product; the screenshots in this documentation show the built
 
 ## Screenshots
 
-All screenshots are in the `images` folder next to this file. The signed-in screenshots were taken on 14 December 2026 on a 27.0.0 build with sample data from a demo installation.
+All screenshots are in the `images` folder next to this file. The screenshots were taken on 15 December 2026 on a 27.0.0 build with sample data from a demo installation.

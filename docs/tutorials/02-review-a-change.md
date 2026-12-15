@@ -20,12 +20,12 @@ You can also open **Changes** in the sidebar and filter by severity or source:
 
 The change page lists each changed item, grouped by object.
 
-![A critical change on Zabbix with three items: the minimum password length lowered from 12 to 8, a host's description changed and a trigger disabled](../images/change-detail-1440-full.png)
+![A critical change on Portainer with three items: a registry's address changed, the sign-in method changed and a tag renamed](../images/change-detail-1440-full.png)
 
 For each item read:
 
-1. the severity badge and what happened, for example "Passwd min length changed",
-2. the rule that rated it, for example `zabbix.authentication.any`, under **Why is this rated ...?**,
+1. the severity badge and what happened, for example "Authentication method changed",
+2. the rule that rated it, for example `portainer.settings.authentication_method`, under **Why is this rated ...?**,
 3. **Before** and **After**, with the part that differs boxed.
 
 A secret value, such as an API key, shows "secret changed" with two fingerprints. The value is

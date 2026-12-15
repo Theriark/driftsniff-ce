@@ -82,6 +82,8 @@ events and coverage after you type its name.
   admin role, and a user who acknowledged a change, wrote a note or set a mute cannot be deleted
   (disable them instead; the record keeps their name). The name of a deleted user cannot be
   given to a new user.
+
+  ![The page of a user at 1440 px: the Role card with the role list and Save role, and the Delete this user card with the user name to type and Delete user](images/user-manage-1440.png)
 - A password cannot be reset in this version. A user locked by wrong passwords is unlocked by
   itself after 15 minutes.
 
