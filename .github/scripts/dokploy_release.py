@@ -216,7 +216,9 @@ def wait_health(url: str, timeout_seconds: int, expected_commit: str) -> None:
             else:
                 matches += 1
                 if matches >= 2:
-                    emit(f"PASS: health endpoint healthy on commit {observed} (two consecutive answers)")
+                    emit(
+                        f"PASS: health endpoint healthy on commit {observed} (two consecutive answers)"
+                    )
                     return
                 last = "first matching answer; confirming"
         except (urllib.error.URLError, json.JSONDecodeError, TimeoutError, AttributeError) as exc:
@@ -224,9 +226,7 @@ def wait_health(url: str, timeout_seconds: int, expected_commit: str) -> None:
             last = str(exc).replace(host, "<host>") if host else str(exc)
         emit(f"WAIT: health endpoint: {last}")
         time.sleep(5)
-    raise DokployError(
-        f"Health check timed out (expected commit {expected_commit}): {last}"
-    )
+    raise DokployError(f"Health check timed out (expected commit {expected_commit}): {last}")
 
 
 def deploy(args: argparse.Namespace) -> None:
