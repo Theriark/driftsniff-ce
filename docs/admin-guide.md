@@ -45,7 +45,7 @@ without a colon or without fields is refused with that example in the error text
   the field under it; saving it writes an audit event.
 - The TLS modes are explained in [configuration.md](configuration.md#certificate-checks-of-a-source).
 
-Prepare the account on the controller first: [UniFi](guides/unifi-setup.md),
+Prepare the account on the system first: [UniFi](guides/unifi-setup.md),
 [Xen Orchestra](guides/xo-setup.md), [Portainer](guides/portainer-setup.md), [TrueNAS](guides/truenas-setup.md), [QNAP](guides/qnap-setup.md), [Synology DSM](guides/synology-setup.md), [Grafana](guides/grafana-setup.md), [Prometheus](guides/prometheus-setup.md), [UniFi Protect](guides/unifi-protect-setup.md), [Checkmk](guides/checkmk-setup.md), [Home Assistant](guides/homeassistant-setup.md), [Proxmox VE](guides/proxmox-setup.md), [Redfish](guides/redfish-setup.md), [Zabbix](guides/zabbix-setup.md). The step-by-step version is the tutorial
 [Add a source](tutorials/03-add-a-source.md).
 

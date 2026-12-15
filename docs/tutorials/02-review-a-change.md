@@ -61,4 +61,6 @@ A viewer sees the same page without the forms:
 
 ![The change page for a viewer: Acknowledge says that the viewer's role can view changes but not acknowledge them, and Notes that an operator or an admin writes them](../images/change-detail-1440-viewer.png)
 
-**Next:** [Read the history and the configuration of a source](05-history-and-configuration.md).
+**Previous:** [Sign in for the first time](01-first-sign-in.md).
+
+**Next:** [Add a source](03-add-a-source.md).

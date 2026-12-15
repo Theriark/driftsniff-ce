@@ -54,7 +54,7 @@ are in [enrichment-api.md](enrichment-api.md).
 
 ## Push a configuration
 
-A push source takes the configuration from a sender instead of reading a controller. The sender
+A push source takes the configuration from a sender instead of reading a system. The sender
 uses the source's sender key, not an API token:
 
 ```

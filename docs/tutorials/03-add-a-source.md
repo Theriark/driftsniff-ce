@@ -30,7 +30,7 @@ Leave **Allow a plain http address** off unless this is a lab without TLS.
 
 ## Step 4: Choose the certificate check
 
-Keep **Verify with the system trust store** when the controller has a certificate from a public
+Keep **Verify with the system trust store** when the system has a certificate from a public
 CA. For your own CA, choose **Verify with your own CA bundle**; for a self-signed certificate,
 **Pinned certificate** with its SHA-256. **Insecure, certificate checks off** marks the source with
 the Insecure TLS badge and is not for a real network. It asks you to type the sentence "I
@@ -79,5 +79,7 @@ refused when you add the source, with that example in the error text.
 Select **Add source**, then **Make sender key** on the source page and give the key to the sender.
 It is shown once. The sender then posts the configuration as in the [API
 guide](../api-guide.md#push-a-configuration).
+
+**Previous:** [Review a change and acknowledge it](02-review-a-change.md).
 
 **Next:** [Add a user and make an API token](04-add-a-user.md).

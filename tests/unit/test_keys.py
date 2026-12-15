@@ -37,7 +37,6 @@ TEST_MATERIAL = bytes(range(KEY_BYTES))
 LABELS = (
     "driftsniff/fingerprint/v1",
     "driftsniff/credential/v1",
-    "driftsniff/session/v1",
     "driftsniff/webhook/v1",
 )
 
@@ -65,10 +64,10 @@ def _hkdf_with_hmac(material: bytes, label: str) -> bytes:
     return hmac.new(prk, label.encode() + b"\x01", hashlib.sha256).digest()
 
 
-def test_four_derived_keys_differ() -> None:
+def test_three_derived_keys_differ() -> None:
     derived = MasterKey(TEST_MATERIAL).derived_keys()
-    values = {derived.fingerprint, derived.credential, derived.session, derived.webhook}
-    assert len(values) == 4
+    values = {derived.fingerprint, derived.credential, derived.webhook}
+    assert len(values) == 3
     assert all(len(value) == 32 for value in values)
     assert TEST_MATERIAL not in values
 
@@ -88,8 +87,7 @@ def test_derived_keys_use_the_documented_labels() -> None:
     derived = master.derived_keys()
     assert derived.fingerprint == _hkdf_with_library(TEST_MATERIAL, LABELS[0])
     assert derived.credential == _hkdf_with_library(TEST_MATERIAL, LABELS[1])
-    assert derived.session == _hkdf_with_library(TEST_MATERIAL, LABELS[2])
-    assert derived.webhook == _hkdf_with_library(TEST_MATERIAL, LABELS[3])
+    assert derived.webhook == _hkdf_with_library(TEST_MATERIAL, LABELS[2])
 
 
 def test_different_master_keys_give_different_derived_keys() -> None:
@@ -500,7 +498,7 @@ def test_no_key_material_in_repr_errors_logs_output_or_tracebacks(
     captured = capsys.readouterr()
     visible.extend([caplog.text, captured.out, captured.err])
     forbidden = _forms(material) + _forms(material[:31])
-    for purpose_key in (derived.fingerprint, derived.credential, derived.session, derived.webhook):
+    for purpose_key in (derived.fingerprint, derived.credential, derived.webhook):
         forbidden.extend(_forms(purpose_key))
     for text in visible:
         for form in forbidden:

@@ -14,7 +14,7 @@ private vulnerability reporting:
    <https://github.com/Theriark/driftsniff-ce/security/advisories/new>).
 3. Describe the problem: affected version or commit, steps to reproduce, and the impact you expect.
 
-Use synthetic data only. Never send real credentials, API keys, tokens, controller addresses or
+Use synthetic data only. Never send real credentials, API keys, tokens, system addresses or
 exports of real configuration.
 
 ## What to expect

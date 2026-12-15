@@ -45,4 +45,6 @@ Select the **Configuration** tab.
 Secret values are never stored. Where a field is a secret, its fingerprint is shown; it equals the
 fingerprint a change of the same value shows.
 
+**Previous:** [Add a user and make an API token](04-add-a-user.md).
+
 **Back to:** [the tutorial index](README.md).

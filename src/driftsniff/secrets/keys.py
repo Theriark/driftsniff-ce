@@ -38,7 +38,6 @@ FP_IN_USE_VALUE = "1"
 
 FINGERPRINT_LABEL = "driftsniff/fingerprint/v1"
 CREDENTIAL_LABEL = "driftsniff/credential/v1"
-SESSION_LABEL = "driftsniff/session/v1"
 WEBHOOK_LABEL = "driftsniff/webhook/v1"
 
 # A file that is still being written (file systems without hard links) is re-read this often.
@@ -77,11 +76,13 @@ class MasterKeyTruncatedError(MasterKeyInvalidError):
 
 @dataclass(frozen=True, slots=True)
 class DerivedKeys:
-    """The four purpose keys (32 bytes each); the repr never shows them."""
+    """The three purpose keys (32 bytes each); the repr never shows them.
+
+    Sessions need no derived key: a session token is random and only its SHA-256 is stored.
+    """
 
     fingerprint: bytes = field(repr=False)
     credential: bytes = field(repr=False)
-    session: bytes = field(repr=False)
     webhook: bytes = field(repr=False)
 
 
@@ -107,11 +108,10 @@ class MasterKey:
         return hkdf.derive(self._material)
 
     def derived_keys(self) -> DerivedKeys:
-        """Derive all four purpose keys."""
+        """Derive all three purpose keys."""
         return DerivedKeys(
             fingerprint=self.derive(FINGERPRINT_LABEL),
             credential=self.derive(CREDENTIAL_LABEL),
-            session=self.derive(SESSION_LABEL),
             webhook=self.derive(WEBHOOK_LABEL),
         )
 

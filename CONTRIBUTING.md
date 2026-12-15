@@ -37,14 +37,18 @@ python3.12 -m venv .venv
 .venv/bin/python -m ruff check .
 .venv/bin/python -m ruff format --check .
 .venv/bin/python -m mypy
-.venv/bin/python -m pytest -q --cov
+.venv/bin/python -m pytest -q --ignore=tests/e2e --ignore=tests/image_first_run --cov
 .venv/bin/python scripts/check_lock_hashes.py
 .venv/bin/python scripts/check_licenses.py
 .venv/bin/python scripts/gen_notices.py
 ```
 
-The last command writes `THIRD_PARTY_NOTICES` (generated, never committed). Tests use fakes on
-localhost only and must never call a real service.
+The test command leaves out the two suites that need more than Python, as CI does: the browser
+journeys in `tests/e2e` (Playwright and Chromium; run them with
+`.venv/bin/python -m pytest -q -o addopts="" tests/e2e`) and the first-run check of a built
+image in `tests/image_first_run`. The last command writes `THIRD_PARTY_NOTICES` (generated, never
+committed; the image build writes the same file to `/licenses`). Tests use fakes on localhost
+only and must never call a real service.
 
 ## Rules for every change
 
