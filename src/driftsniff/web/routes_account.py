@@ -28,6 +28,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from driftsniff.web.auth import (
+    FIELD_CONFIRM_PASSWORD,
+    FIELD_CURRENT_PASSWORD,
+    FIELD_NEW_PASSWORD,
     MAX_DISPLAY_NAME_CHARS,
     MAX_PICTURE_BYTES,
     MIN_PASSWORD_CHARS,
@@ -115,13 +118,13 @@ async def account_name(request: Request, principal: Viewer, auth: Auth) -> Respo
 async def account_password(request: Request, principal: Viewer, auth: Auth) -> Response:
     """Change the password; the other sessions of the user end."""
     fields = await read_fields(request)
-    new = fields.get("new_password", "")
-    if new != fields.get("confirm_password", ""):
-        errors = {"password": "The two new passwords do not match."}
+    new = fields.get(FIELD_NEW_PASSWORD, "")
+    if new != fields.get(FIELD_CONFIRM_PASSWORD, ""):
+        errors = {FIELD_CONFIRM_PASSWORD: "The two new passwords do not match."}
         return render_account(request, principal, errors=errors, status=422)
     try:
         await run_in_threadpool(
-            auth.change_password, principal, fields.get("current_password", ""), new
+            auth.change_password, principal, fields.get(FIELD_CURRENT_PASSWORD, ""), new
         )
     except LoginThrottledError as error:
         wait = error.retry_after
@@ -131,7 +134,8 @@ async def account_password(request: Request, principal: Viewer, auth: Auth) -> R
             request, principal, errors=errors, status=429, headers={"Retry-After": str(wait)}
         )
     except AccountInputError as error:
-        errors = {"password": _sentence(str(error))}
+        # The message goes to the field it is about; the banner names the form only.
+        errors = {error.field: _sentence(str(error))}
         return render_account(request, principal, errors=errors, status=422)
     return _saved("password")
 

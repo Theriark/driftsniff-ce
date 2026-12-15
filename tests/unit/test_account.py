@@ -35,11 +35,11 @@ def client(auth: AuthService) -> TestClient:
     return TestClient(app, base_url=ORIGIN, follow_redirects=False)
 
 
-def sign_in(client: TestClient, auth: AuthService) -> dict[str, str]:
+def sign_in(client: TestClient, auth: AuthService, username: str = "ada") -> dict[str, str]:
     """A viewer's cookie, CSRF value and origin, sent by hand."""
-    auth.create_user("ada", CORRECT, "viewer")
+    auth.create_user(username, CORRECT, "viewer")
     response = client.post(
-        "/login", data={"username": "ada", "password": CORRECT}, headers={"Origin": ORIGIN}
+        "/login", data={"username": username, "password": CORRECT}, headers={"Origin": ORIGIN}
     )
     assert response.status_code == 303
     match = re.search(rf"{SESSION_COOKIE}=([^;]+)", response.headers["set-cookie"])
@@ -132,7 +132,7 @@ def test_the_password_changes_and_every_other_session_ends(
 
 
 @pytest.mark.parametrize(
-    ("form", "message"),
+    ("form", "field", "message"),
     [
         (
             {
@@ -140,27 +140,77 @@ def test_the_password_changes_and_every_other_session_ends(
                 "new_password": NEW,
                 "confirm_password": NEW,
             },
+            "current-password",
             "The current password is wrong.",
         ),
         (
             {"current_password": CORRECT, "new_password": "short", "confirm_password": "short"},
-            "at least 12 characters",
+            "new-password",
+            "The new password must have at least 12 characters.",
+        ),
+        (
+            {"current_password": CORRECT, "new_password": CORRECT, "confirm_password": CORRECT},
+            "new-password",
+            "The new password must not be the current one.",
         ),
         (
             {"current_password": CORRECT, "new_password": NEW, "confirm_password": NEW + "x"},
+            "confirm-password",
             "The two new passwords do not match.",
         ),
     ],
 )
-def test_a_refused_password_change_says_why_and_changes_nothing(
-    client: TestClient, auth: AuthService, form: dict[str, str], message: str
+def test_a_refused_password_change_marks_its_field_and_changes_nothing(
+    client: TestClient, auth: AuthService, form: dict[str, str], field: str, message: str
 ) -> None:
     headers = sign_in(client, auth)
+    second = auth.login("ada", CORRECT, "192.0.2.9")
     response = client.post("/account/password", data=form, headers=headers)
     assert response.status_code == 422
-    assert message in response.text
-    assert CORRECT not in response.text and NEW not in response.text
-    assert auth.login("ada", CORRECT, "192.0.2.9").principal.username == "ada"
+    page = response.text
+    # the field the rule is about is marked and carries the message, said once; the banner
+    # names the form only, and no other password field is marked
+    assert f'<span class="error" id="{field}-error">{message}</span>' in page
+    assert page.count(message) == 1
+    assert page.count('aria-invalid="true"') == 1
+    marked = re.search(rf'<input class="input" id="{field}"[^>]*>', page)
+    assert marked is not None and 'aria-invalid="true"' in marked.group(0)
+    assert f"{field}-error" in marked.group(0)
+    assert "The password was not changed" in page
+    assert CORRECT not in page and NEW not in page
+    # nothing changed: the old password still works and the other session lives
+    assert auth.authenticate(second.cookie_value) is not None
+    assert auth.login("ada", CORRECT, "192.0.2.10").principal.username == "ada"
+
+
+def test_the_new_password_cannot_be_the_user_name(client: TestClient, auth: AuthService) -> None:
+    headers = sign_in(client, auth, "adalovelace12")
+    form = {
+        "current_password": CORRECT,
+        "new_password": "AdaLovelace12",
+        "confirm_password": "AdaLovelace12",
+    }
+    response = client.post("/account/password", data=form, headers=headers)
+    assert response.status_code == 422
+    assert (
+        '<span class="error" id="new-password-error">The new password must not be the user name.'
+        "</span>" in response.text
+    )
+    assert auth.login("adalovelace12", CORRECT, "192.0.2.9").principal.username == "adalovelace12"
+
+
+def test_a_wait_after_too_many_attempts_is_said_by_the_banner(
+    client: TestClient, auth: AuthService
+) -> None:
+    headers = sign_in(client, auth)
+    wrong = {"current_password": "wrong one entirely", "new_password": NEW, "confirm_password": NEW}
+    statuses = [
+        client.post("/account/password", data=wrong, headers=headers).status_code for _ in range(6)
+    ]
+    assert statuses[-1] == 429
+    page = client.post("/account/password", data=wrong, headers=headers).text
+    # the wait belongs to no field: the banner says it and no field is marked
+    assert "Too many attempts. Wait" in page and 'aria-invalid="true"' not in page
 
 
 def test_the_theme_is_saved_and_set_on_every_page(client: TestClient, auth: AuthService) -> None:

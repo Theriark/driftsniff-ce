@@ -69,11 +69,13 @@
   <form class="settings-form" method="post" action="/account/password" novalidate aria-labelledby="password-h">
     <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
     <input type="text" name="username" value="{{ username }}" autocomplete="username" hidden>
-    {% if errors.get("password") %}<div class="page-banner" tabindex="-1" autofocus>{{ banner("error", "The password was not changed", errors.get("password")) }}</div>{% endif %}
+    {# A rule a field breaks is said once, by that field; the banner names the form. A wait after
+       too many attempts belongs to no field, so the banner says it. #}
+    {% if errors.get("password") or errors.get("current_password") or errors.get("new_password") or errors.get("confirm_password") %}<div class="page-banner" tabindex="-1" autofocus>{{ banner("error", "The password was not changed", errors.get("password", "")) }}</div>{% endif %}
     <div class="settings-form__fields">
-      {{ text_field("current-password", "current_password", "Current password", type="password", autocomplete="current-password", required=true, maxlength=password_max) }}
-      {{ text_field("new-password", "new_password", "New password", type="password", help="At least " ~ min_password ~ " characters.", autocomplete="new-password", required=true, maxlength=password_max) }}
-      {{ text_field("confirm-password", "confirm_password", "New password again", type="password", autocomplete="new-password", required=true, maxlength=password_max) }}
+      {{ text_field("current-password", "current_password", "Current password", type="password", error=errors.get("current_password", ""), autocomplete="current-password", required=true, maxlength=password_max) }}
+      {{ text_field("new-password", "new_password", "New password", type="password", help="At least " ~ min_password ~ " characters, not your user name or your current password.", error=errors.get("new_password", ""), autocomplete="new-password", required=true, maxlength=password_max) }}
+      {{ text_field("confirm-password", "confirm_password", "New password again", type="password", error=errors.get("confirm_password", ""), autocomplete="new-password", required=true, maxlength=password_max) }}
     </div>
     <div class="form-row"><button class="btn" type="submit">Change password</button></div>
   </form>

@@ -161,14 +161,18 @@ def check_development_startup(settings: Settings) -> None:
 
 
 def passwords_from_env(env: Mapping[str, str]) -> dict[str, str]:
-    """The three configured passwords by role; DevSeedError (naming variables only) otherwise."""
+    """The three configured passwords by role; DevSeedError (naming variables only) otherwise.
+
+    Each password passes the one password rule against the user name its account gets.
+    """
+    names = usernames_from_env(env)
     found = {role: env.get(password_variable_for(role), "") for role in SEED_ROLES}
     missing = [password_variable_for(role) for role, value in found.items() if not value]
     if missing:
         raise DevSeedError(f"the Development passwords are not configured: {', '.join(missing)}")
     for role, value in found.items():
         try:
-            check_password_policy(value)
+            check_password_policy(value, names[role])
         except PasswordPolicyError as error:
             raise DevSeedError(
                 f"{password_variable_for(role)} does not meet the password rules: {error}"

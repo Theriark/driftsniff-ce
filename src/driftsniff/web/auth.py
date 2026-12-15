@@ -165,8 +165,15 @@ class LastAdminError(AuthError):
     """The change would leave no enabled admin."""
 
 
+# The fields of the password form an AccountInputError of change_password names.
+FIELD_CURRENT_PASSWORD: Final = "current_password"  # noqa: S105 - form field names, not passwords
+FIELD_NEW_PASSWORD: Final = "new_password"  # noqa: S105
+FIELD_CONFIRM_PASSWORD: Final = "confirm_password"  # noqa: S105
+
+
 class AccountInputError(AuthError, ValueError):
-    """A value of the account page breaks its rule; ``field`` names the form it came from."""
+    """A value of the account page breaks its rule; ``field`` names the form it came from, or for
+    the password form the field (``FIELD_CURRENT_PASSWORD``, ``FIELD_NEW_PASSWORD``)."""
 
     def __init__(self, field: str, message: str) -> None:
         super().__init__(message)
@@ -219,14 +226,21 @@ def make_password_hasher(
     return PasswordHasher(time_cost=time_cost, memory_cost=memory_kib, parallelism=parallelism)
 
 
-def check_password_policy(password: str) -> None:
-    """Raise PasswordPolicyError unless the password has 12 to 256 characters."""
+def check_password_policy(password: str, username: str = "") -> None:
+    """Raise PasswordPolicyError unless the password has 12 to 256 characters and is not the
+    user name (in any case).
+
+    The one password rule: the first setup, Settings › Users, the Account page and the
+    Development seed all check a password here.
+    """
     if len(password) < MIN_PASSWORD_CHARS:
         raise PasswordPolicyError(
             f"the password must have at least {MIN_PASSWORD_CHARS} characters"
         )
     if len(password) > MAX_PASSWORD_CHARS:
         raise PasswordPolicyError(f"the password must have at most {MAX_PASSWORD_CHARS} characters")
+    if username and password.lower() == username.lower():
+        raise PasswordPolicyError("the password must not be the user name")
 
 
 def picture_type_of(data: bytes) -> str | None:
@@ -412,7 +426,7 @@ class AuthService:
         if role not in ROLE_RANK:
             raise ValueError(f"the role must be one of: {', '.join(USER_ROLES)}")
         name = normalise_username(username)
-        check_password_policy(password)
+        check_password_policy(password, name)
         password_hash = self._hasher.hash(password)
         now = self._clock()
         with self._db.write() as connection:
@@ -641,8 +655,10 @@ class AuthService:
     def change_password(self, principal: Principal, current: str, new: str) -> None:
         """Change the password after checking the current one; every other session ends.
 
-        A wrong current password raises AccountInputError (field ``password``) and counts like a
-        failed sign-in for the user name, so the form cannot be used to guess it faster.
+        A wrong current password raises AccountInputError (field ``current_password``) and counts
+        like a failed sign-in for the user name, so the form cannot be used to guess it faster. A
+        new password that breaks the password rule or is the current one raises it with the
+        field ``new_password``; nothing changes and no session ends then.
         """
         key = f"user:{principal.username[:_MAX_NAME_KEY_CHARS]}"  # the key a sign-in uses
         wait = self._throttle.retry_after(key)
@@ -654,15 +670,17 @@ class AuthService:
             ).scalar_one()
         if len(current) > MAX_PASSWORD_CHARS or not self._verify(stored, current):
             self._throttle.record_failure(key)
-            raise AccountInputError("password", "the current password is wrong")
+            raise AccountInputError(FIELD_CURRENT_PASSWORD, "the current password is wrong")
         try:
-            check_password_policy(new)
+            check_password_policy(new, principal.username)
         except PasswordPolicyError as error:
             # "the password must have ..." becomes "the new password must have ...".
             rule = str(error).removeprefix("the ")
-            raise AccountInputError("password", f"the new {rule}") from error
-        if new.lower() == principal.username:
-            raise AccountInputError("password", "the new password must not be the user name")
+            raise AccountInputError(FIELD_NEW_PASSWORD, f"the new {rule}") from error
+        if new == current:
+            raise AccountInputError(
+                FIELD_NEW_PASSWORD, "the new password must not be the current one"
+            )
         password_hash = self._hasher.hash(new)
         now = self._clock()
         with self._db.write() as connection:
@@ -747,7 +765,7 @@ class AuthService:
             self._throttle.record_failure(throttle_key)
             raise SetupCodeError("the setup code is not valid")
         name = normalise_username(username)
-        check_password_policy(password)
+        check_password_policy(password, name)
         password_hash = self._hasher.hash(password)
         now = self._clock()
         with self._db.write() as connection:
