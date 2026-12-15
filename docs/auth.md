@@ -114,7 +114,7 @@ one person.
 | The setup and login pages, the user menu | `docs/web-interface.md` sections 2 and 8; a browser (`Accept: text/html`) gets the pages, every other client the JSON answers above |
 | CSRF value check, Origin check, security headers | `docs/csrf-and-headers.md` |
 | API tokens (`/api/v1`, Bearer) | `docs/api-access.md`; a session cookie is not an API credential |
-| Admin routes to list, add, disable and enable users | `docs/settings.md`; the screen is the Users card of `/settings`. Changing a role and an admin resetting another user's password are not built; each user changes their own password on the Account page |
+| Admin routes to list, add, disable, enable, give another role and delete users | `docs/settings.md`; the screen is the Users card of `/settings` and the Manage page of each user. An admin resetting another user's password is not built; each user changes their own password on the Account page |
 | Route table test that every route states its role | `tests/security/test_route_table.py` |
 
 ## Limits

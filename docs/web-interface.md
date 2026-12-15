@@ -396,7 +396,9 @@ page (403), a browser without a session is sent to sign in with `next=/settings`
 `static/settings.css` (loaded after `app.css` and `summary-head.css`, whose tab strip it uses).
 
 **What is on it.** A tab strip jumps to five cards: **Users** (the table with role, state, added,
-and Disable or Enable for everyone but yourself; the form to add a user), **API tokens** (name,
+and Disable or Enable and Manage for everyone but yourself; the form to add a user; Manage opens
+`/settings/users/{id}`, `templates/settings/user.html`, with the role and the typed-name
+delete), **API tokens** (name,
 the visible start of the value, scopes, state, last use, expiry, Revoke; the form to make one),
 **Notifications** (the channel as an admin may see it: the host and port only, never the path,
 query, login password or webhook address; Send a test message, Show signing key for a webhook,
@@ -422,9 +424,9 @@ handler as `PUT`) and removed with `POST /notifications/channel/remove` (as `DEL
 admin rows of the route table.
 
 **Decisions the design leaves open.** (1) The cards are ordered by how often an admin needs
-them (users first), not by the order of the routes. (2) Role change, password reset and user
-delete have no route (the service layer), so the page offers none. (3) On a phone the role and the token
-start move under the name instead of widening the table.
+them (users first), not by the order of the routes. (2) Password reset has no route, so the page
+offers none; role change and user delete are on the Manage page of each user. (3) On a phone
+the role and the token start move under the name instead of widening the table.
 
 **Navigation.** The sidebar has a third group, Admin, with Settings, and the
 dashboard's storage card links to `/settings#about`. Both are an admin's only: a viewer or an
