@@ -584,6 +584,28 @@ def test_the_list_filters_sorts_and_pages(world: World) -> None:
     assert any(attrs.get("aria-sort") == "ascending" for attrs in ascending)
 
 
+def test_a_phone_keeps_the_source_the_time_and_the_order_of_each_change(world: World) -> None:
+    # Below 480 px the Source and Detected columns drop: the source and the time showed
+    # nowhere and the Detected heading, the only way to sort by time, was gone with them.
+    other = add_second_source(world.store)
+    add_event(
+        world.store, items=({"path": "name"},), source_id=other, created_at="2026-10-21T08:00:00Z"
+    )
+    html, _parsed = page(world, "/changes")
+    subs = [part.split("</span>\n", 1)[0] for part in html.split('<span class="row-sub-s">')[1:]]
+    sub = next(part for part in subs if f"/sources/{other}" in part)
+    assert f'<a href="/sources/{other}">office-xo</a> · ' in sub
+    assert "<time" in sub and "2026-10-21" in sub
+    order = html.split('<nav class="sort-s" aria-label="Order of the changes">', 1)[1]
+    order = order.split("</nav>", 1)[0]
+    assert '<span aria-current="true">Newest first</span>' in order
+    assert '<a href="/changes?sort=oldest">Oldest first</a>' in order
+    assert '<a href="/changes?sort=severity">Severity</a>' in order
+    oldest = world.get("/changes?sort=oldest").text.split('class="sort-s"', 1)[1]
+    assert '<span aria-current="true">Oldest first</span>' in oldest.split("</nav>", 1)[0]
+    assert '<a href="/changes">Newest first</a>' in oldest.split("</nav>", 1)[0]
+
+
 def test_the_filter_bar_has_one_search_a_filters_panel_utc_dates_and_chips(world: World) -> None:
     event_id = add_event(world.store, items=({"path": "name"},), created_at="2026-10-21T08:00:00Z")
     _html, parsed = page(world, "/changes?min=high&from=2026-10-20&to=2026-10-21&q=guest")

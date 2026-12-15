@@ -464,3 +464,21 @@ def test_the_columns_the_narrow_screens_drop_leave_their_facts_under_the_row() -
     # the scopes join inline, not on a line of their own
     joined = phone.split(".data-table .row-sub-m .row-sub-s {\n", 1)[1].split("}", 1)[0]
     assert "display: inline" in joined
+
+
+def test_a_phone_shows_the_order_of_the_change_list_and_the_account_name_stays_spoken() -> None:
+    """Below 480 px the Detected heading, the only way to sort the change list by time, went
+    with its column; the order links stand in there and nowhere wider. Below 768 px the
+    account button's name and role were display none, so a screen reader heard only
+    ", account menu"; they are now clipped, not removed."""
+    css = _strip_comments((STATIC / "app.css").read_text(encoding="utf-8"))
+    pairs = _rules(css)
+    order = [body for head, body in pairs if head.strip() == ".sort-s"]
+    assert "display: none" in order[0]
+    assert "display: flex" in order[-1]
+    phone = css.split("@media (max-width: 479px) {\n  .data-table .row-status-s {", 1)[1]
+    assert ".sort-s {" in phone.split("@media", 1)[0]
+    raw = (STATIC / "app.css").read_text(encoding="utf-8")
+    account = raw.split("@media (max-width: 767px) {\n  .user-id {", 1)[1].split("}", 1)[0]
+    assert "display: none" not in account
+    assert "clip: rect(0 0 0 0)" in account and "position: absolute" in account
