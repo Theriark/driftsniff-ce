@@ -102,12 +102,6 @@ is still refused and a warning without any value is logged.
 A token value is never written to a log. The tests check the log text and the database file for
 the value of a token they made.
 
-## Rollback
-
-Remove `tokens=TokenService(database)` from `serve` in `cli.py` (the `/api/v1` token checks then
-answer 503) or redeploy the previous approved digest. Nothing is migrated; the table keeps its
-rows.
-
 ## Limits
 
 - The list has no creation time: the table `api_tokens` has no such column. The `token.created`
@@ -115,3 +109,5 @@ rows.
 - A token cannot be edited (name, scopes, expiry); revoke it and make a new one.
 - There is no limit on how many tokens exist and no per-token request limit. A token is 256 bits
   of randomness, so guessing is not a practical attack; a leaked token is stopped by revoking it.
+- Running an earlier image version (see [install.md](install.md), "Upgrade and remove") keeps the
+  stored tokens.

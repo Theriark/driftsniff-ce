@@ -72,8 +72,3 @@ and every foreign origin are still refused. `tests/unit/test_web_csrf.py` covers
 - The per-address sign-in counter uses the connection's address. Behind a proxy that is the
   proxy's address unless `DRIFTSNIFF_TRUSTED_PROXY=true`, which makes `serve` read the forwarded
   address (details and the proxy requirement in `docs/auth.md`, "Limits").
-
-## Rollback
-
-Remove the `add_middleware(BrowserHardeningMiddleware)` line in `main.py`; nothing is stored, no
-migration is involved. Redeploying the previous approved digest does the same.

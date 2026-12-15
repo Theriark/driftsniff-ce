@@ -49,6 +49,10 @@ The image is never rebuilt after CI has tested it.
      digest, the candidate and the workflow run;
    - a GitHub Release whose notes list the pull requests merged since the previous release.
 
+A maintainer tags a candidate with `promote-stage.yml`, which first requires a successful CI run
+of the commit and runs the tests at it; `promote-production.yml` is switched off and is not part of
+the release path.
+
 There is no `latest` tag. A re-run of `Release` reuses each result that already matches and fails
 on one that exists but differs, so a release is never overwritten. The publishing workflows write
 tags, image tags and releases only, never a branch; `tests/unit/test_publishing_workflows.py`
