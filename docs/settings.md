@@ -34,6 +34,9 @@ than six digits is refused.
 | `POST /settings/users` | adds a user: `username`, `password`, `role` (viewer, operator or admin) | 201 `{"user": {...}}`, 409 name taken, 422 |
 | `POST /settings/users/{user_id}/disable` | disables a user and ends their sessions | 200, 404, 409 |
 | `POST /settings/users/{user_id}/enable` | enables a disabled user | 200, 404 |
+| `GET /settings/users/{user_id}` | one user as listed; a browser gets the page that changes the role and deletes the user | 200 `{"user": {...}}`, 404 |
+| `POST /settings/users/{user_id}/role` | gives a user another `role` (viewer, operator or admin); the next request of their sessions has it; taking the admin role away revokes every active API token of the user | 200 `{"user": {...}}`, 404, 409 your own role or the last enabled admin, 422 |
+| `POST /settings/users/{user_id}/delete` | deletes a user with their sessions and API tokens; `confirm` is the user name typed again | 200 `{"deleted": true}`, 404, 409 yourself, the last enabled admin or a user with acknowledgements, notes or mutes, 422 the name does not match |
 
 A field the route does not know is refused with 422, so a misspelt name is never ignored. Without
 the service (`create_app(admin_settings=None)`) every route answers 503. The security route table
@@ -72,9 +75,16 @@ Every accepted write writes one audit event; a refused entry writes none.
 | `settings.storage_warning_changed` | the admin's user name | none | `{"from": old, "to": new}` (gigabytes) |
 | `user.created` | the admin's user name | the new user name | `{"role": ...}` |
 | `user.disabled`, `user.enabled` | the admin's user name | the user name | none |
+| `user.role_changed` | the admin's user name | the user name | `{"from": old role, "to": new role}`; taking the admin role away is followed by one `token.revoked` (target the token prefix) for each active token of the user |
+| `user.deleted` | the admin's user name | the user name | `{"role": ...}`; written after one `token.revoked` (target the token prefix) for each active token of the user |
 
-`old` is the value in force before the change (the default when none was stored). An audit event
-never holds a password, a hash or a typed value that was refused. The activity timeline of the
+`old` is the value in force before the change (the default when none was stored). Giving a user
+the role they already have changes nothing and writes no event. A user is deleted only when no
+acknowledgement, note, mute or note sent with one of their tokens names them, because those
+records keep their author; such a user is disabled instead. The name of a deleted user is not
+given to a new user (on every path that creates one: this form, the first setup and the test
+accounts), so an older audit entry never reads as the new person's: the user-name field says
+"This name belonged to a deleted user; choose another." An audit event never holds a password, a hash or a typed value that was refused. The activity timeline of the
 start page words the two settings actions (`AUDIT_VERBS` in `web/dashboard.py`).
 
 ## Tests

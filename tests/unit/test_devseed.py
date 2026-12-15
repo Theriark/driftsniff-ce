@@ -399,6 +399,22 @@ def test_a_missing_account_is_added_and_the_others_are_left_alone(development: P
 # -- existing accounts and data --------------------------------------------------------------
 
 
+def test_a_test_account_never_takes_the_name_of_a_deleted_user(migrated: Database) -> None:
+    with migrated.write() as connection:
+        connection.execute(
+            sa.insert(audit_events).values(
+                at="2026-12-15T10:00:00Z",
+                actor="root",
+                action="user.deleted",
+                target="viewer",
+                detail={"role": "viewer"},
+            )
+        )
+    with pytest.raises(DevSeedError, match="names a deleted user") as caught:
+        seed_dev_accounts(migrated, configured_values(), hasher=CHEAP_HASHER)
+    assert username_variable_for("viewer") in str(caught.value)
+
+
 def test_other_users_and_their_data_are_preserved(migrated: Database) -> None:
     auth = AuthService(migrated, hasher=CHEAP_HASHER)
     auth.create_user("alice", CANARY, "operator")

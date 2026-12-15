@@ -12,6 +12,12 @@ form marked, under the same status code the JSON answer has.
 * ``POST /settings/storage-warning``: field ``storage_warning_gb``, from 1 to 1000.
 * ``POST /settings/users``: fields ``username``, ``password`` and ``role``; 201 with the new user.
 * ``POST /settings/users/{user_id}/disable`` and ``/enable``.
+* ``GET /settings/users/{user_id}``: the user; a browser gets the page that changes the role and
+  deletes the user.
+* ``POST /settings/users/{user_id}/role``: field ``role``. Not your own role; not the admin role of
+  the last enabled admin.
+* ``POST /settings/users/{user_id}/delete``: field ``confirm``, the user name typed again. Not
+  yourself, not the last enabled admin, not a user with acknowledgements, notes or mutes.
 
 A value that breaks its rule answers 422 with the rule and the name of the field (``field``) and
 stores nothing; the answer never repeats the value. A name that is taken, your own account and the
@@ -35,7 +41,9 @@ from driftsniff.web.settings_page import (
     field_failure,
     redirect_target,
     render_settings,
+    render_user_page,
     unknown_field_failure,
+    user_rows,
 )
 from driftsniff.web.settings_service import (
     Overview,
@@ -50,6 +58,9 @@ router = APIRouter()
 _MAX_USER_ID: Final = 2**31 - 1
 _CSRF_FIELD: Final = "csrf_token"
 _USER_FIELDS: Final = frozenset({"username", "password", "role", _CSRF_FIELD})
+_ROLE_FIELDS: Final = frozenset({"role", _CSRF_FIELD})
+_DELETE_FIELDS: Final = frozenset({"confirm", _CSRF_FIELD})
+UserId = Annotated[int, Path(ge=1, le=_MAX_USER_ID)]
 
 
 def get_settings_service(request: Request) -> SettingsService:
@@ -304,3 +315,118 @@ async def enable_user(
 ) -> Response:
     """Enable a disabled user again."""
     return await _set_disabled(request, user_id, admin, service, disabled=False)
+
+
+async def _found_user(service: SettingsService, user_id: int) -> UserSummary:
+    user = await run_in_threadpool(service.find_user, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="no such user")
+    return user
+
+
+async def _user_page(
+    request: Request,
+    admin: Principal,
+    user: UserSummary,
+    failure: Failure | None = None,
+    status: int = 200,
+) -> Response:
+    (row,) = user_rows((user,), admin.user_id)
+    return await render_user_page(request, admin, row, failure=failure, status=status)
+
+
+def _conflict_failure(form: str, title: str, error: SettingConflictError) -> Failure:
+    text = str(error)
+    return Failure(form, title, text[:1].upper() + text[1:] + ".")
+
+
+@router.get("/settings/users/{user_id}")
+async def show_user(request: Request, user_id: UserId, admin: Admin, service: Service) -> Response:
+    """One user as listed; a browser gets the page that changes the role and deletes the user."""
+    user = await _found_user(service, user_id)
+    if wants_html(request):
+        return await _user_page(request, admin, user)
+    return JSONResponse({"user": _user(user)})
+
+
+@router.post("/settings/users/{user_id}/role")
+async def change_role(
+    request: Request, user_id: UserId, admin: Admin, service: Service
+) -> Response:
+    """Give a user another role; not your own, and not the last enabled admin's admin role."""
+    html = wants_html(request)
+    title = "The role was not changed"
+    user = await _found_user(service, user_id)
+    fields = await read_fields(request, structured=True)
+    refused = _unknown_field(fields, _ROLE_FIELDS)
+    if refused is not None:
+        if html:
+            failure = unknown_field_failure("role", title)
+            return await _user_page(request, admin, user, failure, 422)
+        return refused
+    try:
+        found = await run_in_threadpool(
+            service.set_user_role,
+            user_id,
+            fields.get("role", ""),
+            actor_id=admin.user_id,
+            actor=admin.username,
+        )
+    except SettingInputError as error:
+        if html:
+            failure = field_failure("role", title, error.field, str(error))
+            return await _user_page(request, admin, user, failure, 422)
+        return _invalid(error)
+    except SettingConflictError as error:
+        if html:
+            failure = _conflict_failure("role", title, error)
+            return await _user_page(request, admin, user, failure, 409)
+        return _conflict(error)
+    if not found:
+        raise HTTPException(status_code=404, detail="no such user")
+    if html:
+        unchanged = user.role == fields.get("role", "").strip().lower()
+        return _saved("user-role-unchanged" if unchanged else "user-role-changed")
+    changed = await _found_user(service, user_id)
+    return JSONResponse({"user": _user(changed)})
+
+
+@router.post("/settings/users/{user_id}/delete")
+async def delete_user(
+    request: Request, user_id: UserId, admin: Admin, service: Service
+) -> Response:
+    """Delete a user whose name was typed to confirm; not yourself, not the last enabled admin,
+    not a user whose acknowledgements, notes or mutes keep their name."""
+    html = wants_html(request)
+    title = "The user was not deleted"
+    user = await _found_user(service, user_id)
+    fields = await read_fields(request, structured=True)
+    refused = _unknown_field(fields, _DELETE_FIELDS)
+    if refused is not None:
+        if html:
+            failure = unknown_field_failure("delete", title)
+            return await _user_page(request, admin, user, failure, 422)
+        return refused
+    try:
+        found = await run_in_threadpool(
+            service.delete_user,
+            user_id,
+            fields.get("confirm", ""),
+            actor_id=admin.user_id,
+            actor=admin.username,
+        )
+    except SettingInputError as error:
+        if html:
+            failure = field_failure("delete", title, error.field, str(error))
+            return await _user_page(request, admin, user, failure, 422)
+        return _invalid(error)
+    except SettingConflictError as error:
+        if html:
+            failure = _conflict_failure("delete", title, error)
+            return await _user_page(request, admin, user, failure, 409)
+        return _conflict(error)
+    if not found:
+        raise HTTPException(status_code=404, detail="no such user")
+    if html:
+        return _saved("user-deleted")
+    return JSONResponse({"deleted": True})

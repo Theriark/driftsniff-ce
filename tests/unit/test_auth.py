@@ -17,11 +17,15 @@ from argon2 import PasswordHasher, Type, extract_parameters
 
 from driftsniff.db import tables
 from driftsniff.db.engine import Database
+from driftsniff.web import bearer
 from driftsniff.web.auth import (
     ABSOLUTE_LIFETIME,
     ACTION_SETUP_COMPLETED,
+    ACTION_TOKEN_REVOKED,
+    ACTION_USER_DELETED,
     ACTION_USER_DISABLED,
     ACTION_USER_LOCKED,
+    ACTION_USER_ROLE_CHANGED,
     IDLE_TIMEOUT,
     SETUP_CODE_SETTING,
     AuthService,
@@ -31,7 +35,9 @@ from driftsniff.web.auth import (
     PasswordPolicyError,
     SetupCodeError,
     SetupUnavailableError,
+    UserInUseError,
     UsernameError,
+    UsernameRetiredError,
     check_password_policy,
     make_password_hasher,
     new_setup_code,
@@ -680,3 +686,187 @@ def test_a_code_replaced_while_the_password_is_hashed_is_refused(
     with pytest.raises(SetupCodeError, match="not valid"):
         auth.complete_setup(code, "ada", CORRECT, ADDRESS)
     assert auth.has_admin() is False
+
+
+# -- role change and delete ----------------------------------------------------------------------
+
+
+# A stored API token of a test: a made-up prefix and hash, never a token value.
+_TOKEN_ROW = {"name": "bot", "token_prefix": "abcdefgh", "token_hash": "h", "scopes": ["read"]}
+
+
+def _event(store: Database) -> int:
+    """One change event of source 1, the way the pipeline stores it."""
+    with store.write() as connection:
+        snapshot_id = connection.execute(
+            sa.insert(tables.snapshots)
+            .values(
+                source_id=1,
+                taken_at="2026-12-15T10:00:00Z",
+                manifest_hash="m",
+                manifest_zstd=b"x",
+                normaliser_version=1,
+            )
+            .returning(tables.snapshots.c.id)
+        ).scalar_one()
+        return int(
+            connection.execute(
+                sa.insert(tables.change_events)
+                .values(
+                    source_id=1,
+                    snapshot_id=snapshot_id,
+                    window_start="2026-12-15T09:00:00Z",
+                    window_end="2026-12-15T10:00:00Z",
+                    max_severity="low",
+                    item_count=0,
+                    summary="1 change",
+                    rule_pack_version="pack-1",
+                    status="open",
+                    created_at="2026-12-15T10:00:00Z",
+                )
+                .returning(tables.change_events.c.id)
+            ).scalar_one()
+        )
+
+
+@pytest.mark.parametrize("record", ["acknowledgement", "note", "token note"])
+def test_a_user_named_on_recorded_work_is_not_deleted(
+    auth: AuthService, store: Database, record: str
+) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada", CORRECT, "operator")
+    event_id = _event(store)
+    stamp_text = "2026-12-15T10:05:00Z"
+    with store.write() as connection:
+        if record == "acknowledgement":
+            row = {"event_id": event_id, "user_id": ada, "comment": "ok", "created_at": stamp_text}
+            connection.execute(sa.insert(tables.acknowledgements).values(**row))
+        elif record == "note":
+            row = {"event_id": event_id, "user_id": ada, "body": "seen", "created_at": stamp_text}
+            connection.execute(sa.insert(tables.notes).values(**row))
+        else:
+            token_id = connection.execute(
+                sa.insert(tables.api_tokens)
+                .values({**_TOKEN_ROW, "user_id": ada, "scopes": ["enrich"]})
+                .returning(tables.api_tokens.c.id)
+            ).scalar_one()
+            connection.execute(
+                sa.insert(tables.enrichments).values(
+                    event_id=event_id,
+                    token_id=token_id,
+                    provider_label="bot",
+                    summary="linked",
+                    created_at=stamp_text,
+                )
+            )
+    with pytest.raises(UserInUseError, match="disable the user instead"):
+        auth.delete_user(ada, actor="root")
+    assert [user.username for user in auth.list_users()] == ["ada", "root"]
+
+
+def test_a_deleted_user_takes_their_sessions_and_tokens_along(
+    auth: AuthService, store: Database
+) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada", CORRECT, "operator")
+    grant = auth.login("ada", CORRECT, ADDRESS)
+    with store.write() as connection:
+        connection.execute(sa.insert(tables.api_tokens).values({**_TOKEN_ROW, "user_id": ada}))
+    assert auth.delete_user(ada, actor="root")
+    assert auth.authenticate(grant.cookie_value) is None
+    with store.read() as connection:
+        actions = connection.execute(
+            sa.select(tables.audit_events.c.action, tables.audit_events.c.target)
+            .where(tables.audit_events.c.actor == "root")
+            .order_by(tables.audit_events.c.id)
+        ).all()
+    # the token that went with the user is named in the log before the delete
+    assert [tuple(row) for row in actions][-2:] == [
+        (ACTION_TOKEN_REVOKED, _TOKEN_ROW["token_prefix"]),
+        (ACTION_USER_DELETED, "ada"),
+    ]
+    with store.read() as connection:
+        left = connection.execute(sa.select(sa.func.count()).select_from(tables.api_tokens))
+        assert left.scalar_one() == 0
+        audit = connection.execute(
+            sa.select(tables.audit_events.c.actor, tables.audit_events.c.target).where(
+                tables.audit_events.c.action == ACTION_USER_DELETED
+            )
+        ).one()
+    assert tuple(audit) == ("root", "ada")
+    assert not auth.delete_user(ada, actor="root")
+
+
+def test_a_role_change_takes_effect_on_the_next_request_and_is_audited(
+    auth: AuthService, store: Database
+) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada", CORRECT, "viewer")
+    grant = auth.login("ada", CORRECT, ADDRESS)
+    assert auth.set_user_role(ada, "operator", actor="root")
+    principal = auth.authenticate(grant.cookie_value)
+    assert principal is not None and principal.role == "operator"
+    with pytest.raises(ValueError, match="the role must be one of"):
+        auth.set_user_role(ada, "root", actor="root")
+    assert not auth.set_user_role(99999, "viewer", actor="root")
+    with store.read() as connection:
+        detail = connection.execute(
+            sa.select(tables.audit_events.c.detail).where(
+                tables.audit_events.c.action == ACTION_USER_ROLE_CHANGED
+            )
+        ).scalar_one()
+    assert detail == {"from": "viewer", "to": "operator"}
+
+
+def test_only_taking_the_admin_role_away_revokes_tokens(auth: AuthService, store: Database) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada", CORRECT, "operator")
+    with store.write() as connection:
+        connection.execute(sa.insert(tables.api_tokens).values({**_TOKEN_ROW, "user_id": ada}))
+
+    def active() -> int:
+        with store.read() as connection:
+            query = sa.select(sa.func.count()).where(tables.api_tokens.c.revoked_at.is_(None))
+            return int(connection.execute(query.select_from(tables.api_tokens)).scalar_one())
+
+    # a change that does not take the admin role away revokes nothing
+    assert auth.set_user_role(ada, "viewer", actor="root")
+    assert auth.set_user_role(ada, "admin", actor="root")
+    assert auth.set_user_role(ada, "admin", actor="root")
+    assert active() == 1
+    assert auth.set_user_role(ada, "operator", actor="root")
+    assert active() == 0
+    # the same action a revoke in Settings writes
+    assert ACTION_TOKEN_REVOKED == bearer.ACTION_TOKEN_REVOKED
+
+
+def test_the_name_of_a_deleted_user_is_not_given_again(auth: AuthService) -> None:
+    auth.create_user("root", CORRECT, "admin")
+    ada = auth.create_user("ada.lovelace", CORRECT, "operator")
+    assert auth.delete_user(ada, actor="root")
+    with pytest.raises(UsernameRetiredError, match="belonged to a deleted user"):
+        auth.create_user(" Ada.Lovelace ", CORRECT, "viewer")
+    assert isinstance(UsernameRetiredError("x"), UsernameError)
+    assert [user.username for user in auth.list_users()] == ["root"]
+    # another name is fine
+    auth.create_user("ada.byron", CORRECT, "viewer")
+
+
+def test_the_first_admin_cannot_take_the_name_of_a_deleted_user(
+    auth: AuthService, store: Database
+) -> None:
+    with store.write() as connection:
+        connection.execute(
+            sa.insert(tables.audit_events).values(
+                at="2026-12-15T10:00:00Z",
+                actor="old-admin",
+                action=ACTION_USER_DELETED,
+                target="ada",
+                detail={"role": "admin"},
+            )
+        )
+    code = auth.issue_setup_code()
+    with pytest.raises(UsernameRetiredError):
+        auth.complete_setup(code, "ada", CORRECT, ADDRESS)
+    # the refused name left the code valid
+    assert auth.complete_setup(code, "grace", CORRECT, ADDRESS).principal.username == "grace"

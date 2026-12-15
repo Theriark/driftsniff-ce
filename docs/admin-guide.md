@@ -75,8 +75,15 @@ events and coverage after you type its name.
   yourself, and the last enabled admin cannot be disabled.
 - **Add a user:** a user name (3 to 64 characters), a password of at least 12 characters and a
   role. driftsniff sends no mail, so give the password to the person yourself.
-- A role cannot be changed and a password cannot be reset in this version. A user locked by wrong
-  passwords is unlocked by itself after 15 minutes.
+- **Manage** opens a page of the user: **Save role** gives them another role, which holds from
+  their next page; taking the admin role away also revokes every API token they made.
+  **Delete user** removes them with their sessions and API tokens after you type their user
+  name. You cannot change your own role or delete yourself, the last enabled admin keeps the
+  admin role, and a user who acknowledged a change, wrote a note or set a mute cannot be deleted
+  (disable them instead; the record keeps their name). The name of a deleted user cannot be
+  given to a new user.
+- A password cannot be reset in this version. A user locked by wrong passwords is unlocked by
+  itself after 15 minutes.
 
 ### API tokens
 

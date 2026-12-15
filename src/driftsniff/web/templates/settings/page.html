@@ -118,6 +118,7 @@
               <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
               <button class="btn btn--small{% if not user.disabled %} btn--quiet{% endif %}" type="submit">{{ "Enable" if user.disabled else "Disable" }}<span class="visually-hidden"> {{ user.username }}</span></button>
             </form>
+            <a class="btn btn--small btn--quiet" href="/settings/users/{{ user.user_id }}">Manage<span class="visually-hidden"> {{ user.username }}</span></a>
             {% endif %}
           </td>
         </tr>

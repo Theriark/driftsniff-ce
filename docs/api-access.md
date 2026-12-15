@@ -15,8 +15,10 @@ and `driftsniff/web/deps.py` (`require_token`). The table `api_tokens` exists si
   its last use is stored, at most once a minute. A database that cannot take that write (busy,
   full, read only) does not refuse a valid token: the request goes through, a warning without the
   token is logged, and the time is stored by the next request.
-- It belongs to the admin who made it (`created_by` in the list). Tokens are never deleted, only
-  revoked, so what a token did (audit events, later enrichments) keeps its meaning.
+- It belongs to the admin who made it (`created_by` in the list). A token is revoked, not
+  deleted, so what it did (audit events, later enrichments) keeps its meaning. The one exception:
+  deleting a user removes their tokens, after a `token.revoked` event for each active one. A user
+  whose token sent an enrichment cannot be deleted, so an enrichment never loses its token.
 
 | Scope | May |
 |---|---|
@@ -48,6 +50,10 @@ are never mixed.
 
 The tokens of a **disabled user** stop working at once and work again when the user is enabled
 again. (This follows the rule that a disabled user loses all access.)
+
+Only an admin makes tokens. When an admin's role is changed to operator or viewer, every active
+token of that user is revoked for good in the same change, each with its own `token.revoked`
+event; giving the admin role back does not bring them back.
 
 A route of `/api/v1` asks for a scope with `Depends(require_read_token)` or
 `Depends(require_enrich_token)` from `driftsniff.web.deps`, which return the `TokenPrincipal`
