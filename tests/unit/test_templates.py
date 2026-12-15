@@ -439,6 +439,7 @@ def test_the_shell_sends_the_csrf_value_in_the_htmx_header_and_configures_htmx()
     # menus.js lets Escape close the open menu; deferred, it does not hold the page
     assert scripts == [
         {"src": static_url("htmx.min.js")},
+        {"src": static_url("transitions.js")},
         {"src": static_url("menus.js"), "defer": None},
     ]
     sheets = [attrs["href"] for attrs in parsed.find("link") if attrs.get("rel") == "stylesheet"]
@@ -1143,3 +1144,20 @@ def test_the_bar_list_links_carry_no_title_that_repeats_their_text() -> None:
     text = bars(rows, "By source")
     assert '<a href="/sources/1">Branch office gateway</a>' in text
     assert 'title="' not in text
+
+
+def test_a_skipped_page_transition_is_handled_on_every_page() -> None:
+    # Right after the sign-in redirect the browser can skip the cross-fade and reject the
+    # transition's promises; unhandled, each rejection was a console error.
+    js = (TEMPLATES_DIR.parent / "static" / "transitions.js").read_text(encoding="utf-8")
+    for event in ("pagereveal", "pageswap"):
+        assert f'window.addEventListener("{event}", quiet);' in js
+    assert "event.viewTransition" in js
+    for promise in ("transition.ready", "transition.finished", "transition.updateCallbackDone"):
+        assert promise in js
+    assert "promise.catch(function () {});" in js
+    # without defer, on the signed-out pages as well: the sign-in page swaps out, the
+    # dashboard is revealed after it
+    for shell in (ADMIN, NOBODY):
+        scripts = Parsed(page(shell)).find("script")
+        assert {"src": static_url("transitions.js")} in scripts

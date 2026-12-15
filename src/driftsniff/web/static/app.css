@@ -713,9 +713,19 @@ code,
   }
 }
 
+/* below 768 px the name and role leave the bar but stay in the account button's name: with
+   display none a screen reader heard only ", account menu", not who is signed in or the role */
 @media (max-width: 767px) {
   .user-id {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .crumbs {
@@ -3607,10 +3617,32 @@ textarea.input {
   display: none;
 }
 
+/* the change list's order on a phone: the Detected heading that sorts by time is gone with
+   its column, so the toolbar offers the three orders as links there */
+.sort-s {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.sort-s [aria-current] {
+  font-weight: 600;
+  color: var(--text);
+}
+
 @media (max-width: 479px) {
   .data-table .row-status-s {
     display: block;
     margin-top: var(--sp-1);
+  }
+
+  .sort-s {
+    display: flex;
+    flex: 1 1 100%;
   }
 }
 

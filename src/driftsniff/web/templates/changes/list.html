@@ -68,6 +68,14 @@
     {% if listing.mute_scan_truncated %} Mutes were applied to the newest 5,000 matching changes only; narrow the filters to be sure.{% endif %}
   </p>
   {{ density_switch(shell.density, shell.path, shell.csrf_token) }}
+  {% if listing.rows %}
+  <nav class="sort-s" aria-label="Order of the changes">
+    <span>Order:</span>
+    {% for key, label in sort_labels.items() %}
+    {% if filters.sort == key %}<span aria-current="true">{{ label }}</span>{% else %}<a href="{{ sort_hrefs[key] }}">{{ label }}</a>{% endif %}
+    {% endfor %}
+  </nav>
+  {% endif %}
 </div>
 <section class="card card--flush" aria-labelledby="changes-list-h">
   <h2 id="changes-list-h" class="visually-hidden">The change list</h2>
@@ -86,6 +94,7 @@
     <th scope="row" class="primary-cell">
       <a href="/changes/{{ row.id }}">{{ change_title(row.summary, row.worst, row.item_count) }}</a>
       <span class="sub">{{ count_words(row.item_count, "item") }}{% if row.acknowledgement_count %}, {{ count_words(row.acknowledgement_count, "acknowledgement") }}{% endif %}{% if row.note_count %}, {{ count_words(row.note_count, "note") }}{% endif %}{% if row.enrichment_count %}, {{ count_words(row.enrichment_count, "external analysis", "external analyses") }}{% endif %}</span>
+      <span class="row-sub-s"><a href="/sources/{{ row.source_id }}">{{ row.source_name }}</a> · {{ time_tag(parse_stamp(row.created_at), now) }}</span>
       <span class="row-status-s">{{ row_status }}</span>
     </th>
     <td class="col-hide-s"><a href="/sources/{{ row.source_id }}">{{ row.source_name }}</a></td>

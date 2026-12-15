@@ -38,6 +38,8 @@
    parser here holds it until the stylesheets above are in. htmx starts on DOMContentLoaded, so
    it does not need defer. #}
 <script src="{{ static_url('htmx.min.js') }}"></script>
+{# without defer too: its pagereveal listener has to be in place before the page is first shown #}
+<script src="{{ static_url('transitions.js') }}"></script>
 {% if shell.user_name %}<script src="{{ static_url('menus.js') }}" defer></script>{% endif %}
 {% block head %}{% endblock %}
 </head>

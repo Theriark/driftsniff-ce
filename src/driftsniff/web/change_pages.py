@@ -54,7 +54,13 @@ SEVERITY_FLOOR_LABELS: Final = {
 EXACT_SEVERITIES: Final = "exact"
 
 STATUS_LABELS: Final = {"open": "Open", "acknowledged": "Acknowledged"}
-SORT_LABELS: Final = {"newest": "Newest first", "oldest": "Oldest first", "severity": "Severity"}
+SORT_LABELS: Final = {
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    # the phone order links sit just above the Severity heading, which sorts the same way:
+    # a name of its own, so the two stops are not one name twice
+    "severity": "Highest severity first",
+}
 
 # What a change kind did, in one word (the stored kinds of driftsniff.core.diff).
 PAGER_WINDOW: Final = 2
