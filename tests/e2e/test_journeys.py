@@ -369,6 +369,19 @@ TRANSITION_RECORDER = """
 })();
 """
 READ_REVEAL = "() => JSON.parse(sessionStorage.getItem('e2e-reveals') || '[]').at(-1)"
+REVEALED = (
+    "(path) => (JSON.parse(sessionStorage.getItem('e2e-reveals') || '[]').at(-1) || {}).path"
+    " === path"
+)
+
+
+def revealed(tab: Page, path: str) -> dict[str, object]:
+    """The record of the page at path, once it has been revealed (its URL can change first)."""
+    tab.wait_for_function(REVEALED, arg=path)
+    record: dict[str, object] = tab.evaluate(READ_REVEAL)
+    return record
+
+
 READ_REJECTIONS = "() => JSON.parse(sessionStorage.getItem('e2e-rejections') || '[]')"
 ABORTED_TRANSITION = (
     "() => { Promise.reject(new DOMException('Transition was aborted because of invalid state."
@@ -390,16 +403,16 @@ def test_12_a_form_post_leaves_a_clean_console_and_no_page_transition(
         tab_watch = Watch()
         tab_watch.attach(tab)
         sign_in(tab, app, accounts.admin, accounts.admin_password)  # POST /login, then /
-        assert tab.evaluate(READ_REVEAL) == {"path": "/", "transition": False, "skipped": False}
+        assert revealed(tab, "/") == {"path": "/", "transition": False, "skipped": False}
         open_page(tab, app, "/account")
         tab.get_by_role("textbox", name="Display name").fill("Journey Admin")
         tab.get_by_role("button", name="Save name").click()  # POST /account/name
         expect(tab).to_have_url(f"{app.base_url}/account?done=name")
-        assert tab.evaluate(READ_REVEAL)["transition"] is False
+        assert revealed(tab, "/account?done=name")["transition"] is False
         # a link still cross-fades: the opt-out is for the page after a post only
         tab.get_by_role("link", name="Changes").first.click()
         expect(tab).to_have_url(f"{app.base_url}/changes")
-        assert tab.evaluate(READ_REVEAL) == {
+        assert revealed(tab, "/changes") == {
             "path": "/changes",
             "transition": True,
             "skipped": False,
@@ -408,7 +421,7 @@ def test_12_a_form_post_leaves_a_clean_console_and_no_page_transition(
         tab.evaluate("() => sessionStorage.setItem('e2e-force-skip', '1')")
         tab.get_by_role("link", name="Sources").first.click()
         expect(tab).to_have_url(f"{app.base_url}/sources")
-        assert tab.evaluate(READ_REVEAL) == {
+        assert revealed(tab, "/sources") == {
             "path": "/sources",
             "transition": True,
             "skipped": True,
@@ -417,7 +430,7 @@ def test_12_a_form_post_leaves_a_clean_console_and_no_page_transition(
         tab.locator(".user-menu summary").click()
         tab.get_by_role("button", name="Sign out").click()  # POST /logout
         expect(tab).to_have_url(f"{app.base_url}/login?signed-out=1")
-        assert tab.evaluate(READ_REVEAL)["transition"] is False
+        assert revealed(tab, "/login?signed-out=1")["transition"] is False
         tab.wait_for_timeout(500)
         assert tab.evaluate(READ_REJECTIONS) == []
         errors = tab_watch.drain()
