@@ -1134,7 +1134,7 @@ def test_the_activity_of_a_deleted_source_never_names_the_source_that_reused_its
 def test_the_activity_says_the_new_role_of_a_role_change(
     store: Database, service: DashboardService
 ) -> None:
-    detail = {"from": "operator", "to": "viewer"}
+    detail: dict[str, object] = {"from": "operator", "to": "viewer"}
     add_audit(store, at(minutes=-2), "ada", "user.role_changed", "omar.operator", detail)
     add_audit(store, at(minutes=-1), "ada", "token.revoked", "abcd1234", None)
     lines = [
