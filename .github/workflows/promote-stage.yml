@@ -2,13 +2,13 @@ name: Promote - Stage
 
 run-name: ${{ inputs.dry_run && 'Promote - Stage (dry run)' || 'Promote - Stage' }}
 
-# One button, run from development (Gate 2 approval dispatches it with no inputs). It takes the
+# One button, run from development (a maintainer dispatches it with no inputs). It takes the
 # exact commit Development runs (its /healthz commit and the digest the Development app runs),
 # requires the successful CI push run of that commit, runs the test suite at that commit, then
 # tags the next release candidate v27.<minor>.<patch>-rc.<n> (scripts/release_version.py
 # computes it from the existing tags), deploys that same digest to the Stage application,
 # verifies health and commit and tags the image stage. It never rebuilds and never moves a branch:
-# the gate script fast-forwards the stage branch to the candidate tag after a successful run (the
+# a maintainer fast-forwards the stage branch to the candidate tag after a successful run (the
 # Actions token may not move a branch to a commit that changes workflow files).
 # A commit that already carries a candidate of the current line keeps it, so a re-run after a
 # partial failure finishes the same promotion.
@@ -84,7 +84,6 @@ jobs:
 
     env:
       IMAGE: ghcr.io/theriark/driftsniff-ce
-      DEVELOPMENT_HOST: ce-dev-driftsniff.theriark.dev
       GH_TOKEN: ${{ github.token }}
 
     steps:
@@ -97,6 +96,8 @@ jobs:
       - name: Read the commit Development runs
         id: commit
         shell: bash
+        env:
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           fail() {
@@ -104,7 +105,8 @@ jobs:
             exit 1
           }
           [[ "${GITHUB_REF}" == "refs/heads/development" ]] || fail "Stage promotion runs from development; received ${GITHUB_REF}"
-          health="$(curl -fsS --max-time 20 "https://${DEVELOPMENT_HOST}/healthz")" || fail "https://${DEVELOPMENT_HOST}/healthz did not answer"
+          [[ -n "${DEVELOPMENT_HOST}" ]] || fail "the repository secret DEVELOPMENT_HOST is missing"
+          health="$(curl --fail --silent --max-time 20 "https://${DEVELOPMENT_HOST}/healthz")" || fail "Development /healthz did not answer"
           commit="$(jq -r 'select(.status == "ok") | .commit // empty' <<< "${health}")"
           [[ "${commit}" =~ ^[0-9a-f]{40}$ ]] || fail "Development /healthz is not ok with a full commit: ${health}"
           git cat-file -e "${commit}^{commit}" || fail "${commit} does not exist in this repository"
@@ -240,9 +242,6 @@ jobs:
       DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-      DOKPLOY_DEVELOPMENT_APPLICATION_ID: VmPHofibLNZ_eYa6y6r8R
-      DOKPLOY_STAGE_APPLICATION_ID: lhB_AOqk4FTEaHhEQcPKj
-      STAGE_HOST: ce-stg-driftsniff.theriark.dev
 
     steps:
       - name: Checkout pipeline code
@@ -252,6 +251,10 @@ jobs:
 
       - name: Check the run and the secrets
         shell: bash
+        env:
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           fail() {
@@ -260,26 +263,31 @@ jobs:
           }
           [[ "${GITHUB_REF}" == "refs/heads/development" ]] || fail "Stage promotion runs from development; received ${GITHUB_REF}"
           [[ "${SOURCE_COMMIT}" =~ ^[0-9a-f]{40}$ && "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "resolve gave no commit or digest"
-          for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+          for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET DOKPLOY_DEVELOPMENT_APPLICATION_ID DOKPLOY_STAGE_APPLICATION_ID STAGE_HOST; do
             [[ -n "${!required}" ]] || fail "${required} is missing"
           done
-          # Information only: the gate script moves the stage branch after this run, so its
+          # Information only: a maintainer moves the stage branch after this run, so its
           # position never stops a promotion.
           stage_sha="$(git ls-remote origin refs/heads/stage | cut -f1)" || stage_sha=""
           {
-            echo "- Check: the four Dokploy secrets are present"
-            echo "- stage branch before: \`${stage_sha:-not read}\` (the gate script moves it after this run)"
+            echo "- Check: the four deploy secrets are present"
+            echo "- stage branch before: \`${stage_sha:-not read}\` (a maintainer moves it after this run)"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Confirm Development runs this image and read what Stage runs
         shell: bash
+        env:
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py assert-image \
             --application-id "${DOKPLOY_DEVELOPMENT_APPLICATION_ID}" \
+            --application-label "the Development application" \
             --image "${IMAGE_REF}"
           python3 .github/scripts/dokploy_release.py show-image \
-            --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" | tee "${RUNNER_TEMP}/stage-image.txt"
+            --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" | tee "${RUNNER_TEMP}/stage-image.txt"
           {
             echo "- Check: the Development app runs \`${IMAGE_REF}\`"
             echo "- Stage app before: $(cat "${RUNNER_TEMP}/stage-image.txt")"
@@ -322,10 +330,14 @@ jobs:
       - name: Deploy exact digest to Stage and verify runtime
         if: ${{ !inputs.dry_run }}
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \
             --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application" \
             --image "${IMAGE_REF}" \
             --health-url "https://${STAGE_HOST}/healthz" \
             --expected-commit "${SOURCE_COMMIT}" \
@@ -358,13 +370,12 @@ jobs:
           fi
           {
             echo
-            echo "## driftsniff-ce Stage promotion"
+            echo "## driftsniff CE Stage promotion"
             echo
             echo "- Result: ${result} (job status: ${{ job.status }})"
             echo "- Candidate: \`${RC_TAG}\`"
             echo "- Source commit: \`${SOURCE_COMMIT}\`"
             echo "- Immutable image: \`${IMAGE_REF}\`"
             echo "- CI push run: \`${CI_RUN_ID}\`"
-            echo "- Stage URL: https://${STAGE_HOST}/"
-            echo "- Rebuild performed: no; branch moved: none (the gate script moves stage)"
+            echo "- Rebuild performed: no; branch moved: none (a maintainer moves stage)"
           } >> "${GITHUB_STEP_SUMMARY}"

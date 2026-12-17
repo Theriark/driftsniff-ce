@@ -232,15 +232,18 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # Test only. Pulls the already published candidate image by digest, starts it with empty temporary
-  # volumes on its own 127.0.0.1 port and walks the first-run flow in a real Chromium (setup page,
-  # weak password refused, admin created, /setup 404 afterwards). It never builds, pushes or deploys,
-  # touches no shared Development or Stage instance and is not a dependency of deploy-development.
-  # The image below is the candidate binding (source 63eaa6ad, THE-1556), distinct from this test
-  # commit. The setup code and the generated password are never printed. Not run on a push.
+  # Test only. Tests the image the build job of this run built: it loads the build artifact, pushes
+  # it to a throwaway registry on 127.0.0.1 inside this job so the test can pull it by digest, starts
+  # it with empty temporary volumes on its own 127.0.0.1 port and walks the first-run flow in a real
+  # Chromium (setup page, weak password refused, admin created, /setup 404 afterwards). The image
+  # revision label must be this run's commit. It never publishes or deploys, touches no shared
+  # Development or Stage instance and is not a dependency of deploy-development. The setup code and
+  # the generated password are never printed. Not run on a push.
   first-run-image:
     name: First-run image check
-    needs: gate
+    needs:
+      - gate
+      - build
     if: ${{ needs.gate.result == 'success' && github.event_name != 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -250,8 +253,7 @@ jobs:
       packages: read
 
     env:
-      FIRST_RUN_IMAGE: ghcr.io/theriark/driftsniff-ce@sha256:53ee8584006d95cf128681ff1bbd3510276ab5848fb9d9c43d0084baaa022812
-      FIRST_RUN_EXPECTED_COMMIT: 63eaa6ad
+      FIRST_RUN_EXPECTED_COMMIT: ${{ github.sha }}
       FIRST_RUN_ARTIFACT_DIR: ${{ github.workspace }}/first-run-artifacts
 
     steps:
@@ -279,7 +281,43 @@ jobs:
           set -euo pipefail
           .venv/bin/python -m playwright install --with-deps chromium
 
-      - name: Run the first-run flow against the published image
+      - name: Download image
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: driftsniff-ci-image
+          path: ${{ runner.temp }}/image
+
+      # registry:3 (Docker distribution), pinned by digest. Bound to 127.0.0.1 and kept in memory;
+      # the cleanup step below removes it with the other driftsniff-first-run- containers.
+      - name: Push the built image to a registry on 127.0.0.1 and pin its digest
+        shell: bash
+        env:
+          REGISTRY_IMAGE: registry@sha256:478f5cb50b0be69cec368703677c25cfc92f69b47dc35ad0d79f797f461f00d2
+          LOCAL_REPOSITORY: localhost:5000/driftsniff-ce
+        run: |
+          set -euo pipefail
+          docker run --detach --name driftsniff-first-run-registry --publish 127.0.0.1:5000:5000 \
+            --mount type=tmpfs,destination=/var/lib/registry "${REGISTRY_IMAGE}"
+          for _ in $(seq 1 30); do
+            curl --fail --silent --output /dev/null http://localhost:5000/v2/ && break
+            sleep 1
+          done
+          docker load --input "${RUNNER_TEMP}/image/driftsniff-ci-image.tar.gz"
+          docker tag driftsniff:ci "${LOCAL_REPOSITORY}:ci"
+          docker push --quiet "${LOCAL_REPOSITORY}:ci"
+          reference="$(docker image inspect --format '{{json .RepoDigests}}' "${LOCAL_REPOSITORY}:ci" \
+            | jq -r --arg repo "${LOCAL_REPOSITORY}@" '[.[] | select(startswith($repo))][0] // empty')"
+          [[ "${reference}" =~ @sha256:[0-9a-f]{64}$ ]] || {
+            echo "::error::the pushed image has no digest"
+            exit 1
+          }
+          # Drop the local tags so the test pulls the image by digest from the registry.
+          docker image rm "${LOCAL_REPOSITORY}:ci" driftsniff:ci > /dev/null
+          echo "FIRST_RUN_IMAGE=${reference}" >> "${GITHUB_ENV}"
+          echo "Testing the image built by this run: ${reference#*@} (revision ${GITHUB_SHA})"
+          echo "- First-run image: built by this run, \`${reference#*@}\`, revision \`${GITHUB_SHA}\`" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Run the first-run flow against the image this run built
         shell: bash
         run: |
           set -euo pipefail
@@ -478,7 +516,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker build --build-arg SOURCE_SHA="${GITHUB_SHA}" --tag driftsniff:ci .
+          version="$(grep -m1 '^__version__ = ' src/driftsniff/__init__.py | cut -d '"' -f 2)"
+          [[ -n "${version}" ]] || {
+            echo "::error::no __version__ in src/driftsniff/__init__.py"
+            exit 1
+          }
+          docker build --build-arg SOURCE_SHA="${GITHUB_SHA}" --build-arg VERSION="${version}" \
+            --tag driftsniff:ci .
           docker save driftsniff:ci | gzip --fast > "${RUNNER_TEMP}/driftsniff-ci-image.tar.gz"
 
       - name: Upload image for the scan, smoke, sbom and publish steps
@@ -669,7 +713,8 @@ jobs:
 
   # Decides whether a push changes only documentation. Fail closed: anything unproven is treated as
   # an application change and the normal publish and deploy run. It only reads the repository and
-  # the public /healthz answer and holds no secret.
+  # the public /healthz answer. Its one secret, the Development host name, is passed only to the
+  # step that reads /healthz.
   classify:
     name: Classify push
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/development' }}
@@ -678,9 +723,6 @@ jobs:
 
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
-
-    env:
-      DEVELOPMENT_HOST: ce-dev-driftsniff.theriark.dev
 
     steps:
       - name: Checkout full history
@@ -691,6 +733,8 @@ jobs:
       - name: Compare the pushed commit with the commit Development runs
         id: classify
         shell: bash
+        env:
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           python3 scripts/classify_changes.py \
@@ -743,8 +787,6 @@ jobs:
     env:
       IMAGE: ghcr.io/theriark/driftsniff-ce
       SOURCE_SHA: ${{ github.sha }}
-      DOKPLOY_DEVELOPMENT_APPLICATION_ID: VmPHofibLNZ_eYa6y6r8R
-      DEVELOPMENT_HOST: ce-dev-driftsniff.theriark.dev
 
     steps:
       - name: Verify Development source branch
@@ -768,9 +810,11 @@ jobs:
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
-          for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+          for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET DOKPLOY_DEVELOPMENT_APPLICATION_ID DEVELOPMENT_HOST; do
             [[ -n "${!required}" ]] || {
               echo "::error::${required} is missing"
               exit 1
@@ -840,7 +884,7 @@ jobs:
             echo "tag=${tag}"
           } >> "${GITHUB_OUTPUT}"
           {
-            echo "## driftsniff-ce Development image"
+            echo "## driftsniff CE Development image"
             echo
             echo "- Source commit: \`${SOURCE_SHA}\`"
             echo "- Tag: \`${IMAGE}:${tag}\` (${mode})"
@@ -864,10 +908,13 @@ jobs:
           DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          DOKPLOY_DEVELOPMENT_APPLICATION_ID: ${{ secrets.DOKPLOY_DEVELOPMENT_APPLICATION_ID }}
+          DEVELOPMENT_HOST: ${{ secrets.DEVELOPMENT_HOST }}
         run: |
           set -euo pipefail
           python3 .github/scripts/dokploy_release.py deploy \
             --application-id "${DOKPLOY_DEVELOPMENT_APPLICATION_ID}" \
+            --application-label "the Development application" \
             --image "${IMAGE}@${DIGEST}" \
             --health-url "https://${DEVELOPMENT_HOST}/healthz" \
             --expected-commit "${SOURCE_SHA}" \
@@ -881,12 +928,12 @@ jobs:
           TAG: ${{ steps.publish.outputs.tag }}
         run: |
           {
-            echo "## driftsniff-ce Development deployed"
+            echo "## driftsniff CE Development deployed"
             echo
             echo "- Source commit: \`${SOURCE_SHA}\`"
             echo "- Promotion tag: \`${IMAGE}:${TAG}\`"
             echo "- Immutable image: \`${IMAGE}@${DIGEST}\`"
-            echo "- Runtime verified: Dokploy image equals digest; https://${DEVELOPMENT_HOST}/healthz reports the commit"
+            echo "- Runtime verified: the deployed image equals the digest; Development /healthz reports the commit"
           } >> "${GITHUB_STEP_SUMMARY}"
 
   nightly-properties:
@@ -921,7 +968,7 @@ jobs:
           .venv/bin/python -m pip install --require-hashes --no-deps -r requirements-dev.txt
           .venv/bin/python -m pip check
 
-      # The documented command of docs/ci-baseline.md section 10.2, run from the repository root
+      # The nightly property tests (docs/ci-cd.md), run from the repository root
       # with the interpreter of the locked virtual environment.
       - name: Run the nightly property tests
         id: properties

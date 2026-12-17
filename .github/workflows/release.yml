@@ -2,16 +2,16 @@ name: Release
 
 run-name: ${{ inputs.dry_run && 'Release (dry run)' || 'Release' }}
 
-# One button, run from development (Gate 3 approval dispatches it with no inputs). It releases
+# One button, run from development (a maintainer dispatches it, no inputs). It releases
 # exactly what Stage runs and never rebuilds: the stage branch head, the image the Stage app runs
 # (its /healthz must report that commit and the image must be the one published for it) and the
 # release candidate tag at that commit. scripts/release_version.py gives the stable version; while
 # 27.0.0 is unreleased that is v27.0.0. In this order it creates the registry tag <version> on the
 # same digest, the annotated stable tag v<version> and a GitHub Release whose notes list the pull
 # requests merged since the previous stable release (scripts/release_notes.py). It never moves a
-# branch: the gate script merges stage into main right before it dispatches this workflow (the
+# branch: a maintainer merges stage into main right before dispatching this workflow (the
 # Actions token may not move a branch to a commit that changes workflow files). It never deploys:
-# Driftsniff-CE has no Production deployment (promote-production.yml is not part of this path).
+# driftsniff CE has no Production deployment (promote-production.yml is not part of this path).
 # Idempotent: each of the three results is checked first and reused when it already matches; a
 # result that exists but differs fails the run without changing it.
 # dry_run=true runs every check and changes nothing: no tag, no image tag, no release.
@@ -37,7 +37,7 @@ jobs:
     name: Release what Stage runs
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Only to read the Stage application with the Dokploy secrets; nothing is deployed.
+    # Only to read the Stage application with the deploy secrets; nothing is deployed.
     environment: stage
 
     permissions:
@@ -52,8 +52,6 @@ jobs:
       DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-      DOKPLOY_STAGE_APPLICATION_ID: lhB_AOqk4FTEaHhEQcPKj
-      STAGE_HOST: ce-stg-driftsniff.theriark.dev
 
     steps:
       - name: Checkout pipeline code with history and tags
@@ -63,6 +61,9 @@ jobs:
 
       - name: Read the stage branch head
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
           fail() {
@@ -70,7 +71,7 @@ jobs:
             exit 1
           }
           [[ "${GITHUB_REF}" == "refs/heads/development" ]] || fail "the release runs from development; received ${GITHUB_REF}"
-          for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
+          for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET DOKPLOY_STAGE_APPLICATION_ID STAGE_HOST; do
             [[ -n "${!required}" ]] || fail "${required} is missing"
           done
           git fetch --force --tags origin \
@@ -84,14 +85,18 @@ jobs:
       - name: Read the image the Stage app runs and its health
         id: stage
         shell: bash
+        env:
+          DOKPLOY_STAGE_APPLICATION_ID: ${{ secrets.DOKPLOY_STAGE_APPLICATION_ID }}
+          STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
-          python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}"
+          python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
+            --application-label "the Stage application"
           python3 .github/scripts/dokploy_release.py health \
             --health-url "https://${STAGE_HOST}/healthz" \
             --expected-commit "${STAGE_SHA}" \
             --timeout 120
-          echo "- Check: https://${STAGE_HOST}/healthz is ok and reports the stage branch head" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Check: Stage /healthz is ok and reports the stage branch head" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
@@ -138,9 +143,6 @@ jobs:
           [[ "$(git cat-file -t "refs/tags/${rc}")" == "tag" ]] || fail "${rc} is not an annotated tag"
           recorded="$(git tag -l --format='%(contents)' "${rc}" | jq -r '.imageDigest // empty' 2> /dev/null || true)"
           [[ -z "${recorded}" || "${recorded}" == "${DIGEST}" ]] || fail "${rc} records ${recorded}, but Stage runs ${DIGEST}"
-          if [[ "${rc%-rc.*}" != "${stable}" ]]; then
-            echo "::warning::the candidate at the commit is ${rc}, numbered outside the line; the release is ${stable}"
-          fi
           {
             echo "STABLE_TAG=${stable}"
             echo "VERSION=${stable#v}"
@@ -241,7 +243,7 @@ jobs:
             echo "- Source commit: ${STAGE_SHA}"
             echo "- Immutable image: ${IMAGE_REF} (also ${IMAGE}:${VERSION})"
           } >> "${notes}"
-          gh release create "${STABLE_TAG}" --verify-tag --title "Driftsniff-CE ${STABLE_TAG}" --notes-file "${notes}"
+          gh release create "${STABLE_TAG}" --verify-tag --title "driftsniff CE ${STABLE_TAG}" --notes-file "${notes}"
 
       - name: Record the result
         if: ${{ always() }}
@@ -254,11 +256,11 @@ jobs:
           fi
           {
             echo
-            echo "## Driftsniff-CE release"
+            echo "## driftsniff CE release"
             echo
             echo "- Result: ${result} (job status: ${{ job.status }})"
             echo "- Stable version: \`${STABLE_TAG:-not computed}\` from candidate \`${RC_TAG:-none}\`"
             echo "- Source commit (stage head): \`${STAGE_SHA:-not read}\`"
             echo "- Immutable image: \`${IMAGE_REF:-not read}\`"
-            echo "- Rebuild performed: no; Production deployment: none (CE); branch moved: none (the gate script merges stage into main)"
+            echo "- Rebuild performed: no; Production deployment: none (CE); branch moved: none (a maintainer merges stage into main)"
           } >> "${GITHUB_STEP_SUMMARY}"
