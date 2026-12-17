@@ -30,18 +30,23 @@ RELATIVE_LINK = re.compile(r"\]\((?!https?://|mailto:|#)(?P<target>[^)\s]+)\)")
 # codes, and internal environment and process wording. Tracker keys are the internal prefixes by
 # name, not any LETTERS-number, because public identifiers and vendor model names have the same
 # shape (CVE-2026-150246, SHA-256, UTF-8, TS-451). Stage is refused only as the environment
-# name, so "multi-stage build" and "at this stage" stay allowed.
+# name, so "multi-stage build" and "at this stage" stay allowed. Internal hosts and the words for
+# test data and test logins are refused as a cheap safety net.
 TRACKER_PREFIXES = ("DRS", "THE", "NCE", "REV", "TWEB", "NM", "DIAL", "CHK")
 STAGE_ENVIRONMENT = (
-    r"\b(?:on|to|in|from|at)\s+Stage\b"
-    r"|\bStage\s+(?:URL|QA|environment|host|application|instance|branch|deploy|run|server)"
+    r"\b(?:on|to|in|from|at)\s+(?:the\s+)?Stage\b"
+    r"|\bStage\s+(?:URL|QA|environment|host|site|application|instance|branch|deploy|run|server)"
+    r"|\bStage,?\s+(?:then|and)\s+main\b"
     r"|\bSTAGE(?:\b|_)"
 )
 FORBIDDEN = {
     "pull request reference": re.compile(r"\(#[0-9]+\)|^#+ Pull requests merged", re.MULTILINE),
     "tracker key": re.compile(rf"\b(?:{'|'.join(TRACKER_PREFIXES)})-[0-9]+\b"),
     "task code": re.compile(r"\bP[0-9]+-T[0-9]+\b"),
-    "internal wording": re.compile(rf"{STAGE_ENVIRONMENT}|(?i:dokploy|gate script)"),
+    "internal wording": re.compile(
+        rf"{STAGE_ENVIRONMENT}|(?i:dokploy|gate script|\bsynthetic\b|\bdemo admin\b|\btest account)"
+    ),
+    "internal host": re.compile(r"theriark\.dev\b", re.IGNORECASE),
 }
 
 

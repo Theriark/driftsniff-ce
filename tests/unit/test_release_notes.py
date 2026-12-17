@@ -24,8 +24,11 @@ REPOSITORY = "Theriark/driftsniff-ce"
 NEVER = (
     re.compile(r"\b(?:DRS|THE|NCE|REV|TWEB|NM|DIAL|CHK)-[0-9]+\b"),
     re.compile(r"\bP[0-9]+-T[0-9]+\b"),
-    re.compile(r"\b(?:on|to|in|from|at)\s+Stage\b|\bStage\s+(?:URL|QA|environment|host)"),
+    re.compile(r"\b(?:on|to|in|from|at)\s+(?:the\s+)?Stage\b"),
+    re.compile(r"\bStage\s+(?:URL|QA|environment|host|site)|\bStage,?\s+(?:then|and)\s+main\b"),
     re.compile(r"\bSTAGE(?:\b|_)"),
+    re.compile(r"theriark\.dev\b", re.IGNORECASE),
+    re.compile(r"\bsynthetic\b|\bdemo admin\b|\btest account", re.IGNORECASE),
     re.compile(r"dokploy", re.IGNORECASE),
     re.compile(r"gate script", re.IGNORECASE),
     re.compile(r"\(#[0-9]+\)"),
@@ -93,15 +96,23 @@ def test_the_v27_0_0_body_is_the_notes_then_the_commit_and_the_image() -> None:
     [
         "- Tag promoted images as exact copies (#183)",
         "## Pull requests merged in the first release",
-        "Fixed in DRS-467 and THE-1475.",
-        "Done in P10-T4.",
+        "Fixed in DRS-1 and THE-2.",
+        "Done in P1-T1.",
         "Found in the Stage QA findings.",
-        "Tracked as DRS-509.",
-        "Done in P3-T12.",
+        "Tracked as DRS-3.",
+        "Done in P1-T2.",
         "The fix was promoted to Stage first.",
         "Open the Stage URL to check.",
         "It ran on Stage for a week.",
         "Set STAGE_HOST first.",
+        "Checked on the Stage site.",
+        "Deployed to the Stage first.",
+        "Stage, then main.",
+        "Stage and main both run it.",
+        "Open https://drift.theriark.dev/ to see it.",
+        "Ran against synthetic data.",
+        "Sign in as the demo admin.",
+        "Use the Test Account to log in.",
         "Read the Dokploy manifest.",
         "The gate script passes.",
     ],
@@ -116,17 +127,24 @@ def test_ordinary_customer_words_are_not_refused() -> None:
     assert forbidden("Backstage, staged, sha256 digests and TLS 1.3 are fine.") == []
     assert forbidden("CVE-2026-150246, SHA-256, AES-256, UTF-8, TS-451, NET-123, RP-4") == []
     assert forbidden("A multi-stage build. At this stage the build stage is done.") == []
+    assert forbidden("At this stage, then, the main stage and the next stage are done.") == []
     assert_public("# Notes\n\nCVE-2026-150246, SHA-256, TS-451 and a multi-stage build.\n")
 
 
 def test_the_test_patterns_catch_what_the_card_lists() -> None:
     for leak in (
-        "DRS-467",
-        "THE-1475",
-        "P10-T4",
+        "DRS-1",
+        "THE-2",
+        "P1-T2",
         "Stage QA",
         "promoted to Stage",
         "the Stage URL",
+        "on the Stage site",
+        "Stage, then main",
+        "ci.theriark.dev",
+        "Synthetic",
+        "demo admin",
+        "test account",
         "STAGE",
         "dokploy",
         "Gate Script",
