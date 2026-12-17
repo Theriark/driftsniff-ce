@@ -50,7 +50,9 @@ The image is never rebuilt after CI has tested it.
    - the registry tag `ghcr.io/theriark/driftsniff-ce:<version>` on the same digest;
    - the annotated tag `v<version>` on the commit; its message records the commit, the image
      digest, the candidate and the workflow run;
-   - a GitHub Release whose notes list the pull requests merged since the previous release.
+   - a GitHub Release whose body is the customer release notes `docs/release-notes/v<version>.md`
+     at that commit, followed by the source commit and the image digest. The run fails when the
+     notes are missing or when `CHANGELOG.md` or the notes do not date the release yet.
 
 `promote-production.yml` is switched off and is not part of the release path.
 
