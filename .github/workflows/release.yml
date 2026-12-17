@@ -11,7 +11,8 @@ run-name: ${{ inputs.dry_run && 'Release (dry run)' || 'Release' }}
 # scripts/release_version.py gives the stable version from that candidate (v27.1.0 from
 # v27.1.0-rc.2) and refuses an image whose application version is another one: the image's
 # version label and __version__ in src/driftsniff/__init__.py at the image commit (the image's
-# revision label) must both be that version, in a dry run too. In this order it creates the registry tag <version> on the same digest, the
+# revision label, which must be the commit Stage /healthz reports) must both be that version, in a
+# dry run too. In this order it creates the registry tag <version> on the same digest, the
 # annotated stable tag v<version> and a GitHub Release whose body is the customer release notes
 # docs/release-notes/v<version>.md at the commit, followed by the source commit, the image commit
 # when it differs, and the image digest (scripts/release_notes.py; missing notes, or a version
@@ -186,7 +187,7 @@ jobs:
           set -euo pipefail
           config="${RUNNER_TEMP}/image-config.json"
           docker buildx imagetools inspect "${IMAGE_REF}" --format '{{json .Image}}' > "${config}"
-          if ! checked="$(python3 scripts/release_version.py app-version "${STABLE_TAG}" "${config}" 2> "${RUNNER_TEMP}/app-version.err")"; then
+          if ! checked="$(python3 scripts/release_version.py app-version "${STABLE_TAG}" "${config}" "${IMAGE_COMMIT}" 2> "${RUNNER_TEMP}/app-version.err")"; then
             echo "::error::the image ${IMAGE_REF} is not application version ${VERSION}: $(tr '\n' ' ' < "${RUNNER_TEMP}/app-version.err")"
             exit 1
           fi

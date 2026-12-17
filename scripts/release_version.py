@@ -25,10 +25,11 @@ promote-stage.yml and release.yml call this so neither needs a typed input. The 
 Usage:
   release_version.py candidate COMMIT   prints "<candidate tag> new|existing"
   release_version.py release COMMIT     prints "<stable tag> <candidate tag>"
-  release_version.py app-version TAG IMAGE_CONFIG
+  release_version.py app-version TAG IMAGE_CONFIG IMAGE_COMMIT
                                         prints "<version> <image commit>" when the image matches
 IMAGE_CONFIG is the JSON file `docker buildx imagetools inspect REF --format '{{json .Image}}'`
-wrote.
+wrote; IMAGE_COMMIT is the commit the workflow knows the image by (the one /healthz reports),
+which the image's revision label must name.
 """
 
 import json
@@ -161,14 +162,16 @@ def _show(commit: str, path: str) -> str:
     return shown.stdout if shown.returncode == 0 else ""
 
 
-def check_app_version(version_tag: str, config_json: str) -> tuple[str, str]:
-    """(version, image commit) when the image and its source are the tag's version; ValueError
-    with every problem otherwise."""
+def check_app_version(version_tag: str, config_json: str, image_commit: str) -> tuple[str, str]:
+    """(version, image commit) when the image was built from image_commit and the image and its
+    source are the tag's version; ValueError with every problem otherwise."""
     version = plain_version(version_tag)
     labels = image_labels(config_json)
     revision = labels.get(REVISION_LABEL, "")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError(f"the image label {REVISION_LABEL} is {revision!r}, not a commit")
+    if revision != image_commit:
+        raise ValueError(f"the image was built from {revision}, not from {image_commit}")
     source = app_version_in(_show(revision, APP_VERSION_FILE))
     problems = app_version_problems(version_tag, labels.get(VERSION_LABEL), source)
     if problems:
@@ -188,11 +191,11 @@ def _git(*args: str) -> list[str]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) == 3 and args[0] == "app-version":
-        _, version_tag, config_file = args
+    if len(args) == 4 and args[0] == "app-version":
+        _, version_tag, config_file, image_commit = args
         try:
             with open(config_file, encoding="utf-8") as config:
-                version, revision = check_app_version(version_tag, config.read())
+                version, revision = check_app_version(version_tag, config.read(), image_commit)
         except (OSError, ValueError) as error:
             print(str(error), file=sys.stderr)
             return 1
@@ -200,7 +203,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if len(args) != 2 or args[0] not in ("candidate", "release"):
         print(
-            "usage: release_version.py candidate|release COMMIT | app-version TAG IMAGE_CONFIG",
+            "usage: release_version.py candidate|release COMMIT"
+            " | app-version TAG IMAGE_CONFIG IMAGE_COMMIT",
             file=sys.stderr,
         )
         return 2

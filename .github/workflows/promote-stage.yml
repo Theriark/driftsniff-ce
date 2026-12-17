@@ -231,11 +231,12 @@ jobs:
         env:
           CANDIDATE: ${{ steps.candidate.outputs.tag }}
           DIGEST: ${{ steps.image.outputs.digest }}
+          IMAGE_COMMIT: ${{ steps.commit.outputs.commit }}
         run: |
           set -euo pipefail
           config="${RUNNER_TEMP}/image-config.json"
           docker buildx imagetools inspect "${IMAGE}@${DIGEST}" --format '{{json .Image}}' > "${config}"
-          if ! checked="$(python3 scripts/release_version.py app-version "${CANDIDATE}" "${config}" 2> "${RUNNER_TEMP}/app-version.err")"; then
+          if ! checked="$(python3 scripts/release_version.py app-version "${CANDIDATE}" "${config}" "${IMAGE_COMMIT}" 2> "${RUNNER_TEMP}/app-version.err")"; then
             echo "::error::the image ${IMAGE}@${DIGEST} is not the application version of ${CANDIDATE}: $(tr '\n' ' ' < "${RUNNER_TEMP}/app-version.err")"
             exit 1
           fi

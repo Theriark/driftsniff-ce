@@ -295,13 +295,13 @@ APP_VERSION_STEPS = {
         "Check the application version of the image is the candidate's version",
         "Compute the release candidate",
         '"${IMAGE}@${DIGEST}"',
-        '"${CANDIDATE}"',
+        '"${CANDIDATE}" "${config}" "${IMAGE_COMMIT}"',
     ),
     "release.yml": (
         "Check the application version of the image is the stable version",
         "Compute the stable version from the candidate at the commit",
         '"${IMAGE_REF}"',
-        '"${STABLE_TAG}"',
+        '"${STABLE_TAG}" "${config}" "${IMAGE_COMMIT}"',
     ),
 }
 
@@ -323,6 +323,11 @@ def test_both_buttons_refuse_an_image_of_another_application_version() -> None:
         assert inspect in script, name
         assert f"python3 scripts/release_version.py app-version {tag}" in script, name
         assert "::error::" in script and "exit 1" in script, name
+    promote = {step.get("name"): step for step in steps_of("promote-stage.yml")}
+    check = promote["Check the application version of the image is the candidate's version"]
+    # The image commit (the one Development runs), not the candidate commit, which may be a
+    # documentation-only descendant of it.
+    assert check["env"]["IMAGE_COMMIT"] == "${{ steps.commit.outputs.commit }}"
 
 
 def test_release_neither_reads_nor_checks_main() -> None:

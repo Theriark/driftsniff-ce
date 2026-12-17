@@ -197,19 +197,24 @@ def test_the_app_version_is_read_at_the_commit_the_image_was_built_from(
     (package / "__init__.py").write_text('__version__ = "27.2.0"\n', encoding="utf-8")
     git(repository, "commit", "-q", "-am", "A later version bump")
 
-    assert check_app_version("v27.1.0-rc.2", image_config("27.1.0", built)) == ("27.1.0", built)
+    config = image_config("27.1.0", built)
+    assert check_app_version("v27.1.0-rc.2", config, built) == ("27.1.0", built)
     with pytest.raises(ValueError, match="'27.1.0', not '27.2.0'"):
-        check_app_version("v27.2.0-rc.1", image_config("27.1.0", built))
+        check_app_version("v27.2.0-rc.1", config, built)
+    with pytest.raises(ValueError, match=f"built from {built}, not from {'c' * 40}"):
+        check_app_version("v27.1.0", config, "c" * 40)
     with pytest.raises(ValueError, match="not a commit"):
-        check_app_version("v27.1.0", image_config("27.1.0", "unknown"))
+        check_app_version("v27.1.0", image_config("27.1.0", "unknown"), built)
     with pytest.raises(ValueError, match="at the image commit is None"):
-        check_app_version("v27.1.0", image_config("27.1.0", "b" * 40))
+        check_app_version("v27.1.0", image_config("27.1.0", "b" * 40), "b" * 40)
 
-    config = repository / "image-config.json"
-    config.write_text(image_config("27.1.0", built), encoding="utf-8")
-    assert release_version.main(["app-version", "v27.1.0", str(config)]) == 0
+    path = repository / "image-config.json"
+    path.write_text(image_config("27.1.0", built), encoding="utf-8")
+    assert release_version.main(["app-version", "v27.1.0", str(path), built]) == 0
     assert capsys.readouterr().out == f"27.1.0 {built}\n"
-    config.write_text(image_config("27.0.0", built), encoding="utf-8")
-    assert release_version.main(["app-version", "v27.1.0-rc.1", str(config)]) == 1
+    path.write_text(image_config("27.0.0", built), encoding="utf-8")
+    assert release_version.main(["app-version", "v27.1.0-rc.1", str(path), built]) == 1
     assert "is '27.0.0', not '27.1.0'" in capsys.readouterr().err
-    assert release_version.main(["app-version", "v27.1.0", str(repository / "missing")]) == 1
+    missing = str(repository / "missing")
+    assert release_version.main(["app-version", "v27.1.0", missing, built]) == 1
+    assert release_version.main(["app-version", "v27.1.0", str(path)]) == 2

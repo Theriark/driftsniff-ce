@@ -88,8 +88,10 @@ write a branch.
 - The application version must be the version of the tag: both buttons read the
   `org.opencontainers.image.version` label of the image and `__version__` in
   `src/driftsniff/__init__.py` at the commit the image was built from (its
-  `org.opencontainers.image.revision` label), and refuse a candidate or a release, in a dry run
-  too, when either differs (`release_version.py app-version`).
+  `org.opencontainers.image.revision` label, which must be the image commit: the commit
+  Development or Stage `/healthz` reports, not a documentation-only candidate commit after it),
+  and refuse a candidate or a release, in a dry run too, when either differs
+  (`release_version.py app-version`).
 - `tests/unit/test_release_version.py` covers these cases.
 
 ## Verify an image
