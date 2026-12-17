@@ -149,14 +149,14 @@ def test_every_image_alias_is_a_carbon_copy_of_the_approved_digest() -> None:
             assert "--prefer-index=false" in line, (name, line)
 
 
-def test_promote_computes_the_candidate_and_tests_the_commit_development_runs() -> None:
+def test_promote_computes_the_candidate_and_tests_the_candidate_commit() -> None:
     jobs = load("promote-stage.yml")["jobs"]
     assert list(jobs) == ["guard", "resolve", "tests", "promote"]
     scripts = scripts_of("promote-stage.yml")
     assert "https://${DEVELOPMENT_HOST}/healthz" in scripts
     assert "scripts/release_version.py candidate" in scripts
     assert "actions/workflows/ci.yml/runs?branch=development&event=push&status=success" in scripts
-    assert jobs["tests"]["steps"][0]["with"]["ref"] == "${{ needs.resolve.outputs.commit }}"
+    assert jobs["tests"]["steps"][0]["with"]["ref"] == "${{ needs.resolve.outputs.release_commit }}"
     assert "pytest" in scripts
     assert "dokploy_release.py assert-image" in scripts
     assert jobs["promote"]["environment"] == "stage"
@@ -170,6 +170,48 @@ def test_promote_deploys_the_same_digest_to_the_existing_stage_application() -> 
     assert '--expected-commit "${SOURCE_COMMIT}"' in scripts
     assert "--noop-ok" in scripts
     assert "--force" not in scripts
+
+
+def test_promote_takes_a_documentation_only_head_with_the_image_development_runs() -> None:
+    """A documentation-only push never redeploys Development, so the candidate may sit on a
+    documentation-only descendant of the commit Development runs; the image, its digest and the
+    commit Stage /healthz must report stay those of the commit Development runs."""
+    steps = {step["name"]: step for step in load("promote-stage.yml")["jobs"]["resolve"]["steps"]}
+    take = steps["Take the head of development when only documentation changed since"]["run"]
+    assert 'python3 scripts/classify_changes.py --base "${COMMIT}" --head "${head}"' in take
+    assert 'head="${GITHUB_SHA}"' in take
+    ci = steps["Find the successful CI push run of that commit"]["run"]
+    assert "head_sha=${RELEASE_COMMIT}" in ci
+    candidate = steps["Compute the release candidate"]
+    assert candidate["env"]["COMMIT"] == "${{ steps.release.outputs.commit }}"
+    image = steps["Resolve the image published for the commit"]
+    assert image["env"]["COMMIT"] == "${{ steps.commit.outputs.commit }}"
+    promote = load("promote-stage.yml")["jobs"]["promote"]
+    assert promote["env"]["SOURCE_COMMIT"] == "${{ needs.resolve.outputs.commit }}"
+    assert promote["env"]["RELEASE_COMMIT"] == "${{ needs.resolve.outputs.release_commit }}"
+    scripts = scripts_of("promote-stage.yml")
+    recheck = (
+        'python3 scripts/classify_changes.py --base "${SOURCE_COMMIT}" --head "${RELEASE_COMMIT}"'
+    )
+    assert recheck in scripts
+    assert 'git tag -a "${RC_TAG}" "${RELEASE_COMMIT}"' in scripts
+    assert '"imageCommit": os.environ["SOURCE_COMMIT"]' in scripts
+    assert '--expected-commit "${SOURCE_COMMIT}"' in scripts
+
+
+def test_release_accepts_a_stage_head_only_documentation_ahead_of_the_image() -> None:
+    """Stage /healthz reports the commit the image was built from; the stage branch head must be
+    that commit or a documentation-only descendant, and the image must be the one published for
+    the commit Stage reports."""
+    scripts = scripts_of("release.yml")
+    check = 'python3 scripts/classify_changes.py --base "${image_commit}" --head "${STAGE_SHA}"'
+    assert check in scripts
+    assert '--expected-commit "${image_commit}"' in scripts
+    assert '--expected-commit "${STAGE_SHA}"' not in scripts
+    assert '"${IMAGE}:sha-${IMAGE_COMMIT::12}"' in scripts
+    assert "sha-${STAGE_SHA" not in scripts
+    assert ".imageCommit // empty" in scripts
+    assert 'scripts/release_version.py release "${STAGE_SHA}"' in scripts
 
 
 def test_the_stage_branch_position_never_stops_a_promotion() -> None:
@@ -258,6 +300,7 @@ def test_the_buttons_call_the_scripts_the_branch_check_covers() -> None:
     }
     assert covered == {
         ".github/scripts/dokploy_release.py",
+        "scripts/classify_changes.py",
         "scripts/guard_enabled.py",
         "scripts/release_notes.py",
         "scripts/release_version.py",
