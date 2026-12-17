@@ -16,12 +16,22 @@ promote-stage.yml and release.yml call this so neither needs a typed input. The 
 - The stable version of a commit is the line; the commit must carry a candidate of the line. A
   commit that already carries a stable tag and a candidate of it keeps that version, so a re-run
   of release.yml finds the same version.
+- The application version of the image must be the version of the tag made for it (27.1.0 for
+  v27.1.0-rc.2 and v27.1.0): both the image's org.opencontainers.image.version label and
+  __version__ in src/driftsniff/__init__.py at the commit the image was built from (its
+  org.opencontainers.image.revision label), so a docs-only commit that reuses an image is
+  checked at the image's commit.
 
 Usage:
   release_version.py candidate COMMIT   prints "<candidate tag> new|existing"
   release_version.py release COMMIT     prints "<stable tag> <candidate tag>"
+  release_version.py app-version TAG IMAGE_CONFIG
+                                        prints "<version> <image commit>" when the image matches
+IMAGE_CONFIG is the JSON file `docker buildx imagetools inspect REF --format '{{json .Image}}'`
+wrote.
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -31,6 +41,10 @@ Version = tuple[int, int, int]
 
 TAG = re.compile(r"^v27\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.([1-9][0-9]*))?$")
 FIRST: Version = (27, 0, 0)
+VERSION_LABEL = "org.opencontainers.image.version"
+REVISION_LABEL = "org.opencontainers.image.revision"
+APP_VERSION_FILE = "src/driftsniff/__init__.py"
+APP_VERSION = re.compile(r'^__version__ = "(?P<version>[^"]*)"$', re.MULTILINE)
 
 
 def parse(tag: str) -> tuple[Version, int | None] | None:
@@ -88,6 +102,80 @@ def release(tags: Sequence[str], at_commit: Iterable[str]) -> tuple[str, str]:
     raise ValueError(f"the commit carries no release candidate of {text(current)}")
 
 
+def image_labels(config_json: str) -> dict[str, str]:
+    """The labels of an image config as imagetools prints it: one config for a single image, a
+    config per platform for an index (whose platforms must agree on the version labels)."""
+    data = json.loads(config_json)
+    if not isinstance(data, dict):
+        raise ValueError("the image config is not a JSON object")
+    if "config" in data:
+        configs = [data]
+    else:
+        configs = [value for value in data.values() if isinstance(value, dict)]
+    found = [dict((config.get("config") or {}).get("Labels") or {}) for config in configs]
+    if not found:
+        raise ValueError("the image config has no labels")
+    for label in (VERSION_LABEL, REVISION_LABEL):
+        if len({labels.get(label) for labels in found}) > 1:
+            raise ValueError(f"the platforms of the image disagree on {label}")
+    return found[0]
+
+
+def plain_version(version_tag: str) -> str:
+    """27.1.0 for v27.1.0 and v27.1.0-rc.2; ValueError for anything else."""
+    parsed = parse(version_tag)
+    if parsed is None:
+        raise ValueError(f"{version_tag} is not a version tag")
+    return "{}.{}.{}".format(*parsed[0])
+
+
+def app_version_in(source: str) -> str | None:
+    """__version__ of src/driftsniff/__init__.py, None when it is not there."""
+    match = APP_VERSION.search(source)
+    return match["version"] if match else None
+
+
+def app_version_problems(
+    version_tag: str, label_version: str | None, source_version: str | None
+) -> list[str]:
+    """Why the image's application version is not the version of the tag; empty when it is."""
+    expected = plain_version(version_tag)
+    problems = []
+    if label_version != expected:
+        problems.append(f"the image label {VERSION_LABEL} is {label_version!r}, not {expected!r}")
+    if source_version != expected:
+        problems.append(
+            f"__version__ in {APP_VERSION_FILE} at the image commit is {source_version!r}, "
+            f"not {expected!r}"
+        )
+    return problems
+
+
+def _show(commit: str, path: str) -> str:
+    """The file at commit, or "" when it is not there."""
+    shown = subprocess.run(  # noqa: S603
+        ["git", "show", f"{commit}:{path}"],  # noqa: S607
+        capture_output=True,
+        text=True,
+    )
+    return shown.stdout if shown.returncode == 0 else ""
+
+
+def check_app_version(version_tag: str, config_json: str) -> tuple[str, str]:
+    """(version, image commit) when the image and its source are the tag's version; ValueError
+    with every problem otherwise."""
+    version = plain_version(version_tag)
+    labels = image_labels(config_json)
+    revision = labels.get(REVISION_LABEL, "")
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError(f"the image label {REVISION_LABEL} is {revision!r}, not a commit")
+    source = app_version_in(_show(revision, APP_VERSION_FILE))
+    problems = app_version_problems(version_tag, labels.get(VERSION_LABEL), source)
+    if problems:
+        raise ValueError("; ".join(problems))
+    return version, revision
+
+
 def _git(*args: str) -> list[str]:
     output = subprocess.run(  # noqa: S603
         ["git", *args],  # noqa: S607
@@ -100,8 +188,21 @@ def _git(*args: str) -> list[str]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) == 3 and args[0] == "app-version":
+        _, version_tag, config_file = args
+        try:
+            with open(config_file, encoding="utf-8") as config:
+                version, revision = check_app_version(version_tag, config.read())
+        except (OSError, ValueError) as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        print(version, revision)
+        return 0
     if len(args) != 2 or args[0] not in ("candidate", "release"):
-        print("usage: release_version.py candidate|release COMMIT", file=sys.stderr)
+        print(
+            "usage: release_version.py candidate|release COMMIT | app-version TAG IMAGE_CONFIG",
+            file=sys.stderr,
+        )
         return 2
     command, commit = args
     if not re.fullmatch(r"[0-9a-f]{40}", commit):

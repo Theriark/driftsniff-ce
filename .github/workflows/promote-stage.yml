@@ -6,7 +6,9 @@ run-name: ${{ inputs.dry_run && 'Promote - Stage (dry run)' || 'Promote - Stage'
 # exact commit Development runs (its /healthz commit and the digest the Development app runs),
 # requires the successful CI push run of that commit, runs the test suite at that commit, then
 # tags the next release candidate v27.<minor>.<patch>-rc.<n> (scripts/release_version.py
-# computes it from the existing tags), deploys that same digest to the Stage application,
+# computes it from the existing tags; it also refuses an image whose application version is not
+# the candidate's, read from the image label and from src/driftsniff/__init__.py at the image's
+# commit, in a dry run too), deploys that same digest to the Stage application,
 # verifies health and commit and tags the image stage. It never rebuilds and never moves a branch:
 # a maintainer fast-forwards the stage branch to the candidate tag after a successful run (the
 # Actions token may not move a branch to a commit that changes workflow files).
@@ -184,6 +186,21 @@ jobs:
             echo "new=${new}"
           } >> "${GITHUB_OUTPUT}"
           echo "- Computed candidate: \`${tag}\` (${state} tag)" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Check the application version of the image is the candidate's version
+        shell: bash
+        env:
+          CANDIDATE: ${{ steps.candidate.outputs.tag }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          config="${RUNNER_TEMP}/image-config.json"
+          docker buildx imagetools inspect "${IMAGE}@${DIGEST}" --format '{{json .Image}}' > "${config}"
+          if ! checked="$(python3 scripts/release_version.py app-version "${CANDIDATE}" "${config}" 2> "${RUNNER_TEMP}/app-version.err")"; then
+            echo "::error::the image ${IMAGE}@${DIGEST} is not the application version of ${CANDIDATE}: $(tr '\n' ' ' < "${RUNNER_TEMP}/app-version.err")"
+            exit 1
+          fi
+          echo "- Check: application version ${checked% *} in the image label and at its commit \`${checked#* }\`" >> "${GITHUB_STEP_SUMMARY}"
 
   tests:
     name: Test suite at the promoted commit
