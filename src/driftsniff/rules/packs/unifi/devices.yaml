@@ -1,0 +1,30 @@
+# UniFi rules for adopted devices. The connection state and whether newer firmware exists
+# are ignore class in the type table (they change by themselves) and never reach a rule. The
+# catch-all rule (path **) rates an adopted or removed device medium, with a reason.
+version: 1
+rules:
+  - id: unifi.devices.any
+    resource: unifi-devices
+    path: '**'
+    severity: medium
+    rationale: A device was adopted or removed, or a property of it without its own rule changed.
+  - id: unifi.devices.name
+    resource: unifi-devices
+    path: name
+    severity: low
+    rationale: A device was renamed, which changes only how people find it.
+  - id: unifi.devices.model
+    resource: unifi-devices
+    path: model
+    severity: medium
+    rationale: The model of a device changed, so the hardware behind the entry may have been replaced.
+  - id: unifi.devices.firmware_version
+    resource: unifi-devices
+    path: firmwareVersion
+    severity: low
+    rationale: The firmware of a device was updated, which is routine but changes its behaviour and its known weaknesses.
+  - id: unifi.devices.ip_address
+    resource: unifi-devices
+    path: ipAddress
+    severity: low
+    rationale: The address of a device changed, which changes only where it is reached.

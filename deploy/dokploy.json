@@ -1,0 +1,23 @@
+{
+  "database": null,
+  "volumes": ["/data", "/keys"],
+  "env": [
+    {"name": "DRIFTSNIFF_BASE_URL", "kind": "base_url"},
+    {"name": "DRIFTSNIFF_TRUSTED_PROXY", "kind": "literal", "value": "true"},
+    {"name": "DRIFTSNIFF_LOG_LEVEL", "kind": "literal", "value": "info"},
+    {"name": "DRIFTSNIFF_PORT", "kind": "literal", "value": "8080"},
+    {"name": "DRIFTSNIFF_DATA_DIR", "kind": "literal", "value": "/data"},
+    {"name": "DRIFTSNIFF_KEY_FILE", "kind": "literal", "value": "/keys/master.key"},
+    {"name": "DRIFTSNIFF_DEV_ADMIN_PASSWORD", "kind": "token24"},
+    {"name": "DRIFTSNIFF_DEV_OPERATOR_PASSWORD", "kind": "token24"},
+    {"name": "DRIFTSNIFF_DEV_VIEWER_PASSWORD", "kind": "token24"},
+    {"name": "DRIFTSNIFF_DEV_ADMIN_USERNAME", "kind": "literal", "value": "marta.silva"},
+    {"name": "DRIFTSNIFF_DEV_OPERATOR_USERNAME", "kind": "literal", "value": "rui.costa"},
+    {"name": "DRIFTSNIFF_DEV_VIEWER_USERNAME", "kind": "literal", "value": "ines.ramos"}
+  ],
+  "browserAccounts": [
+    {"email": "marta.silva", "label": "admin", "passwordEnv": "DRIFTSNIFF_DEV_ADMIN_PASSWORD"},
+    {"email": "rui.costa", "label": "operator", "passwordEnv": "DRIFTSNIFF_DEV_OPERATOR_PASSWORD"},
+    {"email": "ines.ramos", "label": "viewer", "passwordEnv": "DRIFTSNIFF_DEV_VIEWER_PASSWORD"}
+  ]
+}

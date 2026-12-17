@@ -1,0 +1,192 @@
+{# The source page (mock-up docs/mockups/source.html).
+   detail is a driftsniff.web.source_pages.SourceDetail. Top to bottom: the summary head with
+   the status, the flags and the actions the role allows; the source tabs (Overview, Coverage,
+   Runs, History, Configuration), the same strip as on the History and Configuration pages;
+   the banners (a notice after a redirect, a refused run, the failing state, insecure TLS, an
+   expiring credential, a sender key shown once); then the parts of the source in the main
+   column (the drift line, the coverage and the recent runs, each a target of its tab) beside
+   the side panel (the facts of the source and, for an admin, the typed-name delete). Under
+   1280 px the side panel follows the main column. The credential is never printed: only
+   whether one is stored. Under the drift line sits the Change Replay
+   (sources/_replay.html): replay is a ReplayView, or none without the replay service. #}
+{% extends "base.html" %}
+{% from "components/states.html" import banner, success_banner, state %}
+{% from "components/badges.html" import status_badge %}
+{% from "components/driftline.html" import drift_line %}
+{% from "components/details.html" import time_tag, source_tabs %}
+{% from "sources/_coverage.html" import coverage_table %}
+{% from "sources/_replay.html" import change_replay %}
+{% block head %}<link rel="stylesheet" href="{{ static_url('summary-head.css') }}">
+<script src="{{ static_url('driftline.js') }}" defer></script>
+<link rel="stylesheet" href="{{ static_url('replay.css') }}">
+<script src="{{ static_url('replay.js') }}" defer></script>
+{% if replay and not replay.empty %}<script type="module" src="{{ static_url('scenes.js') }}"></script>{% endif %}{% endblock %}
+{% block content %}
+{% set view = detail.view %}
+{% set health = detail.health %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/sources">Sources</a> / {{ view.name }}</nav>
+<div class="summary-head summary-head--wrap">
+  <div>
+    <div class="badges">{{ status_badge(health.kind, detail.status_text) }}{% for badge in detail.badges %} {{ status_badge(badge.kind, badge.text) }}{% endfor %} {% if view.enabled %}{{ status_badge("ok", "Enabled") }}{% endif %}</div>
+    <h1>{{ view.name }}</h1>
+    <div class="meta">
+      <span>{{ detail.type_label }}{% if view.controller_version %} <span class="num">{{ view.controller_version }}</span>{% endif %}</span>
+      {% if detail.polled %}<span>{{ detail.interval }}</span>{% endif %}
+      {% if detail.polled %}
+      <span>{% if detail.last_attempt %}Last attempt {{ time_tag(detail.last_attempt, detail.now) }}{% else %}No check yet{% endif %}</span>
+      {% else %}
+      <span>{% if detail.last_attempt %}Last push {{ time_tag(detail.last_attempt, detail.now) }}{% else %}Nothing pushed yet{% endif %}</span>
+      {% endif %}
+      <span><span class="num">{{ number(detail.object_count) }}</span> {{ "object" if detail.object_count == 1 else "objects" }}</span>
+    </div>
+  </div>
+  {% if can_operate %}
+  <div class="page-header__actions">
+    {% if detail.polled and view.enabled %}
+    <form method="post" action="/sources/{{ view.id }}/run">
+      <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+      {% if scheduled %}
+      <button class="btn btn--primary" type="submit">Run now</button>
+      {% else %}
+      {# disabled, so it cannot post to the 503 page; the line under Recent runs says why #}
+      <button class="btn btn--unavailable" type="submit" disabled aria-describedby="runs-unscheduled">Run now</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if can_admin %}
+    <a class="btn" href="/sources/{{ view.id }}/edit">Edit</a>
+    <form method="post" action="/sources/{{ view.id }}/{{ 'disable' if view.enabled else 'enable' }}">
+      <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+      <button class="btn{% if view.enabled %} btn--quiet{% elif not detail.polled %} btn--primary{% endif %}" type="submit">{{ "Disable" if view.enabled else "Enable" }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{{ source_tabs(view.id, "overview") }}
+
+{# The banners render into a block first, so no empty section opens a gap above the drift line. #}
+{% set banners %}
+  {% if notice %}{{ success_banner(notice[0], notice[1]) }}{% endif %}
+  {% if problem %}{{ banner("warn", problem[0], problem[1]) }}{% endif %}
+  {% if push_key %}
+  <section class="card secret-once" aria-labelledby="key-h">
+    <h2 id="key-h">Sender key, shown once</h2>
+    <p>Give this key to the sender now. driftsniff stores only its SHA-256, so it cannot show the key again; a key made earlier has stopped working.</p>
+    <div class="field">
+      <label for="push-key">Sender key</label>
+      <input class="input mono" id="push-key" name="push_key" value="{{ push_key }}" readonly autocomplete="off" spellcheck="false" aria-describedby="push-key-help push-key-body">
+      <span class="help" id="push-key-help">The sender puts it in the X-Driftsniff-Push-Key header of POST /api/v1/push/{{ view.id }}. The body is one JSON object of resource names to lists of objects, for example:</span>
+      <span class="help mono" id="push-key-body">{"unifi-networks": [{"id": "n1", "name": "Lab", "vlanId": 10}]}</span>
+    </div>
+  </section>
+  {% endif %}
+  {% if health.kind == "failing" %}
+  {% if detail.polled %}
+  {{ banner("error", "The last check failed", "driftsniff keeps the last good configuration and tries again on the interval; stored data is unchanged. Reason: " ~ health.reason ~ ".") }}
+  {% else %}
+  {{ banner("error", "The last push failed", "driftsniff keeps the last good configuration until the sender pushes again; stored data is unchanged. Reason: " ~ health.reason ~ ".") }}
+  {% endif %}
+  {% elif health.kind == "unsupported" %}
+  {{ banner("error", "This system version is not supported", "The version is below the supported floor, so no collection runs. Update the system, then run the source again.") }}
+  {% endif %}
+  {% if health.insecure %}
+  <div id="tls">{{ banner("warn", "Certificate checks are off for this source", "Anyone on the path to the source can read the " ~ detail.credential_label ~ ". Put the CA bundle in the ca folder of the data volume, or pin the certificate, to turn checks back on.", "/sources/" ~ view.id ~ "/edit#tls" if can_admin else "", "Change TLS mode") }}</div>
+  {% endif %}
+  {% if detail.expiring %}
+  <div id="credential">{{ banner("warn", "The credential expires soon", ("It expires on " ~ detail.expires_on.isoformat() ~ ". " if detail.expires_on else "") ~ "Make a new one in the system and save it here before it stops working.", "/sources/" ~ view.id ~ "/edit#credential" if can_admin else "", "Renew credential") }}</div>
+  {% endif %}
+{% endset %}
+{% if banners | trim %}<div class="section stack">{{ banners }}</div>{% endif %}
+
+<div class="section detail-grid">
+  <div class="stack detail-main">
+    <section class="jump-target" id="overview" aria-labelledby="src-drift-h">
+      <div class="section-head"><h2 id="src-drift-h">Drift line, last 30 days</h2><span class="hint">{{ detail.driftline.meta }}</span></div>
+      <div class="card">
+        {{ drift_line(view.name, detail.driftline.checks, detail.driftline.id_prefix, short=true) }}
+        {% if not detail.driftline.checks %}<p class="quiet driftline-empty">{{ "No check in the last 30 days, so the line has no mark yet." if detail.polled else "Nothing pushed in the last 30 days, so the line has no mark yet." }}</p>{% endif %}
+      </div>
+    </section>
+
+    {{ change_replay(replay, view.id, view.type) }}
+
+    {# The coverage table grows with the page (full=true): a source has at most a few dozen
+       resources, and the note column gives way first on a narrow screen. #}
+    <section class="jump-target" id="coverage" aria-labelledby="cov-h">
+      <div class="section-head"><h2 id="cov-h">Coverage by resource</h2>{% if detail.polled %}<span class="hint">{{ detail.resources_total - detail.resources_off | length }} of {{ detail.resources_total }} resources on</span>{% endif %}</div>
+      {% if detail.coverage %}
+      <div class="card card--flush">
+        {{ coverage_table(detail.coverage, detail.now, "Coverage by resource", "cov-cap", foot="Not on this version (404): this version has no such resource. No permission (403): the last good data is kept and shown as stale." if detail.polled else "", full=true) }}
+      </div>
+      {% else %}
+      <div class="card">{{ state("empty", "This push source declares no resources yet.", "An admin declares them in the edit form.", inline=true) }}</div>
+      {% endif %}
+    </section>
+
+    {# Without a scheduler no run starts: the page says so instead of promising a first check. #}
+    <section class="jump-target" id="runs" aria-labelledby="runs-h">
+      <div class="section-head"><h2 id="runs-h">Recent runs</h2></div>
+      <div class="card">
+        {% if detail.runs %}
+        <ol class="timeline">
+          {% for run in detail.runs %}
+          <li><span class="dot{% if run.dot %} dot--{{ run.dot }}{% endif %}"></span><span>{{ run.text }}</span>{{ time_tag(run.when, detail.now) }}</li>
+          {% endfor %}
+        </ol>
+        {% if detail.polled and not scheduled %}<p class="quiet" id="runs-unscheduled">Checks are not scheduled on this installation yet, so no new run starts.</p>{% endif %}
+        {% elif detail.polled and not scheduled %}
+        <p class="quiet" id="runs-unscheduled" role="status">No run yet. Checks are not scheduled on this installation yet, so driftsniff does not read this source until they are.</p>
+        {% elif detail.polled %}
+        {{ state("empty", "No run yet.", "The first check runs within one interval of saving" ~ (", or now with Run now" if can_operate else "") ~ ".", inline=true) }}
+        {% else %}
+        {{ state("empty", "Nothing pushed yet.", "Each push the sender makes appears here.", inline=true) }}
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="side detail-side">
+    <section class="card" aria-labelledby="about-h">
+      <h2 id="about-h">About this source</h2>
+      <dl class="kv">
+        <dt>Type</dt><dd>{{ detail.type_label }}</dd>
+        {% if detail.polled %}
+        <dt>Address</dt><dd class="mono">{{ view.base_url }}</dd>
+        <dt>{{ detail.credential_label }}</dt><dd>{{ "Stored encrypted, never shown again" if view.has_credential else "None stored" }}</dd>
+        {% if view.type == "xo" %}<dt>Expires</dt><dd>{{ detail.expires_on.isoformat() if detail.expires_on else "No date entered" }}</dd>{% endif %}
+        <dt>TLS mode</dt><dd>{{ detail.tls_label }}</dd>
+        <dt>Resources</dt><dd>{% if detail.resources_off %}{{ detail.resources_total - detail.resources_off | length }} of {{ detail.resources_total }} on; off: {{ detail.resources_off | join(", ") }}{% else %}All {{ detail.resources_total }} on{% endif %}</dd>
+        {% else %}
+        <dt>Endpoint</dt><dd class="mono">POST /api/v1/push/{{ view.id }}</dd>
+        <dt>Sender key</dt><dd>{{ "Made; only its SHA-256 is stored" if view.has_push_key else "None made yet" }}</dd>
+        {% endif %}
+        <dt>Changes</dt><dd><a href="/changes?source={{ view.id }}">Changes of this source</a></dd>
+      </dl>
+      {% if view.type == "push" and can_admin %}
+      <form method="post" action="/sources/{{ view.id }}/push-key" class="form-row card-actions">
+        <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+        <button class="btn{% if not view.has_push_key %} btn--primary{% endif %}" type="submit">{{ "Make a new sender key" if view.has_push_key else "Make sender key" }}</button>
+      </form>
+      {% if view.has_push_key %}<p class="quiet">A new key stops the current one at once.</p>{% endif %}
+      {% endif %}
+    </section>
+
+    {% if can_admin %}
+    <section class="card confirm" id="delete" aria-labelledby="del-h">
+      <h2 id="del-h">Delete this source</h2>
+      <p class="item__rule">Removes the source, its snapshots, change events and coverage. Type the source name to confirm.</p>
+      <form method="post" action="/sources/{{ view.id }}/delete" class="stack">
+        <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+        <div class="field">
+          <label for="confirm-name">Type {{ view.name }} to confirm</label>
+          <input class="input" id="confirm-name" name="confirm" autocomplete="off" required{% if delete_error %} aria-invalid="true" aria-describedby="confirm-name-error" autofocus{% endif %}>
+          {% if delete_error %}<span class="error" id="confirm-name-error">{{ delete_error }}</span>{% endif %}
+        </div>
+        <div class="form-row"><button class="btn btn--danger" type="submit">Delete source</button></div>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

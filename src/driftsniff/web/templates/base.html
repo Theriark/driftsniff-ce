@@ -1,0 +1,127 @@
+{# The app shell (docs/web-interface.md). Every page extends
+   this file and fills the content block; the shell object (driftsniff.web.templating.Shell) says
+   who is signed in, which navigation entry is current and what the user prefers.
+
+   Signed in, the page is a sidebar and a column: the sidebar (the one banner landmark) holds the
+   logo, the grouped navigation and the user menu; the top bar of the column holds where the page
+   sits, the change search and at most one action, drawn as a secondary
+   button so the page's own primary button stays the only one on the screen. Below 1024 px
+   the sidebar folds into a bar whose navigation opens with a details toggle, so it works without
+   any script. Signed out (sign-in, setup, an error page), only the logo and the badge show.
+
+   No inline script and no style attribute anywhere: the content security policy blocks both. #}
+{# The logo lockup: the light file on a light page, the dark one on a dark page; with the theme
+   "system" the picture element asks the device, as the stylesheet does. #}
+{% macro brand_logo(theme) -%}
+{% if theme == "dark" %}<picture><img class="brand__logo" src="/static/logo-horizontal-dark-plain-1200x400.png" alt="driftsniff" width="144" height="48"></picture>
+{%- elif theme == "light" %}<picture><img class="brand__logo" src="/static/brand/logo-horizontal-1200x400.png" alt="driftsniff" width="144" height="48"></picture>
+{%- else %}<picture>
+  <source srcset="/static/logo-horizontal-dark-plain-1200x400.png" media="(prefers-color-scheme: dark)">
+  <img class="brand__logo" src="/static/brand/logo-horizontal-1200x400.png" alt="driftsniff" width="144" height="48">
+</picture>{% endif %}
+{%- endmacro %}
+<!doctype html>
+<html lang="en"{% if shell.theme in ("light", "dark") %} data-theme="{{ shell.theme }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{# attributesToSettle leaves out style (htmx 2 settles it by default): the policy would refuse
+   every style attribute htmx copies across a swap and log a violation on each one #}
+<meta name="htmx-config" content='{"allowEval": false, "selfRequestsOnly": true, "includeIndicatorStyles": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true, "attributesToSettle": ["class", "width", "height"]}'>
+<title>{% block title %}{{ shell.title }}{% endblock %}, driftsniff</title>
+<link rel="icon" href="/static/brand/favicon-32x32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/static/brand/favicon-180x180.png">
+<link rel="stylesheet" href="{{ static_url('vendor/inter/inter.css') }}">
+<link rel="stylesheet" href="{{ static_url('app.css') }}">
+{# htmx without defer on purpose: a browser decides whether a page change is animated when it
+   reaches <body> (the @view-transition rule at the end of app.css), and a script that blocks the
+   parser here holds it until the stylesheets above are in. htmx starts on DOMContentLoaded, so
+   it does not need defer. #}
+<script src="{{ static_url('htmx.min.js') }}"></script>
+{# without defer too: its pagereveal listener has to be in place before the page is first shown #}
+<script src="{{ static_url('transitions.js') }}"></script>
+{% if shell.user_name %}<script src="{{ static_url('menus.js') }}" defer></script>{% endif %}
+{% block head %}{% endblock %}
+</head>
+<body class="{{ 'app app--signed-in' if shell.user_name else 'app' }}"{% if shell.csrf_token %} hx-headers='{{ {"X-CSRF-Token": shell.csrf_token} | tojson }}'{% endif %}>
+<a class="skip-link" href="#main">Skip to content</a>
+{% include "_icons.html" %}
+{% if shell.user_name %}
+<header class="sidebar">
+  <a class="brand" href="/" aria-label="driftsniff, dashboard">
+    {{ brand_logo(shell.theme) }}
+  </a>
+  <details class="menu-toggle">
+    <summary aria-label="Navigation"><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></summary>
+  </details>
+  <nav class="nav" aria-label="Main">
+    {% for group in nav_groups(shell) %}
+    <div class="nav__group">
+      <p class="nav__heading" id="nav-{{ group.key }}">{{ group.label }}</p>
+      <ul aria-labelledby="nav-{{ group.key }}">
+        {% for link in group.links %}
+        <li><a href="{{ link.href }}"{% if link.current %} aria-current="page"{% endif %}><svg width="20" height="20" aria-hidden="true" focusable="false"><use href="#{{ link.icon }}"/></svg><span>{{ link.label }}</span></a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </nav>
+  <details class="user-menu">
+    <summary>{% if shell.picture_url %}<img class="avatar avatar--picture" src="{{ shell.picture_url }}" alt="" width="32" height="32">{% else %}<span class="avatar" aria-hidden="true">{{ initials(shell.display_name or shell.user_name) }}</span>{% endif %}<span class="user-id"><span class="user-name">{{ shell.display_name or shell.user_name }}</span><span class="user-role"><span class="visually-hidden">, </span>{{ shell.user_role }}</span></span><span class="visually-hidden">, account menu</span></summary>
+    <div class="user-menu__list">
+      <p class="user-menu__who">Signed in as {{ shell.user_name }}, {{ shell.user_role }}</p>
+      <a href="/account">Account</a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+        <button type="submit">Sign out</button>
+      </form>
+    </div>
+  </details>
+</header>
+{% set location = nav_location(shell) %}
+{% set action = topbar_action(shell) %}
+<div class="topbar" role="region" aria-label="Top bar">
+  {% if location %}
+  <nav class="crumbs" aria-label="Location">
+    <span class="crumbs__group">{{ location.group }}</span>
+    <svg class="crumbs__sep" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>
+    {% if location.at_section %}<span aria-current="page">{{ location.label }}</span>{% else %}<a href="{{ location.href }}">{{ location.label }}</a>{% endif %}
+  </nav>
+  {% endif %}
+  {# a page with its own change search (the change list) empties this block #}
+  {% block topbar_search %}
+  <search class="topbar__search" aria-label="Search changes">
+    <form method="get" action="/changes">
+      <svg aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+      <label class="visually-hidden" for="shell-q">Search changes</label>
+      <input class="input" id="shell-q" name="q" type="search" placeholder="Search changes" autocomplete="off">
+    </form>
+  </search>
+  {% endblock %}
+  {% if action %}
+  {# under 480 px the label is visually hidden and the button keeps only its icon, so the trail,
+     the badge and the action share one row (F5); the label still names the link #}
+  <a class="btn topbar__action" href="{{ action[1] }}"><svg width="16" height="16" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span class="topbar__action-label">{{ action[0] }}</span></a>
+  {% endif %}
+</div>
+{% else %}
+<header class="app-header">
+  <div class="app-header__inner">
+    <a class="brand" href="/" aria-label="driftsniff, dashboard">
+      {{ brand_logo(shell.theme) }}
+    </a>
+  </div>
+</header>
+{% endif %}
+<main id="main" class="page">
+{% block banners %}{% endblock %}
+{% block content required %}{% endblock %}
+</main>
+<footer class="app-footer">
+  <div class="app-footer__inner">
+    <span>driftsniff CE {{ app_version }}</span>
+    <span>All times are UTC</span>
+  </div>
+</footer>
+</body>
+</html>

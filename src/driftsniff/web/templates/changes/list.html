@@ -1,0 +1,171 @@
+{# The change list (mock-up docs/mockups/changes.html). listing is a
+   driftsniff.changes.views.ChangePageView: one page of 50 changes, newest first unless sorted
+   otherwise. The filter bar is a plain GET form; the severity select is a floor (the chosen
+   severity and every worse one), and a dashboard link whose set is not a floor keeps its
+   severities in hidden inputs. The table prints the rows; every number and name is a link.
+   Mutes are applied here and only here, so the muted paths are listed under the table, with
+   Unmute for an operator. A viewer sees no operator control anywhere on this page.
+   The search, a Filters disclosure and Apply share one row; where the bar is
+   wide enough the disclosure is always shown in that row and its toggle is hidden (app.css).
+   The filters in force are removable chips under the bar. #}
+{% extends "base.html" %}
+{% from "page_header.html" import page_header %}
+{% from "components/states.html" import empty_state, banner, success_banner %}
+{% from "components/badges.html" import severity_badge, status_badge %}
+{% from "components/table.html" import data_table, density_switch %}
+{% from "components/forms.html" import search_box, select_field, date_range, filter_chips %}
+{% from "components/details.html" import time_tag %}
+{# the page has its own search in the filter bar, so the top bar does not repeat it #}
+{% block topbar_search %}{% endblock %}
+{% block banners %}
+{% if notice %}<div class="page-banner">{{ success_banner(notice[0], notice[1]) }}</div>{% endif %}
+{% if dates_swapped %}<div class="page-banner">{{ banner("warn", "The dates were the wrong way round", "The From date was later than the To date, so the two were swapped. The list shows the changes between them.") }}</div>{% endif %}
+{% endblock %}
+{% block content %}
+{{ page_header("Changes", "Every detected change with its severity, rule and status. A muted path is hidden here but still stored.") }}
+
+<form class="filter-bar filter-bar--changes" method="get" action="/changes" role="search" aria-label="Filter changes">
+  {{ search_box("q", "q", "Search changes: summary and object names", value=filters.search, placeholder="Search changes") }}
+  <details class="filter-more">
+    <summary class="btn btn--quiet filter-more__toggle"><svg class="filter-more__chevron" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-chevron"/></svg>Filters{% if panel_count %} <span class="filter-more__count">{{ panel_count }}<span class="visually-hidden"> in use</span></span>{% endif %}</summary>
+    <div class="filter-more__body">
+      {{ select_field("f-source", "source", "Source", source_options, selected=(filters.source_id | string if filters.source_id else "")) }}
+      <div class="field">
+        <label for="f-min">Severity</label>
+        <select class="input" id="f-min" name="min">
+          <option value=""{% if not severity_choice %} selected{% endif %}>Any</option>
+          {% for value, label in severity_floors %}
+          <option value="{{ value }}"{% if value == severity_choice %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+          {% if exact_severities %}<option value="exact" selected>{{ exact_label }} only</option>{% endif %}
+        </select>
+      </div>
+      {{ select_field("f-status", "status", "Status", status_options, selected=filters.status or "") }}
+      {% if resource_options | length > 1 %}
+      {{ select_field("f-resource", "resource", "Resource", resource_options, selected=filters.resource or "") }}
+      {% endif %}
+      {{ date_range("f-detected", "Detected", "UTC days, both included", "from", filters.created_from.isoformat() if filters.created_from else "", "to", filters.created_to.isoformat() if filters.created_to else "") }}
+    </div>
+  </details>
+  {% for name in exact_severities %}<input type="hidden" name="severity" value="{{ name }}">{% endfor %}
+  {% if filters.sort != "newest" %}<input type="hidden" name="sort" value="{{ filters.sort }}">{% endif %}
+  {% if filters.include_muted %}<input type="hidden" name="muted" value="1">{% endif %}
+  {% if filters.snapshot_id %}<input type="hidden" name="snapshot" value="{{ filters.snapshot_id }}">{% endif %}
+  <button class="btn filter-bar__apply" type="submit">Apply</button>
+</form>
+{{ filter_chips(chips, clear_href) }}
+
+{% if not listing.rows and not chips and not listing.muted_hidden %}
+<div class="card">
+  {{ empty_state("No changes yet", "driftsniff records a change the first time a check finds a difference between two readings of a source. Until then there is nothing to review here.", "/sources", "See the sources") }}
+</div>
+{% else %}
+<div class="toolbar">
+  <p class="hint">
+    {{ summary }}.
+    {% if listing.muted_hidden %} <a href="{{ show_muted_href }}">{{ count_words(listing.muted_hidden, "change") }} hidden by mutes</a>.{% endif %}
+    {% if filters.include_muted %} Muted changes are included. <a href="{{ hide_muted_href }}">Hide them</a>.{% endif %}
+    {% if listing.mute_scan_truncated %} Mutes were applied to the newest 5,000 matching changes only; narrow the filters to be sure.{% endif %}
+  </p>
+  {{ density_switch(shell.density, shell.path, shell.csrf_token) }}
+  {% if listing.rows %}
+  <nav class="sort-s" aria-label="Order of the changes">
+    <span>Order:</span>
+    {% for key, label in sort_labels.items() %}
+    {% if filters.sort == key %}<span aria-current="true">{{ label }}</span>{% else %}<a href="{{ sort_hrefs[key] }}">{{ label }}</a>{% endif %}
+    {% endfor %}
+  </nav>
+  {% endif %}
+</div>
+<section class="card card--flush" aria-labelledby="changes-list-h">
+  <h2 id="changes-list-h" class="visually-hidden">The change list</h2>
+  {% if listing.rows %}
+  {% call data_table("Detected changes", [
+      {"label": "Severity", "sort_href": sort_hrefs.severity, "sort_dir": "descending" if filters.sort == "severity" else none},
+      {"label": "Change", "class": "primary-cell"},
+      {"label": "Source", "class": "col-hide-s"},
+      {"label": "Detected", "class": "col-hide-s", "sort_href": sort_hrefs.oldest if filters.sort != "oldest" else sort_hrefs.newest, "sort_dir": "ascending" if filters.sort == "oldest" else ("descending" if filters.sort == "newest" else none)},
+      {"label": "Status", "class": "col-hide-s"}
+    ], density=shell.density, caption_id="changes-cap") %}
+  {% for row in listing.rows %}
+  {% set row_status %}{% if row.status == "acknowledged" %}{{ status_badge("ok", "Acknowledged") }}{% else %}{{ status_badge("warn", "Open", "i-dash") }}{% endif %}{% endset %}
+  <tr>
+    <td>{{ severity_badge(row.severity) }}</td>
+    <th scope="row" class="primary-cell">
+      <a href="/changes/{{ row.id }}">{{ change_title(row.summary, row.worst, row.item_count) }}</a>
+      <span class="sub">{{ count_words(row.item_count, "item") }}{% if row.acknowledgement_count %}, {{ count_words(row.acknowledgement_count, "acknowledgement") }}{% endif %}{% if row.note_count %}, {{ count_words(row.note_count, "note") }}{% endif %}{% if row.enrichment_count %}, {{ count_words(row.enrichment_count, "external analysis", "external analyses") }}{% endif %}</span>
+      <span class="row-sub-s"><a href="/sources/{{ row.source_id }}">{{ row.source_name }}</a> · {{ time_tag(parse_stamp(row.created_at), now) }}</span>
+      <span class="row-status-s">{{ row_status }}</span>
+    </th>
+    <td class="col-hide-s"><a href="/sources/{{ row.source_id }}">{{ row.source_name }}</a></td>
+    <td class="col-hide-s">{{ time_tag(parse_stamp(row.created_at), now) }}</td>
+    <td class="col-hide-s">{{ row_status }}</td>
+  </tr>
+  {% endfor %}
+  {% endcall %}
+  {% else %}
+  <div class="card-pad card-pad--top">
+    {% if chips %}
+    <p class="quiet">No change matches these filters. <a href="{{ clear_href }}">Clear the filters</a> to see every change.</p>
+    {% else %}
+    <p class="quiet">Every change is hidden by a mute. Nothing was deleted: <a href="{{ show_muted_href }}">show the muted changes</a>.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% if pager %}
+  <div class="table-foot">
+    <span>{{ summary }}</span>
+    <nav class="pager" aria-label="Pages">
+      {% for link in pager %}
+      {% if link.current %}<span aria-current="page">{{ link.label }}</span>{% else %}<a href="{{ link.href }}">{{ link.label }}</a>{% endif %}
+      {% endfor %}
+    </nav>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if mutes %}
+<section class="section" aria-labelledby="mutes-h">
+  <h2 id="mutes-h">Muted paths, {{ mutes | length }}</h2>
+  <details class="card mutes">
+    <summary>Show the muted paths</summary>
+    <p class="hint">A mute hides a path from this list for every source of its resource type; the items stay stored with their severity, and a critical item is never hidden.</p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <caption class="visually-hidden">Muted paths</caption>
+        <thead>
+          <tr>
+            <th scope="col">Resource</th>
+            <th scope="col">Path</th>
+            <th scope="col" class="col-hide-s">Reason</th>
+            <th scope="col" class="col-hide-s">Muted by</th>
+            {% if can_operate %}<th scope="col"><span class="visually-hidden">Action</span></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for mute in mutes %}
+          <tr>
+            {# the sub stands in for the Reason column, which a phone drops #}
+            <td>{{ resource_label(mute.resource) }}<span class="row-sub-s">{{ mute.reason if mute.reason else "No reason given" }}</span></td>
+            <td class="mono">{{ mute.path_pattern }}</td>
+            <td class="col-hide-s">{% if mute.reason %}{{ mute.reason }}{% else %}<span class="sub">No reason given</span>{% endif %}</td>
+            <td class="col-hide-s">{{ mute.author }}, {{ time_tag(parse_stamp(mute.created_at), now) }}</td>
+            {% if can_operate %}
+            <td class="row-action">
+              <form method="post" action="/mutes/{{ mute.id }}/remove">
+                <input type="hidden" name="csrf_token" value="{{ shell.csrf_token }}">
+                <input type="hidden" name="next" value="{{ shell.path }}">
+                <button class="btn btn--small" type="submit">Unmute<span class="visually-hidden"> {{ mute.path_pattern }}</span></button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endif %}
+{% endblock %}

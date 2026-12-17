@@ -1,0 +1,71 @@
+{# The source list. listing is a driftsniff.web.source_pages.SourceListing: one row per
+   source with its status (the dashboard's rule), its flags (insecure TLS, unsupported version,
+   credential expiring), the last attempt, the system version and the short drift line of the
+   last 30 days. Only an admin sees the add action; a viewer's empty state says who adds sources. #}
+{% extends "base.html" %}
+{% from "page_header.html" import page_header %}
+{% from "components/states.html" import empty_state, success_banner %}
+{% from "components/badges.html" import status_badge %}
+{% from "components/table.html" import data_table, density_switch %}
+{% from "components/forms.html" import select_field %}
+{% from "components/driftline.html" import drift_line %}
+{% from "components/details.html" import time_tag %}
+{% block head %}<script src="{{ static_url('driftline.js') }}" defer></script>{% endblock %}
+{% block banners %}
+{% if notice %}<div class="page-banner">{{ success_banner(notice[0], notice[1]) }}</div>{% endif %}
+{% endblock %}
+{% block content %}
+{% if not listing.rows %}
+{{ page_header("Sources", "The systems driftsniff watches, and how each one answered its last check.") }}
+<div class="card">
+  {% if can_admin %}
+  {{ empty_state("Nothing to watch yet", "Add a system to watch, such as a UniFi controller, a hypervisor, a NAS or a monitoring server, or a push sender. driftsniff records every change from the first check.", "/sources/new", "Add source") }}
+  {% else %}
+  {{ empty_state("No sources yet", "An admin adds the sources driftsniff watches. Ask an admin of this installation to add a source.") }}
+  {% endif %}
+</div>
+{% else %}
+{% call page_header("Sources", "The systems driftsniff watches, and how each one answered its last check.") %}
+{% if can_admin %}<a class="btn btn--primary" href="/sources/new">Add source</a>{% endif %}
+{% endcall %}
+{# a plain GET form: the kind and the status narrow the list, the column links sort it, and the
+   address keeps both, so a filtered list can be shared or reloaded #}
+<form class="filter-bar" method="get" action="/sources" aria-label="Filter sources">
+  {{ select_field("f-type", "type", "Kind", type_options, selected=query.source_type) }}
+  {{ select_field("f-status", "status", "Status", status_options, selected=query.health) }}
+  {% if query.sort != "name" %}<input type="hidden" name="sort" value="{{ query.sort }}">{% endif %}
+  <button class="btn" type="submit">Apply</button>
+  {% if query.source_type or query.health %}<a class="btn btn--quiet" href="{{ query.href(type='', status='') }}">Clear</a>{% endif %}
+</form>
+<div class="toolbar">
+  {# the drift line column names its own 30 days and is hidden below 1024 px, so this line does
+     not promise a strip the screen may not show (F7) #}
+  <p class="hint" role="status">{% if shown | length != listing.rows | length %}{{ number(shown | length) }} of {{ number(listing.rows | length) }} sources{% else %}{{ number(listing.rows | length) }} {{ "source" if listing.rows | length == 1 else "sources" }}{% endif %}. Status follows the last check.</p>
+  {{ density_switch(shell.density, shell.path, shell.csrf_token) }}
+</div>
+<section class="card card--flush" aria-labelledby="sources-cap">
+  {% call data_table("Sources", [
+      {"label": "Source", "class": "primary-cell", "sort_href": query.href(sort="name"), "sort_dir": "ascending" if query.sort == "name" else none},
+      {"label": "Status", "sort_href": query.href(sort="status"), "sort_dir": "other" if query.sort == "status" else none},
+      {"label": "Last attempt", "class": "col-hide-s", "sort_href": query.href(sort="last"), "sort_dir": "descending" if query.sort == "last" else none},
+      {"label": "Version", "class": "col-hide-s", "sort_href": query.href(sort="version"), "sort_dir": "ascending" if query.sort == "version" else none},
+      {"label": "Drift line, last 30 days", "class": "col-hide-m"}], density=shell.density, caption_id="sources-cap") %}
+  {% for row in shown %}
+  <tr>
+    {# the sub stands in for the Last attempt and Version columns, which a phone drops: the
+       last attempt tells whether a source still checks #}
+    <th scope="row" class="primary-cell"><a href="{{ row.health.href }}">{{ row.health.name }}</a><span class="sub">{{ row.type_label }}{% if not row.health.enabled %}, disabled{% endif %}</span><span class="row-sub-s">{% if row.last_attempt %}Last attempt {{ time_tag(row.last_attempt, listing.now) }}{% else %}{{ "Nothing pushed yet" if row.health.type == "push" else "No check yet" }}{% endif %}{% if row.health.version %} · version {{ row.health.version }}{% endif %}</span></th>
+    <td>
+      <div class="badges">{{ status_badge(row.health.kind, row.status_text) }}{% for badge in row.badges %} {{ status_badge(badge.kind, badge.text) }}{% endfor %}</div>
+      {% if row.health.reason != row.status_text %}<span class="sub">{{ row.health.reason }}</span>{% endif %}
+    </td>
+    <td class="col-hide-s">{% if row.last_attempt %}{{ time_tag(row.last_attempt, listing.now) }}{% else %}<span class="sub">{{ "Nothing pushed yet" if row.health.type == "push" else "No check yet" }}</span>{% endif %}</td>
+    <td class="col-hide-s">{% if row.health.version %}<span class="num">{{ row.health.version }}</span>{% else %}<span class="sub">none reported</span>{% endif %}</td>
+    <td class="col-hide-m drift-cell">{{ drift_line(row.health.name, row.driftline.checks, row.driftline.id_prefix, short=true) }}</td>
+  </tr>
+  {% endfor %}
+  {% endcall %}
+  {% if not shown %}<p class="quiet table-empty">No source matches these filters. <a href="{{ query.href(type='', status='') }}">Clear the filters</a> to see every source.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

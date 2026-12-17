@@ -1,0 +1,11 @@
+{# Severity and status badges (docs/web-interface.md): colour, shape and word,
+   always together. The word is always in the markup; a narrow table cell replaces it with the
+   initial, which stays hidden everywhere else (the initial is decorative, so it is not in the
+   badge's name: a screen reader reads the full word). #}
+{% macro severity_badge(severity, hidden=false) %}
+<span class="sev sev--{{ severity }}"{% if hidden %} aria-hidden="true"{% endif %}><svg aria-hidden="true" focusable="false"><use href="#sev-{{ severity }}"/></svg><span class="sev__label">{{ severity_labels[severity] }}</span><span class="sev__initial" aria-hidden="true">{{ severity_labels[severity][0] }}</span></span>
+{%- endmacro %}
+
+{% macro status_badge(kind, text, icon="") %}
+<span class="status status--{{ kind }}"><svg aria-hidden="true" focusable="false"><use href="#{{ icon or status_icons[kind] }}"/></svg>{{ text }}</span>
+{%- endmacro %}

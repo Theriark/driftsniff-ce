@@ -1,0 +1,17 @@
+# Tutorials
+
+For driftsniff CE 27.0.0.
+
+Step-by-step walk-throughs. Each step has a screenshot at 1440 px unless the caption says
+otherwise. Screenshots show driftsniff CE 27.0.0 with sample data.
+
+| Tutorial | Role you need | Time |
+|---|---|---|
+| [1. Sign in for the first time](01-first-sign-in.md) | none, then admin | 5 minutes |
+| [2. Review a change and acknowledge it](02-review-a-change.md) | operator (a viewer can follow the reading part) | 5 minutes |
+| [3. Add a source](03-add-a-source.md) | admin | 10 minutes |
+| [4. Add a user and make an API token](04-add-a-user.md) | admin | 5 minutes |
+| [5. Read the history and the configuration of a source](05-history-and-configuration.md) | viewer | 5 minutes |
+
+The guides behind them: [user guide](../user-guide.md), [admin guide](../admin-guide.md),
+[installation](../install.md).

@@ -1,0 +1,3776 @@
+/* driftsniff stylesheet. One file, no build step, served from /static/app.css.
+   Part 1 are the design tokens: the colour values are copied from docs/design-colours.json and
+   tests/unit/test_check_contrast.py fails when a value here differs from the JSON (the same
+   check guards docs/mockups/theme.css). Part 2 are the components of docs/web-interface.md,
+   carried over from the mock-up stylesheet. No style attribute and no inline style
+   element is ever used by a template: the content security policy blocks both. */
+
+:root {
+  color-scheme: light dark;
+
+  /* colour roles, light theme */
+  --paper: #F5F5F0;
+  --surface: #FFFFFF;
+  --surface-2: #EBEBE3;
+  --border: #D3D3CB;
+  --slate: #6B7280;
+  --ink: #1E1E24;
+  --text: #1E1E24;
+  --text-2: #4B5563;
+  --primary: #1E1E24;
+  --on-primary: #F5F5F0;
+  --alert: #C8342B;
+  --success: #2B6A3C;
+  --info: #3F5E8C;
+  --focus: #1E1E24;
+  --sev-low: #4A6283;
+  --sev-medium: #8A5F00;
+  --sev-high: #A8441B;
+  --sev-critical: #C8342B;
+  --on-critical: #F5F5F0;
+  /* the ink density steps of the change replay heat map and the counts printed on them */
+  --heat-1: #85858D;
+  --heat-2: #65656E;
+  --heat-3: #42424A;
+  --heat-4: #1E1E24;
+  --on-heat-1: #1E1E24;
+  --on-heat: #FFFFFF;
+  --sev-low-tint: #E4E9F1;
+  --sev-medium-tint: #F3E8CC;
+  --sev-high-tint: #F6DFD3;
+  --sev-critical-tint: #F7D9D6;
+  --diff-removed: #EBEBE3;
+  --diff-added: #E3E3D9;
+  --header-bg: #F5F5F0;
+
+  /* type: the brand guide's pairing, Inter for the interface and JetBrains Mono (or the system
+     mono) for values. Inter ships with the application (vendor/inter, SIL Open Font Licence),
+     so every browser draws the guide's face; the system sans is only the fallback while the
+     file loads. No mono file ships: the first installed family of that stack is used. Sizes are the guide's: 32, 24 and 20 for headings, 16 body,
+     14 for code and the smallest interface text. */
+  --font-sans: "Inter Variable", Inter, "Helvetica Neue", "Liberation Sans", Arial, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-32: 2rem;
+  --lh-tight: 1.15;
+  --lh-text: 1.5;
+  --track-display: -0.02em;
+
+  /* spacing scale (px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-12: 48px;
+
+  /* radius and elevation */
+  --radius-s: 8px;
+  --radius-m: 10px;
+  --radius-l: 12px;
+  --elev-1: 0 1px 2px rgba(30, 30, 36, 0.08);
+  --elev-2: 0 6px 18px rgba(30, 30, 36, 0.12);
+
+  /* motion */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-fast: 120ms;
+  --t-base: 180ms;
+  /* a page change: the column settles in on a curve that starts fast */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-page: 220ms;
+
+  /* layout */
+  --content-max: 1280px;
+  --gutter: 32px;
+  --header-h: 64px;
+  --sidebar-w: 248px;
+}
+
+/* Dark: chosen on the Account page (data-theme="dark" on the html element), or the device's
+   own setting when the theme is "system" (no attribute). Both blocks hold the same values. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #16161A;
+    --surface: #1E1E24;
+    --surface-2: #27272E;
+    --border: #3B3B44;
+    --slate: #9CA3AF;
+    --ink: #F5F5F0;
+    --text: #F5F5F0;
+    --text-2: #B9BEC7;
+    --primary: #F5F5F0;
+    --on-primary: #1E1E24;
+    --alert: #E8665D;
+    --success: #7CC48A;
+    --info: #9DB6DC;
+    --focus: #F5F5F0;
+    --sev-low: #A3B6D4;
+    --sev-medium: #DDAE45;
+    --sev-high: #EB9068;
+    --sev-critical: #E8665D;
+    --on-critical: #1E1E24;
+    --heat-1: #73737C;
+    --heat-2: #9A9AA2;
+    --heat-3: #C7C7C8;
+    --heat-4: #F5F5F0;
+    --on-heat-1: #FFFFFF;
+    --on-heat: #1E1E24;
+    --sev-low-tint: #262C38;
+    --sev-medium-tint: #332B14;
+    --sev-high-tint: #3A251C;
+    --sev-critical-tint: #3B2120;
+    --diff-removed: #27272E;
+    --diff-added: #2F2F37;
+    --header-bg: #1E1E24;
+    --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --elev-2: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #16161A;
+  --surface: #1E1E24;
+  --surface-2: #27272E;
+  --border: #3B3B44;
+  --slate: #9CA3AF;
+  --ink: #F5F5F0;
+  --text: #F5F5F0;
+  --text-2: #B9BEC7;
+  --primary: #F5F5F0;
+  --on-primary: #1E1E24;
+  --alert: #E8665D;
+  --success: #7CC48A;
+  --info: #9DB6DC;
+  --focus: #F5F5F0;
+  --sev-low: #A3B6D4;
+  --sev-medium: #DDAE45;
+  --sev-high: #EB9068;
+  --sev-critical: #E8665D;
+  --on-critical: #1E1E24;
+  --heat-1: #73737C;
+  --heat-2: #9A9AA2;
+  --heat-3: #C7C7C8;
+  --heat-4: #F5F5F0;
+  --on-heat-1: #FFFFFF;
+  --on-heat: #1E1E24;
+  --sev-low-tint: #262C38;
+  --sev-medium-tint: #332B14;
+  --sev-high-tint: #3A251C;
+  --sev-critical-tint: #3B2120;
+  --diff-removed: #27272E;
+  --diff-added: #2F2F37;
+  --header-bg: #1E1E24;
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --elev-2: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --gutter: 16px;
+    --header-h: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t-base: 0ms;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 100%;
+  line-height: var(--lh-text);
+  background: var(--paper);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--info);
+}
+
+svg {
+  display: block;
+}
+
+code,
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-14);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden-symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* focus: one ring everywhere, ink on light, paper on dark, offset so it never hides a border */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--sp-4);
+  top: -100px;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: var(--radius-s);
+  z-index: 100;
+}
+
+.skip-link:focus {
+  top: var(--sp-2);
+}
+
+/* ---- app shell ------------------------------------------------------------- */
+
+/* Signed in, the body is a grid: the sidebar on the left for the full height, and a column of
+   top bar, page and footer. Below 1024 px the sidebar folds into a bar above the column and its
+   navigation opens with the details toggle (no script). Signed out, the plain header below. */
+.app--signed-in {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "side top"
+    "side main"
+    "side foot";
+}
+
+.app--signed-in > .page {
+  grid-area: main;
+}
+
+.app--signed-in > .app-footer {
+  grid-area: foot;
+}
+
+.sidebar {
+  grid-area: side;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding: var(--sp-4) var(--sp-3);
+  background: var(--header-bg);
+  border-right: 1px solid var(--border);
+}
+
+.sidebar .brand {
+  padding: 0 var(--sp-2);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  text-decoration: none;
+  flex: none;
+}
+
+/* The lockup is the guide's horizontal logo file: logo-horizontal on the light sidebar,
+   logo-horizontal-dark (the mark on its light rounded tile) on the dark #1E1E24 sidebar; the
+   picture element picks the dark file from prefers-color-scheme. The file is 3 to 1 and carries
+   its own clear space; at 48 px tall the ferret mark inside it is about 38 px, above the
+   guide's 32 px floor. */
+.brand__logo {
+  height: 48px;
+  width: auto;
+}
+
+@media (max-width: 767px) {
+  .brand__logo {
+    height: 40px;
+  }
+}
+
+/* the grouped navigation: a quiet group name, then one row per page with its icon */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  flex: 1 0 auto;
+}
+
+.nav__heading {
+  padding: 0 var(--sp-3);
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.nav__group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav__group a {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 40px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-s);
+  text-decoration: none;
+  font-size: var(--fs-16);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.nav__group a svg {
+  flex: none;
+  color: var(--slate);
+}
+
+.nav__group a:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  transition: background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+
+/* the current page: the ink rule on its left edge, bold text, the ink icon */
+.nav__group a[aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+.nav__group a[aria-current="page"] svg {
+  color: var(--ink);
+}
+
+.menu-toggle {
+  display: none;
+}
+
+/* the account sits at the foot of the sidebar; its menu opens upwards */
+.user-menu {
+  position: relative;
+}
+
+.sidebar .user-menu {
+  margin-top: auto;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+
+.user-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-14);
+  padding: var(--sp-2);
+  border-radius: var(--radius-s);
+}
+
+.user-menu > summary:hover {
+  background: var(--surface-2);
+}
+
+.user-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.user-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-role {
+  color: var(--text-2);
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+
+.avatar--picture {
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.avatar--large {
+  width: 64px;
+  height: 64px;
+  font-size: var(--fs-20);
+}
+
+.user-menu__list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + var(--sp-2));
+  min-width: 200px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--elev-2);
+  padding: var(--sp-2);
+}
+
+.user-menu__list a,
+.user-menu__list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-s);
+  text-decoration: none;
+  font: inherit;
+  font-size: var(--fs-14);
+  background: none;
+  border: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.user-menu__list a:hover,
+.user-menu__list button:hover {
+  background: var(--surface-2);
+}
+
+/* The top bar of the column: where the page sits, the change search and
+   at most one action (a secondary button). Its padding follows the page column, so the trail
+   starts where the page title starts at every width. */
+.topbar {
+  grid-area: top;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  min-height: var(--header-h);
+  padding: var(--sp-3) max(var(--gutter), calc((100% - var(--content-max)) / 2 + var(--gutter)));
+  background: var(--paper);
+  border-bottom: 1px solid var(--border);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.crumbs__sep {
+  flex: none;
+  color: var(--slate);
+}
+
+.crumbs a {
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  text-decoration: underline;
+}
+
+.crumbs [aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* the search gives way down to 200 px before anything wraps, so the trail, the badge and the
+   admin's Add source share one row beside the sidebar at 1024 px and below it at 768 px */
+.topbar__search {
+  display: block;
+  position: relative;
+  flex: 1 1 200px;
+  max-width: 320px;
+  margin-left: auto;
+}
+
+.topbar__search .input {
+  width: 100%;
+  height: 36px;
+  padding-left: 36px;
+  background: var(--surface);
+}
+
+.topbar__search svg {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  width: 16px;
+  height: 16px;
+  stroke: var(--slate);
+  pointer-events: none;
+}
+
+.topbar__action {
+  height: 36px;
+}
+
+.topbar__action svg {
+  flex: none;
+}
+
+/* signed out: the logo on the left */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--header-h);
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--slate);
+}
+
+.app-header__inner {
+  max-width: var(--content-max);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+}
+
+@media (max-width: 1023px) {
+  .app--signed-in {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "side"
+      "top"
+      "main"
+      "foot";
+  }
+
+  /* the sidebar becomes the bar at the top: logo, the navigation toggle, the account */
+  .sidebar {
+    height: var(--header-h);
+    overflow: visible;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: 0 var(--gutter);
+    border-right: 0;
+    border-bottom: 1px solid var(--slate);
+  }
+
+  .sidebar .brand {
+    padding: 0;
+  }
+
+  .sidebar .user-menu {
+    order: 3;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .user-menu__list {
+    left: auto;
+    right: 0;
+    bottom: auto;
+    top: calc(100% + var(--sp-2));
+    min-width: 220px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    order: 2;
+  }
+
+  .menu-toggle > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    background: var(--surface);
+  }
+
+  .menu-toggle > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .menu-toggle[open] > summary {
+    background: var(--surface-2);
+    border-color: var(--slate);
+  }
+
+  /* the open navigation drops below the bar, its groups side by side where they fit */
+  .nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: var(--header-h);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--sp-4) var(--sp-6);
+    padding: var(--sp-4) var(--gutter) var(--sp-6);
+    background: var(--surface);
+    border-bottom: 1px solid var(--slate);
+    box-shadow: var(--elev-2);
+  }
+
+  .menu-toggle:not([open]) + .nav {
+    display: none;
+  }
+
+  /* below the sidebar width the top bar scrolls away; the bar above it stays */
+  .topbar {
+    position: static;
+    min-height: 0;
+  }
+}
+
+/* below 768 px the name and role leave the bar but stay in the account button's name: with
+   display none a screen reader heard only ", account menu", not who is signed in or the role */
+@media (max-width: 767px) {
+  .user-id {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .crumbs {
+    flex: 1 1 auto;
+  }
+
+  /* the search takes its own full row under the trail, the badge and the action */
+  .topbar__search {
+    order: 5;
+    flex: 1 1 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .topbar__search .input {
+    height: 40px;
+  }
+
+  .topbar__search svg {
+    top: 12px;
+  }
+}
+
+@media (max-width: 479px) {
+  /* on a phone the trail keeps the page name; the group is in the navigation */
+  .crumbs__group,
+  .crumbs__sep {
+    display: none;
+  }
+
+  /* The action keeps its plus icon in a 40 px square and its label for screen readers only:
+     with the words, a long trail pushed it onto a third row of chrome before the content
+     (F5). position: relative keeps the hidden label inside the button. */
+  .topbar__action {
+    position: relative;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .topbar__action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* ---- page frame ------------------------------------------------------------------------ */
+
+.page {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--sp-8) var(--gutter) var(--sp-12);
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding-top: var(--sp-6);
+  }
+}
+
+.breadcrumb {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  margin-bottom: var(--sp-2);
+}
+
+.breadcrumb a {
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-6);
+  margin-bottom: var(--sp-6);
+}
+
+.page-header h1 {
+  font-size: var(--fs-32);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+  font-weight: 700;
+}
+
+.page-header .purpose {
+  margin-top: var(--sp-1);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+.page-header__actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-header__actions {
+    flex-wrap: wrap;
+  }
+}
+
+.section {
+  margin-top: var(--sp-8);
+}
+
+/* the hint drops under the heading when the two do not fit on one line, so neither is squeezed
+   into a narrow column: at 390 px "Drift line, last 30 days" took 4 lines beside its hint
+   (F6) */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+
+.section-head h2 {
+  font-size: var(--fs-20);
+  line-height: var(--lh-tight);
+  font-weight: 700;
+}
+
+.section-head .hint {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+/* minmax(0, ...) lets a track shrink below its content's minimum width: a wide child (the
+   600 px trend chart) then scrolls inside its own wrapper instead of widening the page */
+.grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-6);
+}
+
+.grid-5-7 {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (max-width: 1023px) {
+  .grid-2,
+  .grid-5-7 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* the trend row keeps two columns only while each card can hold the whole trend chart: 480 px
+   (see .chart-frame) plus 50 px of card padding and border, from about 1396 px. Narrower, the
+   two cards stack, so the chart is whole at 1024 px too; a track never exceeds the row */
+.grid-2--chart {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 530px), 1fr));
+}
+
+/* the dashboard's left column beside Needs attention: the severity ring, then where the open
+   items are, so the column is not a short card above an empty hole (design review,
+   November 2026) */
+.dash-column {
+  display: grid;
+  gap: var(--sp-6);
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+
+/* the cards of a dashboard row end on one line: the shorter one grows, no hole under it */
+.section.dash-row {
+  align-items: stretch;
+}
+
+/* ---- buttons and forms ----------------------------------------------------------------- */
+
+/* A colour transition lives on the hover rule, never on the resting rule: when the
+   colour scheme changes, a resting transition faded the background for 120 ms while the text
+   colour switched at once, so light text sat on a still-light button and axe measured a
+   contrast failure. Now the pointer's hover fades in and every theme change is instant. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4);
+  height: 40px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+  transition: background var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+
+.btn--primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn--primary:hover {
+  background: var(--ink);
+  color: var(--on-primary);
+  box-shadow: var(--elev-2);
+}
+
+.btn--quiet {
+  border-color: var(--border);
+  font-weight: 400;
+}
+
+.btn--danger {
+  border-color: var(--alert);
+  color: var(--alert);
+}
+
+/* the danger hover keeps its tint but takes the standard button text: the alert red on this
+   tint sat under the 4.5 to 1 text minimum in the light theme */
+.btn--danger:hover {
+  background: var(--sev-critical-tint);
+  color: var(--text);
+}
+
+.btn--small {
+  height: 32px;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-14);
+}
+
+.btn[aria-disabled="true"],
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.field label,
+.field .label {
+  font-size: var(--fs-14);
+  font-weight: 700;
+}
+
+.field .help {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.input,
+textarea.input,
+select.input {
+  font: inherit;
+  font-size: var(--fs-14);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--slate);
+  border-radius: var(--radius-s);
+  height: 40px;
+  padding: 0 var(--sp-3);
+  min-width: 0;
+}
+
+textarea.input {
+  height: auto;
+  min-height: 96px;
+  padding: var(--sp-2) var(--sp-3);
+  resize: vertical;
+}
+
+/* a field whose content is code (declared resources, paths) keeps the mono face: the input rule
+   above resets the font after .mono */
+.input.mono {
+  font-family: var(--font-mono);
+}
+
+.input::placeholder {
+  color: var(--slate);
+}
+
+.search {
+  position: relative;
+  flex: 1 1 280px;
+}
+
+.search .input {
+  width: 100%;
+  padding-left: 36px;
+}
+
+.search svg {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  width: 16px;
+  height: 16px;
+  stroke: var(--slate);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+  margin-bottom: var(--sp-4);
+}
+
+.filter-bar .field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.filter-bar .input {
+  height: 36px;
+  font-size: var(--fs-14);
+}
+
+.filter-bar .btn {
+  height: 36px;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  margin-left: auto;
+}
+
+.segmented button {
+  font: inherit;
+  font-size: var(--fs-14);
+  padding: 0 var(--sp-3);
+  height: 34px;
+  background: var(--surface);
+  color: var(--text-2);
+  border: 0;
+  cursor: pointer;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--border);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* the pill clips its overflow, so the global ring would be cut at its edge: draw it inside */
+.segmented button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---- cards ----------------------------------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--elev-1);
+  padding: var(--sp-6);
+}
+
+.card--flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card > h2,
+.card > h3 {
+  font-size: var(--fs-16);
+  font-weight: 700;
+  margin-bottom: var(--sp-3);
+}
+
+/* minmax(0, ...) like the section grids: a long value or sparkline wraps or clips inside its
+   card instead of widening the page */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+@media (max-width: 1023px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 479px) {
+  .stat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The metric card (components/cards.html). The last row takes the spare height and the line
+   sits at its bottom, so in a row of cards every number starts at the same height and every
+   line ends at the same baseline, however long one line wraps. */
+.metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  gap: 0 var(--sp-3);
+  padding: var(--sp-4) var(--sp-6);
+  text-decoration: none;
+  color: inherit;
+  transition: box-shadow var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out);
+}
+
+.metric[href]:hover,
+.metric:focus-visible {
+  color: inherit;
+  box-shadow: var(--elev-2);
+  border-color: var(--slate);
+}
+
+/* the focus ring follows the card's corners instead of the 4 px of the global ring */
+.metric:focus-visible {
+  border-radius: var(--radius-m);
+}
+
+.metric__label {
+  grid-column: 1 / -1;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.metric__value {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+  font-size: var(--fs-32);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: var(--track-display);
+  margin-top: var(--sp-2);
+}
+
+.metric__value small {
+  font-size: var(--fs-16);
+  font-weight: 400;
+  color: var(--text-2);
+  letter-spacing: 0;
+}
+
+.metric__spark {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  width: 96px;
+  height: 36px;
+}
+
+.metric__spark polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.metric__delta {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  align-self: end;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  margin-top: var(--sp-3);
+  text-wrap: pretty;
+}
+
+/* the glyph sits on the first line of the text and takes the colour of the line */
+.metric__delta svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 0.3em;
+  fill: currentColor;
+}
+
+.metric__delta--down {
+  color: var(--success);
+}
+
+.metric__delta--up {
+  color: var(--sev-high);
+}
+
+.metric__delta--alert {
+  color: var(--alert);
+}
+
+/* ---- severity and status badges -------------------------------------------------------- */
+
+.sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 var(--sp-2) 0 6px;
+  border-radius: 999px;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+/* the shape takes the badge's text colour, which meets 4.5 to 1 on its tint in both themes; a
+   symbol has no fill of its own, so without this the shape was black */
+.sev svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+/* the initial stands in for the clipped word in a narrow table cell; everywhere else it is
+   not shown at all (it is decorative, so it is not in the badge's name) */
+.sev__initial {
+  display: none;
+}
+
+.sev--low {
+  color: var(--sev-low);
+  background: var(--sev-low-tint);
+}
+
+.sev--medium {
+  color: var(--sev-medium);
+  background: var(--sev-medium-tint);
+}
+
+.sev--high {
+  color: var(--sev-high);
+  background: var(--sev-high-tint);
+}
+
+.sev--critical {
+  color: var(--on-critical);
+  background: var(--sev-critical);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border-radius: 6px;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+}
+
+.status svg {
+  width: 12px;
+  height: 12px;
+}
+
+.status--ok {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.status--failing {
+  color: var(--alert);
+  border-color: var(--alert);
+}
+
+.status--partial,
+.status--warn {
+  color: var(--sev-medium);
+  border-color: var(--sev-medium);
+}
+
+.status--stale,
+.status--unsupported {
+  color: var(--text-2);
+  border-color: var(--slate);
+  border-style: dashed;
+}
+
+.status--insecure {
+  color: var(--on-critical);
+  background: var(--sev-critical);
+  border-color: var(--sev-critical);
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+/* ---- the drift line (signature visual) ------------------------------------------------- */
+
+.driftlines {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.driftline {
+  display: grid;
+  grid-template-columns: 160px 150px 1fr;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+/* On the wide dashboard a source's name and its product line ("Checkmk 2.5.0p14.community, 442
+   checks in 30 days") take two lines at most, not four (design review, November 2026); the
+   other pages and the narrower widths keep their own columns. */
+@media (min-width: 1024px) {
+  .driftlines .driftline {
+    grid-template-columns: 180px 240px 1fr;
+  }
+
+  /* a long product line ("Redfish (iDRAC, iLO, Supermicro) Contoso BMC 2.14.0 ...") stops at
+     two lines; its title holds the whole text */
+  .driftlines .driftline__meta {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+}
+
+/* the name wraps rather than ending in an ellipsis, so the whole name is always on screen: at
+   390 px the one-line meta left it about 80 px and names read "DEV-FIXT..." */
+.driftline__name {
+  font-size: var(--fs-14);
+  font-weight: 700;
+  text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* the meta wraps inside its 150 px column: on one line, "Push source, 4 pushes in 30 days"
+   ran 44 px into the strip at 1440 px and its marks covered the words */
+.driftline__meta {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.driftline__strip {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.driftline svg {
+  display: block;
+  width: 100%;
+  min-width: 480px;
+  height: auto;
+  max-height: 44px;
+}
+
+/* the two orientation labels are HTML text, so they keep the 14 px size at every width */
+.driftline__axis {
+  display: flex;
+  justify-content: space-between;
+  min-width: 480px;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.driftline svg .tick {
+  stroke: var(--slate);
+  stroke-width: 1.5;
+}
+
+.driftline svg .tick--hollow {
+  stroke: var(--slate);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.driftline svg .axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.driftline svg .mark--low {
+  fill: var(--sev-low);
+}
+
+.driftline svg .mark--medium {
+  fill: var(--sev-medium);
+}
+
+.driftline svg .mark--high {
+  fill: var(--sev-high);
+}
+
+.driftline svg .mark--critical {
+  fill: var(--sev-critical);
+}
+
+.driftline svg a:hover .mark,
+.driftline svg a:focus .mark {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.driftline svg a:focus {
+  outline: none;
+}
+
+/* the caption of the strip: the words of the mark under the pointer or the focus, written by
+   driftline.js; a mark's text otherwise lives only in a hover tooltip */
+.driftline__caption {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-14);
+}
+
+.driftline--short {
+  grid-template-columns: 1fr;
+}
+
+/* the meta takes at most half the row: a long Redfish product line as an auto column left the
+   name 23 px wide at 768 px */
+@media (max-width: 1023px) {
+  .driftline {
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  }
+
+  .driftline .driftline__strip {
+    grid-column: 1 / -1;
+  }
+}
+
+/* below 768 px the dashboard's name, meta and strip each take the card's full width: side by
+   side, the one-line meta (210 px) left the name a tenth of a 390 px screen */
+@media (max-width: 767px) {
+  .driftlines .driftline {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--sp-1);
+  }
+
+  .driftlines .driftline__strip {
+    margin-top: var(--sp-2);
+  }
+}
+
+/* a strip narrower than its 480 px drawing scrolls inside its box: on the dashboard at 1024 and
+   390 px, on the source page at 390 px and in the source list at 1440 px. Right to left, the
+   scroller opens at its right end: today and the newest marks are in view, the older days a
+   scroll to the left. The source page and list strips opened at "30 days ago" with the marks
+   off screen until finding F7 was fixed. The drawing and its labels stay left to right. */
+.driftline__strip {
+  direction: rtl;
+}
+
+.driftline__strip > * {
+  direction: ltr;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  margin-top: var(--sp-3);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend svg {
+  width: 12px;
+  height: 12px;
+}
+
+.legend .swatch-tick {
+  width: 2px;
+  height: 12px;
+  background: var(--slate);
+}
+
+.legend .swatch-hollow {
+  width: 8px;
+  height: 12px;
+  border: 1.5px solid var(--slate);
+}
+
+/* ---- posture ring and attention list --------------------------------------------------- */
+
+/* The list sits beside the ring while the card is wide enough for both, and wraps under it
+   otherwise: its basis is 0 and its min-width stays auto, so it leaves the ring's row exactly
+   when its widest row (badge, share, count) no longer fits. A 160px 1fr grid could not shrink
+   the list and spilled it 89 px out of the 5fr card at 1024 px, under Needs attention
+   (since fixed). */
+.posture {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-6);
+  align-items: center;
+}
+
+.posture > svg {
+  flex: none;
+  width: 160px;
+  height: 160px;
+}
+
+.posture .ring-track {
+  fill: none;
+  stroke: var(--surface-2);
+  stroke-width: 14;
+}
+
+.posture .ring-seg {
+  fill: none;
+  stroke-width: 14;
+}
+
+.posture .ring-seg--low {
+  stroke: var(--sev-low);
+}
+
+.posture .ring-seg--medium {
+  stroke: var(--sev-medium);
+}
+
+.posture .ring-seg--high {
+  stroke: var(--sev-high);
+}
+
+.posture .ring-seg--critical {
+  stroke: var(--sev-critical);
+}
+
+/* the ring is drawn 1 to 1 (160 px column, 160 unit viewBox), so these are rendered pixels */
+.posture .ring-value {
+  font-size: 32px;
+  font-weight: 700;
+  fill: var(--text);
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.posture .ring-caption {
+  font-size: 14px;
+  fill: var(--text-2);
+  font-family: var(--font-sans);
+}
+
+.posture-list {
+  flex: 1 1 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.posture-list a {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--sp-3);
+  text-decoration: none;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.posture-list a:last-child {
+  border-bottom: 0;
+}
+
+.posture-list .count {
+  font-weight: 700;
+  font-size: var(--fs-16);
+}
+
+.posture-list .share {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+/* The list is its own size container: a row keeps badge, text and action side by side only
+   while the list is wide enough for them, then puts badge and action on one line and gives
+   the text the full width under them. At 1024 px the 7fr card leaves 351 px, and a "Nothing
+   pushed yet" badge (167 px) with "Open source" (112 px) squeezed the title to "pilo..." and
+   its line to one word per line (acceptance, since fixed). The query follows
+   the list, not the viewport, so the same rule holds on a phone.
+   Side by side, a 292 px text column at 1440 px (list 594 px) cut three of four
+   titles to an ellipsis, and a grid per row started the text at a different x with the width
+   of each badge. The text now gets its own line below 720 px of list (1440 and 768 px), and
+   a wider list shares its columns with every row (subgrid), so the text starts at one x; the
+   title wraps in both layouts. */
+.attention {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--sp-3);
+  container: attention / inline-size;
+}
+
+.attention li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: var(--sp-3);
+  align-items: center;
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.attention li:last-child {
+  border-bottom: 0;
+}
+
+.attention li.is-critical {
+  background: var(--sev-critical-tint);
+  margin: 0 calc(-1 * var(--sp-6));
+  padding-left: var(--sp-6);
+  padding-right: var(--sp-6);
+}
+
+.attention .what {
+  min-width: 0;
+}
+
+.attention li > .sev,
+.attention li > .status {
+  justify-self: start;
+}
+
+.attention li > .btn {
+  justify-self: end;
+}
+
+.attention .what a {
+  font-weight: 700;
+  text-decoration: none;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.attention .what a:hover {
+  text-decoration: underline;
+}
+
+.attention .where {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+@container attention (max-width: 719px) {
+  .attention li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--sp-2);
+  }
+
+  .attention .what {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .attention .what a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---- trend chart, breakdowns, timeline ------------------------------------------------- */
+
+/* the chart is 600 units wide: a 30 unit y-axis column and a 570 unit plot, one scale for
+   both. It shrinks with its card down to 480 px (24 + 456), so the half-width card of a
+   1440 px screen (502 px) shows all 30 days without scrolling. Narrower than that only the plot
+   scrolls inside its wrapper, like the drift line, and the y-axis stays in view beside it. The
+   wrapper is right-to-left so the scroll opens on today, the end that matters; the drawing
+   itself stays left-to-right. The labels of both axes are HTML text at 14 px: as SVG text they
+   shrank with the drawing to 12 px */
+.chart-frame {
+  display: grid;
+  grid-template-columns: max(5%, 24px) minmax(0, 1fr);
+  align-items: start;
+}
+
+/* as tall as the 154 unit plot at its scale; the labels run from the top grid line (y 30) to
+   the baseline (y 150) in even thirds, as the grid lines do, each centred on its line */
+.chart-axis {
+  position: relative;
+  aspect-ratio: 30 / 154;
+  overflow: visible;
+}
+
+.chart-axis__labels {
+  position: absolute;
+  top: calc(100% * 30 / 154);
+  bottom: calc(100% * 4 / 154);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.chart-axis .axis-label {
+  display: block;
+  height: 0;
+  line-height: 0;
+  padding-right: var(--sp-1);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-axis .axis-label,
+.chart-days {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+/* the ends of the time axis, under the plot and as wide as it, so they scroll with it */
+.chart-days {
+  display: flex;
+  justify-content: space-between;
+  min-width: 456px;
+  direction: ltr;
+  padding-top: var(--sp-1);
+}
+
+.chart-wrap {
+  overflow-x: auto;
+  direction: rtl;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  min-width: 456px;
+  height: auto;
+  direction: ltr;
+}
+
+.chart .bar--low {
+  fill: var(--sev-low);
+}
+
+.chart .bar--medium {
+  fill: var(--sev-medium);
+}
+
+.chart .bar--high {
+  fill: var(--sev-high);
+}
+
+.chart .bar--critical {
+  fill: var(--sev-critical);
+}
+
+.chart .grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.disclosure > summary {
+  cursor: pointer;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  padding: var(--sp-2) 0;
+}
+
+.disclosure > summary:hover {
+  color: var(--text);
+}
+
+.bars {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.bars + h3,
+.card .bars-title {
+  font-size: var(--fs-14);
+  font-weight: 700;
+  color: var(--text-2);
+  margin: var(--sp-4) 0 var(--sp-2);
+}
+
+.card .bars-title:first-of-type {
+  margin-top: 0;
+}
+
+/* the name takes the room it needs, up to two lines, and the bar the rest */
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-14);
+}
+
+/* Both are spans: without display: block the inline fill ignores its width and height, so
+   every bar rendered as an empty track. */
+.bars .track {
+  display: block;
+  height: 10px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bars .fill {
+  display: block;
+  height: 100%;
+  background: var(--slate);
+  border-radius: 999px;
+}
+
+.bars .fill--ink {
+  background: var(--ink);
+}
+
+.bars .w-100 { width: 100%; }
+.bars .w-70 { width: 70%; }
+.bars .w-55 { width: 55%; }
+.bars .w-40 { width: 40%; }
+.bars .w-30 { width: 30%; }
+.bars .w-20 { width: 20%; }
+.bars .w-10 { width: 10%; }
+
+.bars .value {
+  text-align: right;
+  font-weight: 700;
+}
+
+.bars li a {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.timeline {
+  display: grid;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  font-size: var(--fs-14);
+  position: relative;
+}
+
+.timeline li::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+
+.timeline li:first-child::before {
+  top: 50%;
+}
+
+.timeline li:last-child::before {
+  bottom: 50%;
+}
+
+.timeline .dot {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  z-index: 1;
+}
+
+.timeline .dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--slate);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+.timeline .dot--event::after {
+  background: var(--ink);
+}
+
+.timeline .dot--alert::after {
+  background: var(--alert);
+}
+
+.timeline .dot--run::after {
+  border-radius: 1px;
+}
+
+.timeline .when {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  white-space: nowrap;
+}
+
+.timeline a {
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.timeline a:hover {
+  text-decoration: underline;
+}
+
+/* ---- data table ------------------------------------------------------------------------ */
+
+.table-wrap {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+/* a short table that grows with the page instead of scrolling inside a box */
+.table-wrap--full {
+  max-height: none;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-14);
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.data-table thead th a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.data-table thead th a svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+}
+
+.data-table tbody tr:hover {
+  background: var(--paper);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table td.num,
+.data-table th.num {
+  text-align: right;
+}
+
+.data-table .primary-cell {
+  min-width: 220px;
+}
+
+.data-table .primary-cell a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.data-table .primary-cell a:hover {
+  text-decoration: underline;
+}
+
+.data-table .sub {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  font-weight: 400;
+}
+
+.data-table--compact th,
+.data-table--compact td {
+  padding: var(--sp-1) var(--sp-3);
+}
+
+.data-table .select-col {
+  width: 36px;
+}
+
+.data-table .select-col input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+
+.table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  flex-wrap: wrap;
+}
+
+.pager {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+
+.pager a,
+.pager span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--radius-s);
+  text-decoration: none;
+  font-size: var(--fs-14);
+}
+
+.pager [aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.pager a:hover {
+  background: var(--surface-2);
+}
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-14);
+}
+
+/* the sub lines that stand in for a column the narrow screens drop, so the row keeps its
+   facts: row-sub-m for a column that goes below the desktop width (the coverage note, a
+   token's life), row-sub-s for one that goes below 480 px (a source's last attempt and
+   version, a mute's reason, the picker's newest reading, a reading's system version), and
+   a row-sub-s inside a row-sub-m joins its parent line only on the phone, where the column
+   the inner segment stands for has dropped as well (a token's scopes: their column still
+   shows between 480 and 1023 px) */
+.data-table .row-sub-m,
+.data-table .row-sub-s,
+.data-table .row-sub-m .row-sub-s {
+  display: none;
+}
+
+/* below the desktop width the table scrolls with the page, not inside a box */
+@media (max-width: 1023px) {
+  .table-wrap {
+    max-height: none;
+  }
+
+  .data-table .col-hide-m {
+    display: none;
+  }
+
+  .data-table .row-sub-m {
+    display: block;
+    margin-top: var(--sp-1);
+  }
+
+  /* tablet width: tighter cells and a wrapping Change column, so the table fits its card
+     (at 768 px an "Acknowledged" status badge was cut at the right edge) */
+  .data-table th,
+  .data-table td {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+
+  .data-table .primary-cell {
+    min-width: 150px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 479px) {
+  .data-table .col-hide-s,
+  .data-table .select-col {
+    display: none;
+  }
+
+  .data-table .row-sub-s {
+    display: block;
+    margin-top: var(--sp-1);
+  }
+
+  /* the token's scopes join the sub line here: their column dropped with the others */
+  .data-table .row-sub-m .row-sub-s {
+    display: inline;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .data-table .primary-cell {
+    min-width: 120px;
+  }
+
+  /* in a narrow table the severity badge keeps its shape and colour; the word stays for
+     screen readers, and the initial stands in for it on the badge */
+  .data-table .sev {
+    padding-right: 6px;
+  }
+
+  .data-table .sev .sev__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .data-table .sev .sev__initial {
+    display: inline;
+  }
+}
+
+/* ---- details page parts ---------------------------------------------------------------- */
+
+.summary-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp-4) var(--sp-6);
+  align-items: start;
+}
+
+.summary-head h1 {
+  font-size: var(--fs-32);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+  /* a long unbroken word (a host name, a MAC) wraps instead of running past the page */
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.summary-head .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  margin-top: var(--sp-2);
+}
+
+.summary-head .meta time {
+  color: var(--text);
+}
+
+@media (max-width: 767px) {
+  .summary-head {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* the term column takes at most 40% and a long term wraps: "API token
+   (user@realm!tokenid=secret)" of a Proxmox source left its values 26 px at 1440 px */
+.kv {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--sp-2) var(--sp-6);
+  font-size: var(--fs-14);
+}
+
+.kv dt {
+  color: var(--text-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 479px) {
+  .kv {
+    grid-template-columns: 1fr;
+    gap: var(--sp-1);
+  }
+
+  .kv dd {
+    margin-bottom: var(--sp-2);
+  }
+}
+
+.object-group {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+
+.object-group:first-child {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+
+.object-group h3 {
+  font-size: var(--fs-16);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.object-group h3 .path {
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: var(--fs-14);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+}
+
+.item + .item {
+  border-top: 1px dashed var(--border);
+}
+
+.item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-14);
+}
+
+.item__field {
+  font-weight: 700;
+}
+
+.item__rule {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+.diff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+
+.diff > div {
+  border-radius: var(--radius-s);
+  padding: var(--sp-2) var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-14);
+  overflow-wrap: anywhere;
+}
+
+/* Before and after sit on two neutral tints (F4): a change is not good or bad by its
+   direction, the severity badge carries the risk, and red stays for critical items and
+   failures. The word above each value says which side it is. */
+.diff .before {
+  background: var(--diff-removed);
+}
+
+.diff .after {
+  background: var(--diff-added);
+}
+
+.diff .label {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  margin-bottom: 2px;
+}
+
+/* the changed part is boxed with a slate hairline on the card colour, not underlined, so it
+   does not read as a link; clone keeps the box whole on each line of a wrapped value */
+.diff mark {
+  background: var(--surface);
+  color: inherit;
+  padding: 0 2px;
+  border: 1px solid var(--slate);
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (max-width: 479px) {
+  .diff {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fingerprint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-14);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px dashed var(--slate);
+  border-radius: var(--radius-s);
+}
+
+.fingerprint svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--slate);
+}
+
+.rationale > summary {
+  cursor: pointer;
+  font-size: var(--fs-14);
+  color: var(--info);
+}
+
+.rationale p {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  padding: var(--sp-2) 0 0 var(--sp-4);
+  border-left: 2px solid var(--border);
+  margin-top: var(--sp-2);
+}
+
+.note-list li {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-14);
+}
+
+.note-list li:last-child {
+  border-bottom: 0;
+}
+
+.note-list .by {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+.form-row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.form-row .field {
+  flex: 1 1 240px;
+}
+
+.stack {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.side {
+  display: grid;
+  gap: var(--sp-4);
+  align-content: start;
+}
+
+.external {
+  border-left: 3px solid var(--slate);
+  padding-left: var(--sp-4);
+  font-size: var(--fs-14);
+}
+
+.external .provider {
+  font-weight: 700;
+}
+
+.external .caveat {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+/* ---- banners, states ------------------------------------------------------------------- */
+
+.banner {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--fs-14);
+}
+
+.banner svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.banner--success {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.banner--error {
+  border-color: var(--alert);
+  color: var(--alert);
+}
+
+.banner--warn {
+  border-color: var(--sev-medium);
+  color: var(--sev-medium);
+}
+
+.banner p {
+  color: var(--text);
+}
+
+.banner .banner__title {
+  font-weight: 700;
+  color: inherit;
+}
+
+.banner .btn {
+  margin-left: auto;
+  flex: none;
+}
+
+/* on a phone the action goes under the text, lined up with it, so the text keeps its width */
+@media (max-width: 479px) {
+  .banner {
+    flex-wrap: wrap;
+  }
+
+  .banner > div {
+    flex: 1 1 calc(100% - 18px - var(--sp-3));
+  }
+
+  .banner .btn {
+    margin-left: calc(18px + var(--sp-3));
+  }
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--sp-3);
+  padding: var(--sp-12) var(--sp-6);
+}
+
+.empty img {
+  width: 96px;
+  height: 96px;
+}
+
+.empty h2 {
+  font-size: var(--fs-24);
+}
+
+.empty p {
+  color: var(--text-2);
+  max-width: 44ch;
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.skeleton span {
+  display: block;
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2), var(--paper), var(--surface-2));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton .w-60 { width: 60%; }
+.skeleton .w-80 { width: 80%; }
+.skeleton .w-40 { width: 40%; }
+.skeleton .tall { height: 36px; }
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton span {
+    animation: none;
+  }
+}
+
+.coverage-table .count {
+  text-align: right;
+}
+
+.confirm {
+  border-color: var(--alert);
+}
+
+.confirm h2 {
+  color: var(--alert);
+}
+
+/* ---- footer ---------------------------------------------------------------------------- */
+
+/* The gutter sits inside the 1280 px column, as in .page and .app-header__inner, so the footer
+   text starts where the logo and the page content start. With the gutter outside the column,
+   the signed-out footer at 1440 px began 32 px left of the logo (x 80 against 112;
+   F9); signed in, the column is narrower than 1280 px and both ways give the same edge. */
+.app-footer {
+  border-top: 1px solid var(--border);
+  padding: var(--sp-4) 0;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.app-footer__inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+/* ---- additions (not in the mock-ups) --------------------------------------------- */
+
+/* the user menu names the account, then links to the Account page */
+.user-menu__who {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+/* a filter bar and the density switch side by side above a table */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+
+.toolbar > .filter-bar {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+
+/* HTMX: the loading skeleton is shown only while a request runs (includeIndicatorStyles is
+   off in the htmx-config, so these are the only indicator rules) */
+.htmx-indicator {
+  display: none;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: grid;
+}
+
+.htmx-request .htmx-hide-while-loading {
+  display: none;
+}
+
+/* a form field in error: the message sits next to the field and the help text stays */
+.field .error {
+  font-size: var(--fs-14);
+  color: var(--alert);
+  font-weight: 700;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--alert);
+  box-shadow: inset 0 0 0 1px var(--alert);
+}
+
+/* a control that is not available: looks disabled and says why in its title */
+.btn--unavailable {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* the disclosure body keeps the body size and a quiet left rule */
+.disclosure > div {
+  padding: var(--sp-2) 0 0 var(--sp-4);
+  border-left: 2px solid var(--border);
+  margin-top: var(--sp-2);
+  font-size: var(--fs-14);
+}
+
+/* ---- additions (sign-in, setup, dashboard frame, status pages) ------------- */
+
+/* The brand mark on the guide's light rounded tile, in both themes: the mark file is
+   transparent and the guide never shows it bare on a dark surface. The tile is the brand paper
+   value, fixed on purpose (it is not a theme token, it is the tile the guide draws). */
+.mark-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 28px;
+  background: #F5F5F0;
+}
+
+.mark-tile img {
+  width: 96px;
+  height: 96px;
+}
+
+/* one centred column: the mark, a heading, one sentence, the card with the single action */
+.auth {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding-top: var(--sp-6);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--sp-3);
+}
+
+.auth h1 {
+  font-size: var(--fs-24);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+  font-weight: 700;
+  margin-top: var(--sp-2);
+}
+
+.auth__lead {
+  color: var(--text-2);
+  max-width: 44ch;
+}
+
+.auth .banner {
+  width: 100%;
+  text-align: left;
+  margin-top: var(--sp-2);
+}
+
+.auth__card {
+  width: 100%;
+  text-align: left;
+  margin-top: var(--sp-3);
+  padding: var(--sp-8);
+}
+
+.auth__card .input {
+  width: 100%;
+}
+
+.auth__card .btn--primary,
+.auth > .btn--primary {
+  justify-content: center;
+  margin-top: var(--sp-2);
+}
+
+.auth__card .btn--primary {
+  width: 100%;
+}
+
+.auth__note {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  max-width: 44ch;
+}
+
+@media (max-width: 767px) {
+  .auth {
+    padding-top: var(--sp-2);
+  }
+
+  .auth__card {
+    padding: var(--sp-6);
+  }
+}
+
+/* ---- additions (the dashboard) ------------------------------------------------ */
+
+/* the breakdown bars take one of ten widths, so no template needs a style attribute */
+.bars .w-0 { width: 0; }
+.bars .w-50 { width: 50%; }
+.bars .w-60 { width: 60%; }
+.bars .w-80 { width: 80%; }
+.bars .w-90 { width: 90%; }
+
+/* the time of a timeline entry (the time_tag macro) sits in the third column */
+.timeline > li > time {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  white-space: nowrap;
+}
+
+/* a card that has nothing to list says so in one quiet sentence */
+.quiet {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+  max-width: 44ch;
+}
+
+/* the open critical and high changes the attention list has no room for */
+.attention-more {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-14);
+}
+
+.attention-more a {
+  font-weight: 700;
+}
+
+/* a long summary or name in a timeline entry wraps instead of widening the card */
+.timeline .what {
+  overflow-wrap: anywhere;
+}
+
+/* the older timeline entries sit behind one disclosure under the newest rows */
+.activity-earlier {
+  margin-top: var(--sp-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-2);
+}
+
+.activity-earlier > .timeline {
+  margin-top: var(--sp-2);
+}
+
+/* the trend card before any change: one faint tick per day of the window, the two ends named,
+   then what the chart will show; it is fluid, so it never needs to scroll */
+.trend-empty svg {
+  display: block;
+  width: 100%;
+  height: 24px;
+}
+
+.trend-empty__base {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.trend-empty__tick {
+  fill: var(--border);
+}
+
+.trend-empty__axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  margin-top: var(--sp-1);
+}
+
+.trend-empty__title {
+  font-weight: 700;
+  margin-top: var(--sp-6);
+}
+
+.trend-empty .quiet {
+  margin-top: var(--sp-1);
+}
+
+/* the legend under the drift lines uses the severity badges as its swatches */
+.legend .sev {
+  font-size: var(--fs-14);
+}
+
+/* the per-source strips stack with a rule between them */
+.driftlines > .driftline + .driftline {
+  border-top: 1px solid var(--border);
+  padding-top: var(--sp-3);
+}
+
+/* ---- additions (sources pages) ------------------------------------------------- */
+
+/* a banner above the page header (a notice after a redirect, a refused form) */
+.page-banner {
+  margin-bottom: var(--sp-6);
+}
+
+/* the count line beside the density switch above a table */
+.toolbar .hint {
+  margin: 0;
+  margin-right: auto;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+/* the heading row of a flush card (the coverage panel), with the count on the right */
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-6) var(--sp-6) var(--sp-3);
+}
+
+.card-title h2 {
+  margin: 0;
+}
+
+.card-title .hint {
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+.card-pad {
+  padding: 0 var(--sp-6) var(--sp-6);
+}
+
+.card-actions {
+  margin-top: var(--sp-4);
+}
+
+/* The strip of the source list sits in a table cell. It keeps its "30 days ago" and "today"
+   labels: at 1440 px the 480 px drawing scrolls in about 330 px, and without the labels the
+   scrolled strip had no ends to read it by (F7). */
+.drift-cell {
+  min-width: 240px;
+}
+
+/* the hidden-by-XO note under a resource name */
+.coverage-table .hidden-by-xo {
+  margin-top: var(--sp-1);
+}
+
+/* the source type choice of the add form: fifteen links, the current one filled. Wide screens
+   get the wrapped pill; below the desktop width the same links become a grid of tiles, because
+   fifteen of them in one pill wrapped onto rows with no rule between the rows and a stray left
+   border at the start of each wrapped row */
+.type-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  margin-bottom: var(--sp-6);
+  background: var(--surface);
+}
+
+.type-switch a {
+  display: inline-grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 var(--sp-4);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  color: var(--text-2);
+  text-decoration: none;
+}
+
+.type-switch a + a {
+  border-left: 1px solid var(--border);
+}
+
+.type-switch a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.type-switch a:hover:not([aria-current="page"]) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* the pill clips its overflow, so the global ring would be cut at its edge: draw it inside */
+.type-switch a:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (max-width: 1023px) {
+  .type-switch {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--sp-2);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    background: transparent;
+  }
+
+  /* every tile carries the whole frame, so the row-start rule of the pill is gone */
+  .type-switch a,
+  .type-switch a + a {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    padding: 0 var(--sp-3);
+    text-align: center;
+  }
+
+  .type-switch a:focus-visible {
+    outline-offset: 0;
+  }
+}
+
+/* the add and edit forms: one card per part, the actions under the last one */
+.source-form {
+  display: grid;
+  gap: var(--sp-6);
+  max-width: 880px;
+}
+
+.form-card {
+  display: grid;
+  gap: var(--sp-4);
+  align-content: start;
+}
+
+.form-card > h2 {
+  margin: 0;
+}
+
+.form-card .field .input {
+  width: 100%;
+  max-width: 560px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* a fieldset of choices: tick boxes (resources) or the radio group of the TLS mode */
+.choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.choices legend {
+  padding: 0;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-14);
+  font-weight: 700;
+}
+
+.choices > .help {
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  min-height: 32px;
+}
+
+.check label {
+  font-size: var(--fs-14);
+}
+
+.check .help {
+  grid-column: 2;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.check input,
+.choice input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  transition: border-color var(--t-fast) var(--ease-out);
+}
+
+.choice > label {
+  font-weight: 700;
+  font-size: var(--fs-16);
+}
+
+.choice > .help,
+.choice__extra {
+  grid-column: 2;
+}
+
+.choice > .help {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.choice__extra {
+  margin-top: var(--sp-2);
+}
+
+.choice:has(input[type="radio"]:checked) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.choice--risk:has(input[type="radio"]:checked) {
+  border-color: var(--alert);
+  box-shadow: inset 0 0 0 1px var(--alert);
+}
+
+/* the field a TLS mode needs shows only under the chosen mode (the server checks it anyway) */
+.choice:has(input[type="radio"]:not(:checked)) .choice__extra {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice {
+    transition: none;
+  }
+}
+
+/* the sender key of a push source, shown once after it was made */
+.secret-once {
+  border-color: var(--ink);
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.secret-once h2 {
+  margin: 0;
+}
+
+.secret-once .input {
+  width: 100%;
+}
+
+.probe-result:empty {
+  /* hidden but present, so the polite live region exists before the first answer arrives
+     and a screen reader announces the answer */
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---- additions (change list and change detail) -------------------------------- */
+
+/* the severity cell of the change list is as narrow as its badge */
+.data-table td:first-child .sev {
+  white-space: nowrap;
+}
+
+/* a flush card with nothing to list says so with the card's own padding */
+.card-pad--top {
+  padding-top: var(--sp-6);
+}
+
+/* the Unmute button sits at the end of its row without stretching the column */
+.data-table .row-action {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.data-table .row-action form {
+  margin: 0;
+}
+
+/* the heading row inside a card: the title and a hint on one line, like a section head */
+.section-head--card {
+  margin-bottom: var(--sp-4);
+}
+
+/* the path of an item under its summary line, in the value face */
+.item__path {
+  display: block;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* a muted item steps back with a dashed left rule in the colour of its muted tag; the text
+   and the badges keep their full strength, because a 0.72 opacity faded them under the
+   4.5 to 1 text minimum */
+.item--muted {
+  border-left: 1px dashed var(--slate);
+  padding-left: var(--sp-3);
+}
+
+.item__muted {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+  border: 1px dashed var(--slate);
+  border-radius: var(--radius-s);
+  padding: 0 var(--sp-2);
+}
+
+/* the mute form of an item: the reason field and its button on one row */
+.item__mute > form {
+  margin-top: var(--sp-2);
+}
+
+.item__mute .field {
+  flex: 1 1 280px;
+}
+
+/* the data an external program attached, as text in a scrolling box */
+.payload {
+  font-size: var(--fs-14);
+  background: var(--surface-2);
+  border-radius: var(--radius-s);
+  padding: var(--sp-3);
+  overflow: auto;
+  max-height: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* the muted paths under the change list: a card that opens on its heading */
+.mutes > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+  list-style: none;
+}
+
+.mutes > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mutes > summary h2 {
+  font-size: var(--fs-20);
+  line-height: var(--lh-tight);
+  margin: 0;
+}
+
+.mutes > summary h2::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--sp-2);
+  border-right: 2px solid var(--text-2);
+  border-bottom: 2px solid var(--text-2);
+  transform: translateY(-3px) rotate(-45deg);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+.mutes[open] > summary h2::before {
+  transform: translateY(-5px) rotate(45deg);
+}
+
+.mutes > summary .hint {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.mutes[open] > summary {
+  margin-bottom: var(--sp-4);
+}
+
+.mutes .table-wrap {
+  margin: 0 calc(-1 * var(--sp-6)) calc(-1 * var(--sp-6));
+  border-top: 1px solid var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mutes > summary h2::before {
+    transition: none;
+  }
+}
+
+/* the last row of a table loses its rule on the row heading too, not only on its cells */
+.data-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+/* the change detail: the evidence takes the wide column, the decisions the narrow one */
+.grid-7-5 {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+@media (max-width: 1023px) {
+  .grid-7-5 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* with the side column in view, the forms are on screen: the jump links of the head would
+   only repeat them, so they show only when the page is one column */
+@media (min-width: 1024px) {
+  .summary-head .page-header__actions {
+    display: none;
+  }
+}
+
+/* the heading of a card section and its hint stacked, so the heading never wraps */
+.section-head--card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+/* ---- data views ------------------------------------------------------------ */
+
+/* The change list's filter bar: the search, the Filters disclosure and Apply share one row.
+   The form is a size container. Narrow, the Filters toggle opens the fields as a panel under
+   the row. Where the bar has room for every field (1080 px), the panel is always shown inside
+   the row and the toggle is hidden; the search takes the row above, and shares the row when
+   there is room for it too (1270 px). Without ::details-content the toggle stays, so the
+   fields are always one click away. */
+.filter-bar--changes {
+  container: filters / inline-size;
+  position: relative;
+  align-items: flex-end;
+}
+
+.filter-bar--changes .search {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.filter-bar--changes .search svg {
+  top: 10px;
+}
+
+.filter-more {
+  flex: none;
+}
+
+.filter-more__toggle {
+  list-style: none;
+  height: 36px;
+  font-weight: 700;
+}
+
+.filter-more__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.filter-more__chevron {
+  flex: none;
+  transform: rotate(90deg);
+  transition: transform var(--t-fast) var(--ease-out);
+}
+
+.filter-more[open] > .filter-more__toggle {
+  background: var(--surface-2);
+}
+
+.filter-more[open] .filter-more__chevron {
+  transform: rotate(-90deg);
+}
+
+.filter-more__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--fs-14);
+  line-height: 1;
+}
+
+.filter-more__body {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--sp-2));
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--elev-2);
+}
+
+.filter-more__body .field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+}
+
+.filter-more__body .field .input {
+  width: 100%;
+}
+
+.filter-more__body .date-range {
+  grid-column: 1 / -1;
+}
+
+/* a from and to pair under one legend; the legend says the days are UTC */
+.date-range {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.date-range legend {
+  padding: 0;
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-14);
+  font-weight: 700;
+}
+
+.date-range__help {
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.date-range__inputs {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 360px;
+}
+
+.date-range__inputs .input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.date-range__to {
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+/* On a phone the search takes a row of its own above Filters and Apply: beside them it was
+   clipped to "Search chang" at 390 px (acceptance, since fixed). */
+@container filters (max-width: 440px) {
+  .filter-bar--changes .search {
+    flex-basis: 100%;
+  }
+}
+
+@supports selector(::details-content) {
+  @container filters (min-width: 1080px) {
+    .filter-bar--changes .search {
+      flex-basis: 100%;
+    }
+
+    .filter-more {
+      flex: 0 1 auto;
+    }
+
+    .filter-more__toggle {
+      display: none;
+    }
+
+    .filter-more::details-content {
+      display: block;
+      content-visibility: visible;
+    }
+
+    .filter-more__body {
+      position: static;
+      display: flex;
+      align-items: flex-end;
+      gap: var(--sp-2);
+      padding: 0;
+      background: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .filter-more__body .field .input {
+      width: auto;
+      max-width: 168px;
+    }
+
+    .date-range__inputs .input {
+      flex: none;
+      width: 136px;
+    }
+  }
+
+  @container filters (min-width: 1270px) {
+    .filter-bar--changes .search {
+      flex-basis: 200px;
+    }
+  }
+}
+
+/* the filters in force under the bar, each chip the link that drops its filter. The label and
+   Clear all keep one line each; the list takes the room between them and wraps inside it, so
+   a long set of chips never pushes the label onto a row of its own */
+.chips {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2) var(--sp-3);
+  margin: calc(-1 * var(--sp-1)) 0 var(--sp-4);
+}
+
+.chips__label,
+.chips__clear {
+  flex: none;
+  font-size: var(--fs-14);
+  line-height: 32px;
+  color: var(--text-2);
+}
+
+.chips__list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-14);
+  text-decoration: none;
+}
+
+.chip:hover {
+  border-color: var(--ink);
+  background: var(--surface-2);
+  color: var(--text);
+  transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+}
+
+.chip__name {
+  color: var(--text-2);
+}
+
+.chip__value {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.chip svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  color: var(--text-2);
+}
+
+.chip:hover svg {
+  color: var(--text);
+}
+
+.chips__clear:hover {
+  color: var(--text);
+}
+
+/* on a phone the label and Clear all share the first line and the chips use the full width */
+@media (max-width: 479px) {
+  .chips {
+    flex-wrap: wrap;
+  }
+
+  .chips__clear {
+    margin-left: auto;
+  }
+
+  .chips__list {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+/* a name in a table reads as a link before it is hovered: a quiet slate underline that
+   takes the text colour on hover; the rule of the primary cell above drew none */
+.data-table tbody a:not(.btn) {
+  text-decoration-line: underline;
+  text-decoration-color: var(--slate);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.data-table tbody a:not(.btn):hover {
+  text-decoration-color: currentColor;
+}
+
+/* a page with its own search leaves the top bar without one: the action then
+   keeps to the right, where the search would have pushed it */
+.crumbs + .topbar__action {
+  margin-left: auto;
+}
+
+/* on a phone the change list drops its Status column and shows the status under the summary,
+   so the table fits the screen and no badge is cut off */
+.data-table .row-status-s {
+  display: none;
+}
+
+/* the change list's order on a phone: the Detected heading that sorts by time is gone with
+   its column, so the toolbar offers the three orders as links there */
+.sort-s {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--text-2);
+}
+
+.sort-s [aria-current] {
+  font-weight: 600;
+  color: var(--text);
+}
+
+@media (max-width: 479px) {
+  .data-table .row-status-s {
+    display: block;
+    margin-top: var(--sp-1);
+  }
+
+  .sort-s {
+    display: flex;
+    flex: 1 1 100%;
+  }
+}
+
+/* A page change cross-fades the page column (a cross-document view transition). The sidebar
+   and the top bar are the same parts on both pages, so each is its own group and stays where
+   it is; a browser without view transitions changes page as before, and under reduced motion
+   the change is not asked for. A browser reads this rule when it meets <body>, so base.html
+   links htmx without defer and the parser waits there until the stylesheets are in. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+.app--signed-in > .sidebar {
+  view-transition-name: ds-sidebar;
+}
+
+.app--signed-in > .topbar {
+  view-transition-name: ds-topbar;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--t-page);
+  animation-timing-function: var(--ease-enter);
+}
+
+::view-transition-old(root) {
+  animation-duration: var(--t-fast);
+}
+
+/* The 3D views (scenes.js), first the drift field of the dashboard. Without script a block stays hidden;
+   with script its room is kept before the module runs, so nothing below it moves when the
+   scene appears. A browser without WebGL 2 gets is-unavailable and the block goes. */
+@media (scripting: enabled) {
+  .scene[hidden]:not(.is-unavailable) {
+    display: block;
+  }
+}
+
+.scene.is-unavailable,
+.scene [hidden] {
+  display: none;
+}
+
+.scene {
+  margin-bottom: var(--sp-4);
+}
+
+.scene__bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.scene__title {
+  font-size: var(--fs-16);
+  font-weight: 700;
+  margin: 0 0 var(--sp-1);
+}
+
+.scene__lead {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+.scene__toggle {
+  flex: none;
+}
+
+.scene__stage {
+  position: relative;
+  height: clamp(260px, 38vw, 420px);
+  margin-top: var(--sp-4);
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+.scene.is-closed .scene__stage {
+  display: none;
+}
+
+.scene__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+.scene__canvas.is-pointing {
+  cursor: pointer;
+}
+
+.scene__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.scene__detail {
+  min-height: 1.5em;
+  margin: var(--sp-3) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-14);
+}
+
+@media (max-width: 767px) {
+  .scene__bar {
+    flex-direction: column;
+  }
+}
+
+/* Inside the replay card the 3D view is a part of the card, not a card of its own. */
+.scene--inset {
+  margin: var(--sp-4) 0;
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+
+.scene--inset .scene__stage {
+  height: clamp(240px, 32vw, 340px);
+}
+
+.table-empty {
+  padding: var(--sp-4);
+}
