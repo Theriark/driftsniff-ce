@@ -214,6 +214,22 @@ def test_release_accepts_a_stage_head_only_documentation_ahead_of_the_image() ->
     assert 'scripts/release_version.py release "${STAGE_SHA}"' in scripts
 
 
+def test_release_needs_an_old_candidate_without_image_commit_to_sit_on_the_image_commit() -> None:
+    """A candidate tag without imageCommit predates documentation-only candidates and sits on its
+    image commit, so the release refuses it unless Stage runs the stage branch head itself; the
+    release body names the image commit (scripts/release_notes.py adds a line when it differs)."""
+    steps = {step["name"]: step for step in steps_of("release.yml")}
+    compute = steps["Compute the stable version from the candidate at the commit"]["run"]
+    assert 'if [[ -z "${recorded}" ]]; then' in compute
+    assert '[[ "${IMAGE_COMMIT}" == "${STAGE_SHA}" ]] || fail "${rc} records no image commit' in (
+        compute
+    )
+    assert '[[ -z "${recorded}" || "${recorded}" == "${IMAGE_COMMIT}" ]]' not in compute
+    assert '[[ "${recorded}" == "${IMAGE_COMMIT}" ]] || fail' in compute
+    check = steps["Check what already exists"]["run"]
+    assert '--image-commit "${IMAGE_COMMIT}"' in check
+
+
 def test_the_stage_branch_position_never_stops_a_promotion() -> None:
     """A maintainer moves stage after the run, so where stage is now (behind, ahead or
     diverged) is reported and never checked."""

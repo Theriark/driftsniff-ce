@@ -42,13 +42,15 @@ The image is never rebuilt after CI has tested it.
 1. On a push to `development` that changes more than documentation, CI builds the image once,
    tests it as above and publishes that same image as
    `ghcr.io/theriark/driftsniff-ce:sha-<first 12 characters of the commit>`.
-2. A maintainer runs the release-candidate workflow (`promote-stage.yml`); it normally takes the
-   newest published commit, requires its successful CI run, runs the tests at that commit and tags
-   it `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for that commit.
-   A push that changes only documentation publishes no image, so when everything on `development`
-   after the published commit is documentation (the same rule, `scripts/classify_changes.py`),
-   the candidate tag goes on the head of `development` instead, still with the image of the
-   published commit. The tag records both commits (`sourceCommit`, `imageCommit`).
+2. A maintainer runs the release-candidate workflow (`promote-stage.yml`). It takes the commit
+   Development runs, or the head of `development` when everything after that commit changes only
+   documentation (the same rule, `scripts/classify_changes.py`; a push that changes only
+   documentation publishes no image). It requires the successful CI push run of the image commit
+   (the commit Development runs) and, when the candidate commit is another one, a successful CI
+   push run of the candidate commit too. It runs the tests at the candidate commit and tags it
+   `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for the image commit,
+   and the tag records both commits (`sourceCommit`, `imageCommit`). Stage `/healthz` then reports
+   the image commit, which is an ancestor of the candidate commit when only documentation changed.
 3. A maintainer releases a candidate. The `Release` workflow (`release.yml`) checks that Stage
    `/healthz` reports the commit the image was built from, that the `stage` branch head is that
    commit or changes only documentation after it, and that the image is the one published for
@@ -57,8 +59,9 @@ The image is never rebuilt after CI has tested it.
    - the annotated tag `v<version>` on the commit; its message records the commit, the image
      digest, the candidate and the workflow run;
    - a GitHub Release whose body is the customer release notes `docs/release-notes/v<version>.md`
-     at that commit, followed by the source commit and the image digest. The run fails when the
-     notes are missing or when `CHANGELOG.md` or the notes do not date the release yet.
+     at that commit, followed by the source commit, the image commit when it is another one, and
+     the image digest. The run fails when the notes are missing or when `CHANGELOG.md` or the
+     notes do not date the release yet.
 
 `promote-production.yml` is switched off and is not part of the release path.
 
