@@ -16,6 +16,7 @@ from classify_changes import (
     blocking_paths,
     changed_paths,
     classify,
+    classify_range,
     deployed_commit,
     is_documentation_only,
     is_documentation_path,
@@ -461,3 +462,127 @@ def test_main_falls_back_to_the_full_deployment_when_the_classifier_crashes(
     assert main(["--head", SHA_A, "--health-url", HEALTH_URL]) == 0
     assert output.read_text().splitlines() == ["docs_only=false", "base="]
     assert "not documentation-only" in capsys.readouterr().out
+
+
+# The range check the Stage promotion and the release use: an image built from the base commit
+# may stand for the head commit only when the head descends from it and only documentation differs.
+
+
+def test_a_documentation_only_range_passes(repo: Path) -> None:
+    base = base_commit(repo)
+    commit_files(repo, {"docs/user-guide.md": "new"})
+    head = commit_files(repo, {"README.md": "changed", "docs/images/a.png": "png"})
+    docs_only, reason = classify_range(base, head)
+    assert docs_only
+    assert "all 3 changed paths are documentation" in reason
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"src/driftsniff/app.py": "changed"},
+        {"src/driftsniff/web/static/app.css": "body {}"},
+        {".github/workflows/promote-stage.yml": "name: Promote"},
+        {".github/scripts/dokploy_release.py": "pass"},
+        {"scripts/classify_changes.py": "pass"},
+        {"Dockerfile": "FROM scratch"},
+        {"requirements.txt": "changed"},
+        {"requirements.in": "changed"},
+        {"pyproject.toml": "changed"},
+        {"LICENSE": "changed"},
+        {"docs/user-guide.md": "new", "requirements-dev.txt": "changed"},
+    ],
+)
+def test_a_range_with_any_code_workflow_build_or_dependency_change_is_refused(
+    repo: Path, files: dict[str, str | None]
+) -> None:
+    base = base_commit(repo)
+    commit_files(repo, {"docs/user-guide.md": "new"})
+    head = commit_files(repo, files)
+    docs_only, reason = classify_range(base, head)
+    assert not docs_only
+    assert "are not documentation" in reason
+
+
+def test_a_code_change_inside_the_range_is_refused_even_when_the_head_is_documentation(
+    repo: Path,
+) -> None:
+    base = base_commit(repo)
+    commit_files(repo, {"src/driftsniff/app.py": "changed"})
+    head = commit_files(repo, {"docs/user-guide.md": "new"})
+    docs_only, reason = classify_range(base, head)
+    assert not docs_only
+    assert "src/driftsniff/app.py" in reason
+
+
+def test_a_head_that_does_not_descend_from_the_base_is_refused(repo: Path) -> None:
+    base_commit(repo)
+    git(repo, "checkout", "--quiet", "-b", "other")
+    other = commit_files(repo, {"docs/other.md": "other"})
+    git(repo, "checkout", "--quiet", "development")
+    head = commit_files(repo, {"docs/user-guide.md": "new"})
+    docs_only, reason = classify_range(other, head)
+    assert not docs_only
+    assert "not an ancestor" in reason
+
+
+def test_a_head_older_than_the_base_is_refused(repo: Path) -> None:
+    older = base_commit(repo)
+    newer = commit_files(repo, {"docs/user-guide.md": "new"})
+    docs_only, reason = classify_range(newer, older)
+    assert not docs_only
+    assert "not an ancestor" in reason
+
+
+def test_a_range_with_no_difference_is_refused(repo: Path) -> None:
+    base = base_commit(repo)
+    head = commit_files(repo, {})
+    assert classify_range(base, base) == (
+        False,
+        "no changed paths between the deployed commit and the pushed commit",
+    )
+    assert not classify_range(base, head)[0]
+
+
+@pytest.mark.parametrize("base", ["", "abc", "A" * 40, "HEAD", "--help", "a" * 40])
+def test_a_base_that_is_not_a_known_full_sha_is_refused(repo: Path, base: str) -> None:
+    base_commit(repo)
+    head = commit_files(repo, {"docs/user-guide.md": "new"})
+    assert not classify_range(base, head)[0]
+
+
+def test_main_with_a_base_exits_zero_only_for_a_documentation_only_range(
+    repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path_factory: pytest.TempPathFactory,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    output = tmp_path_factory.mktemp("out") / "github-output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    base = base_commit(repo)
+    docs = commit_files(repo, {"docs/user-guide.md": "new"})
+    code = commit_files(repo, {"src/driftsniff/app.py": "changed"})
+    assert main(["--base", base, "--head", docs]) == 0
+    assert "is documentation-only" in capsys.readouterr().out
+    assert main(["--base", base, "--head", code]) == 1
+    assert "is not documentation-only" in capsys.readouterr().out
+    assert main(["--base", code, "--head", docs]) == 1
+    assert not output.exists()
+
+
+def test_main_with_a_base_refuses_when_the_check_crashes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def crash(*_: Any) -> Any:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(classify_changes, "classify_range", crash)
+    assert main(["--base", SHA_A, "--head", SHA_A]) == 1
+    assert "classifier error RuntimeError" in capsys.readouterr().out
+
+
+def test_main_needs_exactly_one_of_the_health_url_and_the_base() -> None:
+    with pytest.raises(SystemExit):
+        main(["--head", SHA_A])
+    with pytest.raises(SystemExit):
+        main(["--head", SHA_A, "--base", SHA_A, "--health-url", HEALTH_URL])

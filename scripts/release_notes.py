@@ -1,15 +1,17 @@
 """Release notes for release.yml: the body of the GitHub Release.
 
 The body is the customer release notes docs/release-notes/<VERSION_TAG>.md as they are at COMMIT,
-followed by the source commit and the immutable image. Relative links in the notes are made
-absolute (to the file at COMMIT), since a release body has no folder to resolve them against.
+followed by the source commit, the commit the image was built from when it is another one (an
+ancestor that differs only by documentation) and the immutable image. Relative links in the notes
+are made absolute (to the file at COMMIT), since a release body has no folder to resolve them
+against.
 Nothing else goes in: no pull request titles and no internal wording. A body that would still
 contain a pull request reference, a tracker key or internal process wording is refused, and so is
 a release that is not dated yet: CHANGELOG.md at COMMIT must have "## [<version>] - YYYY-MM-DD"
 and the notes must not still say the release date is set on publication.
 Writes Markdown to stdout and changes nothing.
 
-Usage: release_notes.py VERSION_TAG COMMIT IMAGE_REF REPOSITORY
+Usage: release_notes.py VERSION_TAG COMMIT IMAGE_REF REPOSITORY [--image-commit IMAGE_COMMIT]
 """
 
 import posixpath
@@ -95,8 +97,16 @@ def absolute_links(notes: str, repository: str, commit: str) -> str:
     return RELATIVE_LINK.sub(resolve, notes)
 
 
-def render(version_tag: str, notes: str, commit: str, image_ref: str, repository: str) -> str:
-    """The release body: the notes, then the source commit and the immutable image."""
+def render(
+    version_tag: str,
+    notes: str,
+    commit: str,
+    image_ref: str,
+    repository: str,
+    image_commit: str | None = None,
+) -> str:
+    """The release body: the notes, then the source commit, the commit the image was built from
+    when it is another one (what /healthz and Settings > About show) and the immutable image."""
     image = IMAGE_REF.fullmatch(image_ref)
     if image is None:
         raise ValueError(f"{image_ref} is not an immutable image digest")
@@ -104,6 +114,10 @@ def render(version_tag: str, notes: str, commit: str, image_ref: str, repository
         absolute_links(notes.strip(), repository, commit),
         "",
         f"- Source commit: {commit}",
+    ]
+    if image_commit is not None and image_commit != commit:
+        rows.append(f"- Image built from: {image_commit}")
+    rows += [
         f"- Immutable image: {image_ref} (also {image['image']}:{version_tag.removeprefix('v')})",
     ]
     body = "\n".join(rows) + "\n"
@@ -123,14 +137,22 @@ def _show(commit: str, path: str) -> str:
     return shown.stdout if shown.returncode == 0 else ""
 
 
+USAGE = "usage: release_notes.py VERSION_TAG COMMIT IMAGE_REF REPOSITORY [--image-commit SHA]"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    image_commit = None
+    if len(args) == 6 and args[4] == "--image-commit":
+        image_commit = args.pop(5)
+        args.pop(4)
     if (
         len(args) != 4
         or not re.fullmatch(r"[0-9a-f]{40}", args[1])
         or not REPOSITORY.fullmatch(args[3])
+        or (image_commit is not None and not re.fullmatch(r"[0-9a-f]{40}", image_commit))
     ):
-        print("usage: release_notes.py VERSION_TAG COMMIT IMAGE_REF REPOSITORY", file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 2
     version_tag, commit, image_ref, repository = args
     try:
@@ -147,7 +169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("; ".join(problems), file=sys.stderr)
         return 1
     try:
-        body = render(version_tag, notes, commit, image_ref, repository)
+        body = render(version_tag, notes, commit, image_ref, repository, image_commit)
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1
