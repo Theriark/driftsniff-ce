@@ -1,6 +1,6 @@
 # Installation
 
-For driftsniff CE 27.0.0. driftsniff CE runs as one container with two volumes: `data`
+For driftsniff CE 27.1.0. driftsniff CE runs as one container with two volumes: `data`
 (the database) and `keys` (the master key). It needs no separate database server.
 
 ## What you need
@@ -28,7 +28,7 @@ front of it.
 To run the published image instead of building one, set `DRIFTSNIFF_IMAGE` to the release:
 
 ```
-DRIFTSNIFF_IMAGE=ghcr.io/theriark/driftsniff-ce:27.0.0 docker compose up -d
+DRIFTSNIFF_IMAGE=ghcr.io/theriark/driftsniff-ce:27.1.0 docker compose up -d
 ```
 
 To pin the exact image, use its digest instead of the tag

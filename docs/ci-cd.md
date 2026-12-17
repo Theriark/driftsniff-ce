@@ -86,14 +86,14 @@ tag and the release instead:
 1. Read the digest of the release tag:
 
    ```
-   docker buildx imagetools inspect ghcr.io/theriark/driftsniff-ce:27.0.0 --format '{{.Manifest.Digest}}'
+   docker buildx imagetools inspect ghcr.io/theriark/driftsniff-ce:27.1.0 --format '{{.Manifest.Digest}}'
    ```
 
 2. Compare it with the `imageDigest` and `sourceCommit` recorded in the annotated tag:
 
    ```
-   git fetch origin tag v27.0.0
-   git for-each-ref --format='%(contents)' refs/tags/v27.0.0
+   git fetch origin tag v27.1.0
+   git for-each-ref --format='%(contents)' refs/tags/v27.1.0
    ```
 
    The GitHub Release notes list the same commit and image.
