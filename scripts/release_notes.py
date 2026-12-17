@@ -1,93 +1,139 @@
-"""Release notes for release.yml: the pull requests merged since the previous stable release.
+"""Release notes for release.yml: the body of the GitHub Release.
 
-Reads the first-parent history of COMMIT back to the newest stable tag below VERSION (the whole
-history for the first release) and lists every commit that came from a pull request: a squash
-merge "Title (#123)" or a merge commit "Merge pull request #123 from ..." (its title is the first
-line of the body). Writes Markdown to stdout and changes nothing.
+The body is the customer release notes docs/release-notes/<VERSION_TAG>.md as they are at COMMIT,
+followed by the source commit and the immutable image. Relative links in the notes are made
+absolute (to the file at COMMIT), since a release body has no folder to resolve them against.
+Nothing else goes in: no pull request titles and no internal wording. A body that would still
+contain a pull request reference, a tracker key or internal process wording is refused, and so is
+a release that is not dated yet: CHANGELOG.md at COMMIT must have "## [<version>] - YYYY-MM-DD"
+and the notes must not still say the release date is set on publication.
+Writes Markdown to stdout and changes nothing.
 
-Usage: release_notes.py VERSION_TAG COMMIT
+Usage: release_notes.py VERSION_TAG COMMIT IMAGE_REF REPOSITORY
 """
 
+import posixpath
 import re
 import subprocess
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 
 from release_version import parse
 
-SQUASH = re.compile(r"^(?P<title>.+?)\s*\(#(?P<number>[1-9][0-9]*)\)$")
-MERGE = re.compile(r"^Merge pull request #(?P<number>[1-9][0-9]*) from \S+")
+NOTES_DIR = "docs/release-notes"
+CHANGELOG = "CHANGELOG.md"
+UNDATED_NOTES = re.compile(r"release\s+date\s+is\s+set", re.IGNORECASE)
+IMAGE_REF = re.compile(r"(?P<image>[a-z0-9./-]+)@sha256:[0-9a-f]{64}")
+REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+RELATIVE_LINK = re.compile(r"\]\((?!https?://|mailto:|#)(?P<target>[^)\s]+)\)")
+# What must never reach a public release body: pull request references, tracker keys and task
+# codes, and internal environment and process wording.
+FORBIDDEN = {
+    "pull request reference": re.compile(r"\(#[0-9]+\)|^#+ Pull requests merged", re.MULTILINE),
+    "tracker key": re.compile(r"\b[A-Z]{2,}-[0-9]+\b"),
+    "task code": re.compile(r"\bP[0-9]+-T[0-9]+\b"),
+    "internal wording": re.compile(r"\bstage\b|dokploy|gate script", re.IGNORECASE),
+}
 
 
-def previous_stable(tags: Iterable[str], version_tag: str) -> str | None:
-    """Newest stable tag strictly below version_tag, or None for the first release."""
-    target = parse(version_tag)
-    if target is None or target[1] is not None:
+def notes_path(version_tag: str) -> str:
+    """docs/release-notes/<version_tag>.md for a stable version tag."""
+    found = parse(version_tag)
+    if found is None or found[1] is not None:
         raise ValueError(f"{version_tag} is not a stable version tag")
-    older = []
-    for tag in tags:
-        found = parse(tag)
-        if found is not None and found[1] is None and found[0] < target[0]:
-            older.append((found[0], tag.strip()))
-    return max(older)[1] if older else None
+    return f"{NOTES_DIR}/{version_tag}.md"
 
 
-def pull_requests(commits: Iterable[tuple[str, str]]) -> list[tuple[int, str]]:
-    """(number, title) of each (subject, body) that came from a pull request, newest first."""
-    found: list[tuple[int, str]] = []
-    seen: set[int] = set()
-    for subject, body in commits:
-        title = ""
-        squash = SQUASH.fullmatch(subject.strip())
-        merge = MERGE.match(subject.strip())
-        if squash:
-            number, title = int(squash["number"]), squash["title"]
-        elif merge:
-            number = int(merge["number"])
-            title = next((row.strip() for row in body.splitlines() if row.strip()), subject)
-        else:
-            continue
-        if number not in seen:
-            seen.add(number)
-            found.append((number, title))
-    return found
+def undated(version_tag: str, changelog: str, notes: str) -> list[str]:
+    """Why the release is not dated yet in CHANGELOG.md or its notes; empty when it is."""
+    version = re.escape(version_tag.removeprefix("v"))
+    problems = []
+    heading = re.search(rf"^## \[{version}\] - (?P<date>.+)$", changelog, re.MULTILINE)
+    if heading is None:
+        problems.append(f"{CHANGELOG} has no entry for {version_tag}")
+    elif not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", heading["date"].strip()):
+        problems.append(f"{CHANGELOG} still dates {version_tag} as {heading['date'].strip()!r}")
+    if UNDATED_NOTES.search(notes):
+        problems.append(f"{notes_path(version_tag)} still says the release date is set later")
+    return problems
 
 
-def render(version_tag: str, previous: str | None, items: Sequence[tuple[int, str]]) -> str:
-    since = f"since {previous}" if previous else "in the first release"
-    rows = [f"## Pull requests merged {since}", ""]
-    rows += [f"- {title} (#{number})" for number, title in items] or ["- none"]
-    return "\n".join(rows) + "\n"
+def forbidden(text: str) -> list[str]:
+    """Each kind of forbidden content in text, with what matched."""
+    return [
+        f"{kind}: {match.group(0)!r}"
+        for kind, pattern in FORBIDDEN.items()
+        if (match := pattern.search(text))
+    ]
 
 
-def _git(*args: str) -> str:
-    return subprocess.run(  # noqa: S603
-        ["git", *args],  # noqa: S607
-        check=True,
+def absolute_links(notes: str, repository: str, commit: str) -> str:
+    """Relative links in the notes, made absolute to the files at commit."""
+
+    def resolve(match: re.Match[str]) -> str:
+        path = posixpath.normpath(posixpath.join(NOTES_DIR, match["target"]))
+        return f"](https://github.com/{repository}/blob/{commit}/{path})"
+
+    return RELATIVE_LINK.sub(resolve, notes)
+
+
+def render(version_tag: str, notes: str, commit: str, image_ref: str, repository: str) -> str:
+    """The release body: the notes, then the source commit and the immutable image."""
+    image = IMAGE_REF.fullmatch(image_ref)
+    if image is None:
+        raise ValueError(f"{image_ref} is not an immutable image digest")
+    rows = [
+        absolute_links(notes.strip(), repository, commit),
+        "",
+        f"- Source commit: {commit}",
+        f"- Immutable image: {image_ref} (also {image['image']}:{version_tag.removeprefix('v')})",
+    ]
+    body = "\n".join(rows) + "\n"
+    found = forbidden(body)
+    if found:
+        raise ValueError("the release body contains " + "; ".join(found))
+    return body
+
+
+def _show(commit: str, path: str) -> str:
+    """The file at commit, or "" when it is not there."""
+    shown = subprocess.run(  # noqa: S603
+        ["git", "show", f"{commit}:{path}"],  # noqa: S607
         capture_output=True,
         text=True,
-    ).stdout
+    )
+    return shown.stdout if shown.returncode == 0 else ""
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) != 2 or not re.fullmatch(r"[0-9a-f]{40}", args[1]):
-        print("usage: release_notes.py VERSION_TAG COMMIT", file=sys.stderr)
+    if (
+        len(args) != 4
+        or not re.fullmatch(r"[0-9a-f]{40}", args[1])
+        or not REPOSITORY.fullmatch(args[3])
+    ):
+        print("usage: release_notes.py VERSION_TAG COMMIT IMAGE_REF REPOSITORY", file=sys.stderr)
         return 2
-    version_tag, commit = args
+    version_tag, commit, image_ref, repository = args
     try:
-        previous = previous_stable(_git("tag", "--list", "v27.*").split(), version_tag)
+        path = notes_path(version_tag)
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 2
-    span = f"{previous}..{commit}" if previous else commit
-    log = _git("log", "--first-parent", "--format=%s%x1f%b%x1e", span)
-    commits = []
-    for record in log.split("\x1e"):
-        if record.strip():
-            subject, _, body = record.strip("\n").partition("\x1f")
-            commits.append((subject, body))
-    print(render(version_tag, previous, pull_requests(commits)), end="")
+    notes, changelog = (_show(commit, path), _show(commit, CHANGELOG))
+    if not notes.strip():
+        print(f"{path} is missing or empty at {commit}", file=sys.stderr)
+        return 1
+    problems = undated(version_tag, changelog, notes)
+    if problems:
+        print("; ".join(problems), file=sys.stderr)
+        return 1
+    try:
+        body = render(version_tag, notes, commit, image_ref, repository)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(body, end="")
     return 0
 
 

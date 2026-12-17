@@ -208,6 +208,30 @@ def test_release_reconciles_before_writing() -> None:
         assert f"env.{state} == 'create'" in read_text("release.yml"), state
 
 
+def test_the_release_body_is_the_customer_notes_built_before_any_write() -> None:
+    """The body comes from docs/release-notes/<version>.md at the commit, never from pull
+    request titles, and is built in the check step that a dry run also runs, so missing notes or
+    an undated CHANGELOG.md entry fail a dry run too."""
+    steps = {step["name"]: step for step in steps_of("release.yml")}
+    check = steps["Check what already exists"]
+    assert "if" not in check
+    build = (
+        'if ! python3 scripts/release_notes.py "${STABLE_TAG}" "${STAGE_SHA}" "${IMAGE_REF}" '
+        '"${GITHUB_REPOSITORY}"'
+    )
+    assert build in check["run"]
+    assert (
+        'fail "no release body from docs/release-notes/${STABLE_TAG}.md and CHANGELOG.md'
+        in (check["run"])
+    )
+    create = steps["Create the GitHub Release"]["run"]
+    assert '--notes-file "${RUNNER_TEMP}/release-notes.md"' in create
+    assert "echo" not in create
+    text = read_text("release.yml")
+    for gone in ("pull requests in the notes", "Released from candidate", "(#"):
+        assert gone not in text, gone
+
+
 def test_release_neither_reads_nor_checks_main() -> None:
     """main is merged by a maintainer before the run; whether it is merged or protected is
     not this workflow's business, so nothing about main may stop a release."""

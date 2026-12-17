@@ -1,13 +1,11 @@
-"""Tests for scripts/release_version.py and scripts/release_notes.py (one-button release path)."""
+"""Tests for scripts/release_version.py (one-button release path)."""
 
 import subprocess
 from pathlib import Path
 
 import pytest
 
-import release_notes
 import release_version
-from release_notes import previous_stable, pull_requests, render
 from release_version import candidate, line, release
 
 # The release candidates of the first release, before 27.0.0 is tagged.
@@ -84,29 +82,6 @@ def test_release_refuses_a_commit_without_a_candidate_of_the_line() -> None:
         release(RELEASED, ["v27.0.0", "v27.1.0-rc.1"])
 
 
-def test_previous_stable_is_the_newest_release_below() -> None:
-    tags = ["v27.0.0", "v27.1.0", "v27.1.0-rc.2", "v27.2.0"]
-    assert previous_stable(tags, "v27.2.0") == "v27.1.0"
-    assert previous_stable(tags, "v27.0.0") is None
-    with pytest.raises(ValueError):
-        previous_stable(tags, "v27.2.0-rc.1")
-
-
-def test_pull_requests_come_from_squash_and_merge_commits() -> None:
-    commits = [
-        ("Tag promoted images as exact copies (#183)", ""),
-        ("Merge pull request #133 from Theriark/feat/x", "\nAdd the first-run check\n"),
-        ("ci: register ci.yml on the default branch", ""),
-        ("Again (#183)", ""),
-    ]
-    items = pull_requests(commits)
-    assert items == [(183, "Tag promoted images as exact copies"), (133, "Add the first-run check")]
-    notes = render("v27.0.0", None, items)
-    assert notes.startswith("## Pull requests merged in the first release\n")
-    assert "- Add the first-run check (#133)" in notes
-    assert render("v27.1.0", "v27.0.0", []).endswith("since v27.0.0\n\n- none\n")
-
-
 def git(cwd: Path, *args: str) -> str:
     return subprocess.run(
         ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
@@ -146,13 +121,3 @@ def test_command_line_on_a_real_repository(
     assert "no release candidate" in capsys.readouterr().err
     assert release_version.main(["release", "HEAD"]) == 2
     assert release_version.main(["other", head]) == 2
-
-    assert release_notes.main(["v27.0.0", second]) == 0
-    out = capsys.readouterr().out
-    assert "- Second (#2)" in out and "- First (#1)" in out and "Third" not in out
-    git(repository, "tag", "-a", "v27.0.0", second, "-m", "{}")
-    assert release_notes.main(["v27.1.0", head]) == 0
-    out = capsys.readouterr().out
-    assert out.startswith("## Pull requests merged since v27.0.0")
-    assert "- Third (#3)" in out and "Second" not in out
-    assert release_notes.main(["v27.1.0-rc.1", head]) == 2
