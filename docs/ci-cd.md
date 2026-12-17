@@ -42,17 +42,26 @@ The image is never rebuilt after CI has tested it.
 1. On a push to `development` that changes more than documentation, CI builds the image once,
    tests it as above and publishes that same image as
    `ghcr.io/theriark/driftsniff-ce:sha-<first 12 characters of the commit>`.
-2. A maintainer runs the release-candidate workflow (`promote-stage.yml`); it normally takes the
-   newest published commit, requires its successful CI run, runs the tests at that commit and tags
-   it `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for that commit.
-3. A maintainer releases a candidate. The `Release` workflow (`release.yml`) checks that the image
-   is the one published for the commit, then creates, in this order:
+2. A maintainer runs the release-candidate workflow (`promote-stage.yml`). It takes the commit
+   Development runs, or the head of `development` when everything after that commit changes only
+   documentation (the same rule, `scripts/classify_changes.py`; a push that changes only
+   documentation publishes no image). It requires the successful CI push run of the image commit
+   (the commit Development runs) and, when the candidate commit is another one, a successful CI
+   push run of the candidate commit too. It runs the tests at the candidate commit and tags it
+   `v27.<minor>.<patch>-rc.<n>`. The candidate keeps the image CI published for the image commit,
+   and the tag records both commits (`sourceCommit`, `imageCommit`). Stage `/healthz` then reports
+   the image commit, which is an ancestor of the candidate commit when only documentation changed.
+3. A maintainer releases a candidate. The `Release` workflow (`release.yml`) checks that Stage
+   `/healthz` reports the commit the image was built from, that the `stage` branch head is that
+   commit or changes only documentation after it, and that the image is the one published for
+   that commit, then creates, in this order:
    - the registry tag `ghcr.io/theriark/driftsniff-ce:<version>` on the same digest;
    - the annotated tag `v<version>` on the commit; its message records the commit, the image
      digest, the candidate and the workflow run;
    - a GitHub Release whose body is the customer release notes `docs/release-notes/v<version>.md`
-     at that commit, followed by the source commit and the image digest. The run fails when the
-     notes are missing or when `CHANGELOG.md` or the notes do not date the release yet.
+     at that commit, followed by the source commit, the image commit when it is another one, and
+     the image digest. The run fails when the notes are missing or when `CHANGELOG.md` or the
+     notes do not date the release yet.
 
 `promote-production.yml` is switched off and is not part of the release path.
 
@@ -89,7 +98,9 @@ tag and the release instead:
    docker buildx imagetools inspect ghcr.io/theriark/driftsniff-ce:27.0.0 --format '{{.Manifest.Digest}}'
    ```
 
-2. Compare it with the `imageDigest` and `sourceCommit` recorded in the annotated tag:
+2. Compare it with the `imageDigest`, `sourceCommit` and `imageCommit` recorded in the annotated
+   tag (`imageCommit` differs from `sourceCommit` only when the release adds documentation to the
+   commit the image was built from):
 
    ```
    git fetch origin tag v27.0.0
@@ -98,7 +109,7 @@ tag and the release instead:
 
    The GitHub Release notes list the same commit and image.
 3. Run the image by that digest (`ghcr.io/theriark/driftsniff-ce@sha256:<digest>`) and check that
-   `GET /healthz` reports the same `commit`.
+   `GET /healthz` reports the `imageCommit` (the `sourceCommit` for a tag without one).
 
 The CycloneDX SBOM of an image is the `driftsniff-sbom` artifact of the CI run that built it,
 kept for 30 days. To roll back, run the previous approved digest; the data is not rolled back

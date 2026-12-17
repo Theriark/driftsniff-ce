@@ -94,6 +94,22 @@ def test_the_v27_0_0_body_is_the_notes_then_the_commit_and_the_image() -> None:
     assert f"](https://github.com/{REPOSITORY}/blob/{COMMIT}/docs/install.md)" in body
 
 
+def test_the_body_names_the_image_commit_only_when_it_differs_from_the_source_commit() -> None:
+    """/healthz and Settings > About show the commit the image was built from; when the released
+    commit only adds documentation to it, the body names that commit right after the source one."""
+    notes = "# driftsniff CE 27.0.0\n\nThe first release.\n"
+    image_commit = "8ec18880" + "0" * 32
+    body = render("v27.0.0", notes, COMMIT, IMAGE_REF, REPOSITORY, image_commit)
+    assert body.endswith(
+        f"\n\n- Source commit: {COMMIT}\n"
+        f"- Image built from: {image_commit}\n"
+        f"- Immutable image: {IMAGE_REF} (also ghcr.io/theriark/driftsniff-ce:27.0.0)\n"
+    )
+    same = render("v27.0.0", notes, COMMIT, IMAGE_REF, REPOSITORY, COMMIT)
+    assert same == render("v27.0.0", notes, COMMIT, IMAGE_REF, REPOSITORY)
+    assert "Image built from" not in same
+
+
 @pytest.mark.parametrize(
     "leak",
     [
@@ -262,3 +278,14 @@ def test_command_line_reads_the_notes_at_the_commit(
     assert release_notes.main(["v27.1.0-rc.1", head, *args]) == 2
     assert release_notes.main(["v27.0.0", "HEAD", *args]) == 2
     assert release_notes.main(["v27.0.0", head, IMAGE_REF]) == 2
+
+    # The image commit: a line of its own when it is another commit, none when it is the same.
+    image_commit = without
+    assert release_notes.main(["v27.0.0", head, *args, "--image-commit", image_commit]) == 0
+    assert f"- Source commit: {head}\n- Image built from: {image_commit}\n" in (
+        capsys.readouterr().out
+    )
+    assert release_notes.main(["v27.0.0", head, *args, "--image-commit", head]) == 0
+    assert "Image built from" not in capsys.readouterr().out
+    assert release_notes.main(["v27.0.0", head, *args, "--image-commit", "HEAD"]) == 2
+    assert release_notes.main(["v27.0.0", head, *args, "--image-commit"]) == 2

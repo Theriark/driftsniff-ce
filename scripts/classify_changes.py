@@ -15,6 +15,11 @@ difference) classifies the push as NOT documentation-only and the normal publish
 
 Writes docs_only=true|false and base=<sha> to GITHUB_OUTPUT when it is set. Always exits 0 so
 the deployment decision is never made by a crashed step.
+
+With --base instead of --health-url it checks a given range by the same rule, for the Stage
+promotion and the release: an image built from the base commit may stand for the head commit only
+when the head descends from the base and every path that differs is documentation. That mode exits
+0 only for a documentation-only range and 1 for anything else, an error included.
 """
 
 from __future__ import annotations
@@ -120,6 +125,30 @@ def changed_paths(base: str, head: str) -> list[str] | None:
     return [raw.decode("utf-8", errors="replace") for raw in result.stdout.split(b"\0") if raw]
 
 
+def classify_range(base: str, head: str) -> tuple[bool, str]:
+    """Return (docs_only, reason): head descends from base and only documentation differs."""
+    if not COMMIT_RE.fullmatch(head):
+        return False, "pushed commit is not a full lowercase SHA"
+    if not COMMIT_RE.fullmatch(base):
+        return False, "base commit is not a full lowercase SHA"
+    if git("cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
+        return False, f"deployed commit {base} is not in the fetched history"
+    if git("merge-base", "--is-ancestor", base, head).returncode != 0:
+        return False, f"deployed commit {base} is not an ancestor of {head}"
+    paths = changed_paths(base, head)
+    if paths is None:
+        return False, "git could not list the changed paths"
+    if not paths:
+        return False, "no changed paths between the deployed commit and the pushed commit"
+    blocking = blocking_paths(paths)
+    if blocking:
+        shown = ", ".join(ascii(path) for path in sorted(blocking)[:10])
+        more = f" and {len(blocking) - 10} more" if len(blocking) > 10 else ""
+        count = f"{len(blocking)} of {len(paths)} changed paths"
+        return False, f"{count} are not documentation: {shown}{more}"
+    return True, f"all {len(paths)} changed paths are documentation"
+
+
 def classify(head: str, health_url: str) -> tuple[bool, str, str]:
     """Return (docs_only, base commit or empty, reason)."""
     if not COMMIT_RE.fullmatch(head):
@@ -127,22 +156,8 @@ def classify(head: str, health_url: str) -> tuple[bool, str, str]:
     base = deployed_commit(health_url)
     if base is None:
         return False, "", "the Development runtime did not report a valid commit on /healthz"
-    if git("cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
-        return False, base, f"deployed commit {base} is not in the fetched history"
-    if git("merge-base", "--is-ancestor", base, head).returncode != 0:
-        return False, base, f"deployed commit {base} is not an ancestor of {head}"
-    paths = changed_paths(base, head)
-    if paths is None:
-        return False, base, "git could not list the changed paths"
-    if not paths:
-        return False, base, "no changed paths between the deployed commit and the pushed commit"
-    blocking = blocking_paths(paths)
-    if blocking:
-        shown = ", ".join(ascii(path) for path in sorted(blocking)[:10])
-        more = f" and {len(blocking) - 10} more" if len(blocking) > 10 else ""
-        count = f"{len(blocking)} of {len(paths)} changed paths"
-        return False, base, f"{count} are not documentation: {shown}{more}"
-    return True, base, f"all {len(paths)} changed paths are documentation"
+    docs_only, reason = classify_range(base, head)
+    return docs_only, base, reason
 
 
 def write_output(name: str, value: str) -> None:
@@ -155,8 +170,18 @@ def write_output(name: str, value: str) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--head", required=True, help="the pushed commit (full SHA)")
-    parser.add_argument("--health-url", required=True, help="Development /healthz URL (https)")
+    base_from = parser.add_mutually_exclusive_group(required=True)
+    base_from.add_argument("--health-url", help="Development /healthz URL (https)")
+    base_from.add_argument("--base", help="check this range instead; exit 1 unless docs-only")
     args = parser.parse_args(argv)
+    if args.base is not None:
+        try:
+            docs_only, reason = classify_range(args.base, args.head)
+        except Exception as exc:  # a range that cannot be proven is not documentation-only
+            docs_only, reason = False, f"classifier error {type(exc).__name__}"
+        verdict = "documentation-only" if docs_only else "not documentation-only"
+        print(f"{args.base}..{args.head} is {verdict}: {reason}", flush=True)
+        return 0 if docs_only else 1
     try:
         docs_only, base, reason = classify(args.head, args.health_url)
     except Exception as exc:  # any failure must fall back to the full deployment
