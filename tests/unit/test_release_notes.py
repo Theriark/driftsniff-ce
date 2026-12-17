@@ -22,13 +22,16 @@ REPOSITORY = "Theriark/driftsniff-ce"
 # Written out here, independent of release_notes.FORBIDDEN, so that weakening the builder's own
 # list does not weaken this test.
 NEVER = (
-    re.compile(r"\b(?:DRS|THE|NCE|REV|TWEB|NM|DIAL|CHK)-[0-9]+\b"),
+    re.compile(
+        r"\b(?!(?:CVE|CWE|GHSA|RFC|ISO|IEC|IEEE|ECMA|PEP|SHA|AES|UTF|TLS|HTTP|GPL|LGPL|AGPL)-)"
+        r"[A-Z]{2,}-[0-9]+\b"
+    ),
     re.compile(r"\bP[0-9]+-T[0-9]+\b"),
     re.compile(r"\b(?:on|to|in|from|at)\s+(?:the\s+)?Stage\b"),
     re.compile(r"\bStage\s+(?:URL|QA|environment|host|site)|\bStage,?\s+(?:then|and)\s+main\b"),
     re.compile(r"\bSTAGE(?:\b|_)"),
     re.compile(r"theriark\.dev\b", re.IGNORECASE),
-    re.compile(r"\bsynthetic\b|\bdemo admin\b|\btest account", re.IGNORECASE),
+    re.compile(r"\bsynthetic\b|\bdemo admin\b|\btest[ _-]account", re.IGNORECASE),
     re.compile(r"dokploy", re.IGNORECASE),
     re.compile(r"gate script", re.IGNORECASE),
     re.compile(r"\(#[0-9]+\)"),
@@ -96,11 +99,12 @@ def test_the_v27_0_0_body_is_the_notes_then_the_commit_and_the_image() -> None:
     [
         "- Tag promoted images as exact copies (#183)",
         "## Pull requests merged in the first release",
-        "Fixed in DRS-1 and THE-2.",
-        "Done in P1-T1.",
+        "Fixed in DRS-0 and THE-0.",
+        "Done in P0-T0.",
         "Found in the Stage QA findings.",
-        "Tracked as DRS-3.",
-        "Done in P1-T2.",
+        "Tracked as ABC-0, a key with a prefix no list names.",
+        "Runs on the TS-451 and the NET-123.",
+        "Tested on an RP-4.",
         "The fix was promoted to Stage first.",
         "Open the Stage URL to check.",
         "It ran on Stage for a week.",
@@ -113,6 +117,8 @@ def test_the_v27_0_0_body_is_the_notes_then_the_commit_and_the_image() -> None:
         "Ran against synthetic data.",
         "Sign in as the demo admin.",
         "Use the Test Account to log in.",
+        "Use the test-account to log in.",
+        "Set TEST_ACCOUNT first.",
         "Read the Dokploy manifest.",
         "The gate script passes.",
     ],
@@ -125,17 +131,20 @@ def test_the_builder_refuses_a_body_with_internal_content(leak: str) -> None:
 
 def test_ordinary_customer_words_are_not_refused() -> None:
     assert forbidden("Backstage, staged, sha256 digests and TLS 1.3 are fine.") == []
-    assert forbidden("CVE-2026-150246, SHA-256, AES-256, UTF-8, TS-451, NET-123, RP-4") == []
+    assert forbidden("CVE-2026-150246, SHA-256, AES-256, UTF-8, RFC-9110, GPL-3") == []
+    assert forbidden("Runs on the TS 451, the NET 123 and an RP 4.") == []
     assert forbidden("A multi-stage build. At this stage the build stage is done.") == []
     assert forbidden("At this stage, then, the main stage and the next stage are done.") == []
-    assert_public("# Notes\n\nCVE-2026-150246, SHA-256, TS-451 and a multi-stage build.\n")
+    assert_public("# Notes\n\nCVE-2026-150246, SHA-256, the TS 451 and a multi-stage build.\n")
 
 
 def test_the_test_patterns_catch_what_the_card_lists() -> None:
     for leak in (
-        "DRS-1",
-        "THE-2",
-        "P1-T2",
+        "DRS-0",
+        "THE-0",
+        "ABC-0",
+        "TS-451",
+        "P0-T0",
         "Stage QA",
         "promoted to Stage",
         "the Stage URL",
@@ -145,6 +154,8 @@ def test_the_test_patterns_catch_what_the_card_lists() -> None:
         "Synthetic",
         "demo admin",
         "test account",
+        "test-account",
+        "test_account",
         "STAGE",
         "dokploy",
         "Gate Script",
@@ -236,7 +247,7 @@ def test_command_line_reads_the_notes_at_the_commit(
     assert "docs/release-notes/v27.0.0.md is missing" in capsys.readouterr().err
     assert release_notes.main(["v27.1.0", head, *args]) == 1
 
-    notes.write_text("# driftsniff CE 27.0.0\n\nFixed in DRS-1.\n", encoding="utf-8")
+    notes.write_text("# driftsniff CE 27.0.0\n\nFixed in DRS-0.\n", encoding="utf-8")
     git(repository, "commit", "-q", "-am", "Leak")
     assert release_notes.main(["v27.0.0", git(repository, "rev-parse", "HEAD"), *args]) == 1
     assert "tracker key" in capsys.readouterr().err
