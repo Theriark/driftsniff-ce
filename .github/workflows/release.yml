@@ -7,11 +7,14 @@ run-name: ${{ inputs.dry_run && 'Release (dry run)' || 'Release' }}
 # (its /healthz must report that commit and the image must be the one published for it) and the
 # release candidate tag at that commit. scripts/release_version.py gives the stable version; while
 # 27.0.0 is unreleased that is v27.0.0. In this order it creates the registry tag <version> on the
-# same digest, the annotated stable tag v<version> and a GitHub Release whose notes list the pull
-# requests merged since the previous stable release (scripts/release_notes.py). It never moves a
-# branch: a maintainer merges stage into main right before dispatching this workflow (the
-# Actions token may not move a branch to a commit that changes workflow files). It never deploys:
-# driftsniff CE has no Production deployment (promote-production.yml is not part of this path).
+# same digest, the annotated stable tag v<version> and a GitHub Release whose body is the customer
+# release notes docs/release-notes/v<version>.md at the commit, followed by the source commit and
+# the image digest (scripts/release_notes.py; missing notes, or a version that CHANGELOG.md or the
+# notes do not date yet, fail the run, dry run too).
+# It never moves a branch: a maintainer merges stage into main right before dispatching this
+# workflow (the Actions token may not move a branch to a commit that changes workflow files). It
+# never deploys: driftsniff CE has no Production deployment (promote-production.yml is not part of
+# this path).
 # Idempotent: each of the three results is checked first and reused when it already matches; a
 # result that exists but differs fails the run without changing it.
 # dry_run=true runs every check and changes nothing: no tag, no image tag, no release.
@@ -183,7 +186,10 @@ jobs:
             grep -qi 'release not found' "${errors}" || fail "could not read release ${STABLE_TAG}"
             release_state=create
           fi
-          python3 scripts/release_notes.py "${STABLE_TAG}" "${STAGE_SHA}" > "${RUNNER_TEMP}/release-notes.md"
+          if ! python3 scripts/release_notes.py "${STABLE_TAG}" "${STAGE_SHA}" "${IMAGE_REF}" "${GITHUB_REPOSITORY}" \
+            > "${RUNNER_TEMP}/release-notes.md" 2> "${RUNNER_TEMP}/release-notes.err"; then
+            fail "no release body from docs/release-notes/${STABLE_TAG}.md and CHANGELOG.md at ${STAGE_SHA}: $(tr '\n' ' ' < "${RUNNER_TEMP}/release-notes.err")"
+          fi
           {
             echo "TAG_STATE=${tag_state}"
             echo "IMAGE_STATE=${image_state}"
@@ -192,7 +198,7 @@ jobs:
           {
             echo "- Check: registry tag \`${IMAGE}:${VERSION}\`: ${image_state}"
             echo "- Check: annotated tag \`${STABLE_TAG}\`: ${tag_state}"
-            echo "- Check: GitHub Release \`${STABLE_TAG}\`: ${release_state} ($(grep -c '^- .*(#' "${RUNNER_TEMP}/release-notes.md" || true) pull requests in the notes)"
+            echo "- Check: GitHub Release \`${STABLE_TAG}\`: ${release_state} (body from \`docs/release-notes/${STABLE_TAG}.md\`)"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Create the registry version tag on the same digest
@@ -235,15 +241,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          notes="${RUNNER_TEMP}/release-notes.md"
-          {
-            echo
-            echo "Released from candidate ${RC_TAG} without a rebuild."
-            echo
-            echo "- Source commit: ${STAGE_SHA}"
-            echo "- Immutable image: ${IMAGE_REF} (also ${IMAGE}:${VERSION})"
-          } >> "${notes}"
-          gh release create "${STABLE_TAG}" --verify-tag --title "driftsniff CE ${STABLE_TAG}" --notes-file "${notes}"
+          gh release create "${STABLE_TAG}" --verify-tag --title "driftsniff CE ${STABLE_TAG}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md"
 
       - name: Record the result
         if: ${{ always() }}

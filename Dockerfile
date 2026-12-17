@@ -27,15 +27,15 @@ FROM python:3.12-slim-bookworm AS system
 # (CVE-2026-84782, fixed in 3.0.22-1~deb12u2), Linux-PAM (CVE-2025-6020, fixed in
 # 1.5.2-6+deb12u3), zstd (CVE-2026-124851, fixed in 1.5.4+dfsg2-5+deb12u1), glibc
 # (CVE-2026-136270, fixed in 2.36-9+deb12u15), util-linux (CVE-2026-53613, fixed in
-# 2.38.1-5+deb12u4) and zlib (CVE-2026-85091, fixed in 1:1.2.13.dfsg-1+deb12u1). Only these
-# packages are upgraded, no package is added, and the apt lists are removed so the image carries
-# no package index.
+# 2.38.1-5+deb12u4), zlib (CVE-2026-85091, fixed in 1:1.2.13.dfsg-1+deb12u1) and shadow-utils
+# (CVE-2026-150246, fixed in 1:4.13.1+dfsg1-0+deb12u1). Only these packages are upgraded, no
+# package is added, and the apt lists are removed so the image carries no package index.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends --only-upgrade libssl3 openssl \
         libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 \
         libc6 libc-bin \
         bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra \
-        zlib1g \
+        zlib1g login passwd \
     && rm -rf /var/lib/apt/lists/*
 
 # Install only the locked wheels (no index access, hashes enforced), then drop pip itself. The
