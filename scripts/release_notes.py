@@ -27,12 +27,21 @@ IMAGE_REF = re.compile(r"(?P<image>[a-z0-9./-]+)@sha256:[0-9a-f]{64}")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 RELATIVE_LINK = re.compile(r"\]\((?!https?://|mailto:|#)(?P<target>[^)\s]+)\)")
 # What must never reach a public release body: pull request references, tracker keys and task
-# codes, and internal environment and process wording.
+# codes, and internal environment and process wording. Tracker keys are the internal prefixes by
+# name, not any LETTERS-number, because public identifiers and vendor model names have the same
+# shape (CVE-2026-150246, SHA-256, UTF-8, TS-451). Stage is refused only as the environment
+# name, so "multi-stage build" and "at this stage" stay allowed.
+TRACKER_PREFIXES = ("DRS", "THE", "NCE", "REV", "TWEB", "NM", "DIAL", "CHK")
+STAGE_ENVIRONMENT = (
+    r"\b(?:on|to|in|from|at)\s+Stage\b"
+    r"|\bStage\s+(?:URL|QA|environment|host|application|instance|branch|deploy|run|server)"
+    r"|\bSTAGE(?:\b|_)"
+)
 FORBIDDEN = {
     "pull request reference": re.compile(r"\(#[0-9]+\)|^#+ Pull requests merged", re.MULTILINE),
-    "tracker key": re.compile(r"\b[A-Z]{2,}-[0-9]+\b"),
+    "tracker key": re.compile(rf"\b(?:{'|'.join(TRACKER_PREFIXES)})-[0-9]+\b"),
     "task code": re.compile(r"\bP[0-9]+-T[0-9]+\b"),
-    "internal wording": re.compile(r"\bstage\b|dokploy|gate script", re.IGNORECASE),
+    "internal wording": re.compile(rf"{STAGE_ENVIRONMENT}|(?i:dokploy|gate script)"),
 }
 
 

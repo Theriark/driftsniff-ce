@@ -22,9 +22,10 @@ REPOSITORY = "Theriark/driftsniff-ce"
 # Written out here, independent of release_notes.FORBIDDEN, so that weakening the builder's own
 # list does not weaken this test.
 NEVER = (
-    re.compile(r"\b[A-Z]{2,}-[0-9]+\b"),
+    re.compile(r"\b(?:DRS|THE|NCE|REV|TWEB|NM|DIAL|CHK)-[0-9]+\b"),
     re.compile(r"\bP[0-9]+-T[0-9]+\b"),
-    re.compile(r"\bstage\b", re.IGNORECASE),
+    re.compile(r"\b(?:on|to|in|from|at)\s+Stage\b|\bStage\s+(?:URL|QA|environment|host)"),
+    re.compile(r"\bSTAGE(?:\b|_)"),
     re.compile(r"dokploy", re.IGNORECASE),
     re.compile(r"gate script", re.IGNORECASE),
     re.compile(r"\(#[0-9]+\)"),
@@ -95,6 +96,12 @@ def test_the_v27_0_0_body_is_the_notes_then_the_commit_and_the_image() -> None:
         "Fixed in DRS-467 and THE-1475.",
         "Done in P10-T4.",
         "Found in the Stage QA findings.",
+        "Tracked as DRS-509.",
+        "Done in P3-T12.",
+        "The fix was promoted to Stage first.",
+        "Open the Stage URL to check.",
+        "It ran on Stage for a week.",
+        "Set STAGE_HOST first.",
         "Read the Dokploy manifest.",
         "The gate script passes.",
     ],
@@ -107,10 +114,23 @@ def test_the_builder_refuses_a_body_with_internal_content(leak: str) -> None:
 
 def test_ordinary_customer_words_are_not_refused() -> None:
     assert forbidden("Backstage, staged, sha256 digests and TLS 1.3 are fine.") == []
+    assert forbidden("CVE-2026-150246, SHA-256, AES-256, UTF-8, TS-451, NET-123, RP-4") == []
+    assert forbidden("A multi-stage build. At this stage the build stage is done.") == []
+    assert_public("# Notes\n\nCVE-2026-150246, SHA-256, TS-451 and a multi-stage build.\n")
 
 
 def test_the_test_patterns_catch_what_the_card_lists() -> None:
-    for leak in ("DRS-467", "THE-1475", "P10-T4", "Stage QA", "STAGE", "dokploy", "Gate Script"):
+    for leak in (
+        "DRS-467",
+        "THE-1475",
+        "P10-T4",
+        "Stage QA",
+        "promoted to Stage",
+        "the Stage URL",
+        "STAGE",
+        "dokploy",
+        "Gate Script",
+    ):
         with pytest.raises(AssertionError):
             assert_public(f"# Notes\n\n{leak}\n")
 
