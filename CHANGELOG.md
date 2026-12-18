@@ -18,8 +18,8 @@ A maintenance release. The full notes are in
 
 ### Changed
 
-- The documentation describes how releases are built and published, how CI checks a pull
-  request and how to verify an image as they work now.
+- The documentation describes how releases are built and published and how to verify an image
+  as they work now.
 - The image is `ghcr.io/theriark/driftsniff-ce:27.1.0`; the application reports version 27.1.0.
 
 ## [27.0.0] - 2026-12-17
