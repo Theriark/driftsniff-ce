@@ -1,6 +1,6 @@
 # User guide
 
-For driftsniff CE 27.0.0. Screenshots show driftsniff CE 27.0.0 with sample data.
+For driftsniff CE 27.1.0. Screenshots show driftsniff CE 27.0.0 with sample data.
 
 All times in driftsniff are UTC. A relative time ("1 day ago") shows the exact UTC time when you
 point at it.

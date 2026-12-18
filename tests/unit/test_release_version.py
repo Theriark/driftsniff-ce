@@ -1,14 +1,22 @@
-"""Tests for scripts/release_version.py and scripts/release_notes.py (one-button release path)."""
+"""Tests for scripts/release_version.py (one-button release path)."""
 
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
-import release_notes
 import release_version
-from release_notes import previous_stable, pull_requests, render
-from release_version import candidate, line, release
+from release_version import (
+    app_version_in,
+    app_version_problems,
+    candidate,
+    check_app_version,
+    image_labels,
+    line,
+    plain_version,
+    release,
+)
 
 # The release candidates of the first release, before 27.0.0 is tagged.
 CURRENT = ["v27.0.0-rc.5", "v27.0.0-rc.6"]
@@ -84,29 +92,6 @@ def test_release_refuses_a_commit_without_a_candidate_of_the_line() -> None:
         release(RELEASED, ["v27.0.0", "v27.1.0-rc.1"])
 
 
-def test_previous_stable_is_the_newest_release_below() -> None:
-    tags = ["v27.0.0", "v27.1.0", "v27.1.0-rc.2", "v27.2.0"]
-    assert previous_stable(tags, "v27.2.0") == "v27.1.0"
-    assert previous_stable(tags, "v27.0.0") is None
-    with pytest.raises(ValueError):
-        previous_stable(tags, "v27.2.0-rc.1")
-
-
-def test_pull_requests_come_from_squash_and_merge_commits() -> None:
-    commits = [
-        ("Tag promoted images as exact copies (#183)", ""),
-        ("Merge pull request #133 from Theriark/feat/x", "\nAdd the first-run check\n"),
-        ("ci: register ci.yml on the default branch", ""),
-        ("Again (#183)", ""),
-    ]
-    items = pull_requests(commits)
-    assert items == [(183, "Tag promoted images as exact copies"), (133, "Add the first-run check")]
-    notes = render("v27.0.0", None, items)
-    assert notes.startswith("## Pull requests merged in the first release\n")
-    assert "- Add the first-run check (#133)" in notes
-    assert render("v27.1.0", "v27.0.0", []).endswith("since v27.0.0\n\n- none\n")
-
-
 def git(cwd: Path, *args: str) -> str:
     return subprocess.run(
         ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
@@ -147,12 +132,89 @@ def test_command_line_on_a_real_repository(
     assert release_version.main(["release", "HEAD"]) == 2
     assert release_version.main(["other", head]) == 2
 
-    assert release_notes.main(["v27.0.0", second]) == 0
-    out = capsys.readouterr().out
-    assert "- Second (#2)" in out and "- First (#1)" in out and "Third" not in out
-    git(repository, "tag", "-a", "v27.0.0", second, "-m", "{}")
-    assert release_notes.main(["v27.1.0", head]) == 0
-    out = capsys.readouterr().out
-    assert out.startswith("## Pull requests merged since v27.0.0")
-    assert "- Third (#3)" in out and "Second" not in out
-    assert release_notes.main(["v27.1.0-rc.1", head]) == 2
+
+def image_config(version: str, revision: str) -> str:
+    """The JSON that `docker buildx imagetools inspect REF --format '{{json .Image}}'` prints for
+    a single image, with the labels the Dockerfile sets."""
+    labels = {
+        "org.opencontainers.image.title": "driftsniff",
+        "org.opencontainers.image.revision": revision,
+        "org.opencontainers.image.version": version,
+    }
+    return json.dumps({"architecture": "amd64", "os": "linux", "config": {"Labels": labels}})
+
+
+def test_the_plain_version_of_a_candidate_and_a_stable_tag() -> None:
+    assert plain_version("v27.1.0-rc.2") == "27.1.0"
+    assert plain_version("v27.1.0") == "27.1.0"
+    with pytest.raises(ValueError, match="not a version tag"):
+        plain_version("27.1.0")
+
+
+def test_the_app_version_matches_the_tag() -> None:
+    assert app_version_problems("v27.1.0-rc.2", "27.1.0", "27.1.0") == []
+    assert app_version_problems("v27.1.0", "27.1.0", "27.1.0") == []
+
+
+def test_an_app_version_that_differs_from_the_tag_is_refused() -> None:
+    """The case of v27.1.0-rc.1 on a commit whose application still said 27.0.0."""
+    problems = app_version_problems("v27.1.0-rc.1", "27.0.0", "27.0.0")
+    assert problems == [
+        "the image label org.opencontainers.image.version is '27.0.0', not '27.1.0'",
+        "__version__ in src/driftsniff/__init__.py at the image commit is '27.0.0', not '27.1.0'",
+    ]
+    assert len(app_version_problems("v27.1.0", "27.1.0", "27.0.0")) == 1
+    assert len(app_version_problems("v27.1.0", "unknown", "27.1.0")) == 1
+    assert len(app_version_problems("v27.1.0", None, None)) == 2
+
+
+def test_the_version_in_the_package_source() -> None:
+    assert app_version_in('"""Doc."""\n\n__version__ = "27.1.0"\n') == "27.1.0"
+    assert app_version_in("") is None
+
+
+def test_the_labels_of_a_single_image_and_of_an_index() -> None:
+    single = image_config("27.1.0", "a" * 40)
+    assert image_labels(single)["org.opencontainers.image.version"] == "27.1.0"
+    platforms = {"linux/amd64": json.loads(single), "linux/arm64": json.loads(single)}
+    assert image_labels(json.dumps(platforms))["org.opencontainers.image.version"] == "27.1.0"
+    other = json.loads(image_config("27.0.0", "a" * 40))
+    with pytest.raises(ValueError, match="disagree"):
+        image_labels(json.dumps({"linux/amd64": json.loads(single), "linux/arm64": other}))
+    with pytest.raises(ValueError):
+        image_labels("[]")
+
+
+def test_the_app_version_is_read_at_the_commit_the_image_was_built_from(
+    repository: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A docs-only commit reuses the image of an earlier commit; the version is read there."""
+    package = repository / "src" / "driftsniff"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text('__version__ = "27.1.0"\n', encoding="utf-8")
+    git(repository, "add", "-A")
+    built = commit(repository, "Set the version to 27.1.0")
+    (package / "__init__.py").write_text('__version__ = "27.2.0"\n', encoding="utf-8")
+    git(repository, "commit", "-q", "-am", "A later version bump")
+
+    config = image_config("27.1.0", built)
+    assert check_app_version("v27.1.0-rc.2", config, built) == ("27.1.0", built)
+    with pytest.raises(ValueError, match="'27.1.0', not '27.2.0'"):
+        check_app_version("v27.2.0-rc.1", config, built)
+    with pytest.raises(ValueError, match=f"built from {built}, not from {'c' * 40}"):
+        check_app_version("v27.1.0", config, "c" * 40)
+    with pytest.raises(ValueError, match="not a commit"):
+        check_app_version("v27.1.0", image_config("27.1.0", "unknown"), built)
+    with pytest.raises(ValueError, match="at the image commit is None"):
+        check_app_version("v27.1.0", image_config("27.1.0", "b" * 40), "b" * 40)
+
+    path = repository / "image-config.json"
+    path.write_text(image_config("27.1.0", built), encoding="utf-8")
+    assert release_version.main(["app-version", "v27.1.0", str(path), built]) == 0
+    assert capsys.readouterr().out == f"27.1.0 {built}\n"
+    path.write_text(image_config("27.0.0", built), encoding="utf-8")
+    assert release_version.main(["app-version", "v27.1.0-rc.1", str(path), built]) == 1
+    assert "is '27.0.0', not '27.1.0'" in capsys.readouterr().err
+    missing = str(repository / "missing")
+    assert release_version.main(["app-version", "v27.1.0", missing, built]) == 1
+    assert release_version.main(["app-version", "v27.1.0", str(path)]) == 2

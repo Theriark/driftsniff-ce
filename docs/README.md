@@ -1,6 +1,6 @@
 # driftsniff CE documentation
 
-Documentation for **driftsniff CE 27.0.0**. Screenshots show driftsniff CE 27.0.0 with sample data.
+Documentation for **driftsniff CE 27.1.0**. Screenshots show driftsniff CE 27.0.0 with sample data.
 
 ## For people who use driftsniff
 
@@ -12,6 +12,7 @@ Documentation for **driftsniff CE 27.0.0**. Screenshots show driftsniff CE 27.0.
 | [Admin guide](admin-guide.md) | add sources, users, API tokens and a notification channel; set retention |
 | [API guide](api-guide.md) | read changes and attach notes from a script, or push a configuration |
 | [Operations](operations.md) | check health, back up, restore, upgrade and roll back |
+| [Release notes 27.1.0](release-notes/v27.1.0.md) | see what changed since 27.0.0 and how to upgrade |
 | [Release notes 27.0.0](release-notes/v27.0.0.md) | see what the first release contains, how to install and upgrade it, and its known limits |
 | [Changelog](../CHANGELOG.md) | see every notable change by version |
 

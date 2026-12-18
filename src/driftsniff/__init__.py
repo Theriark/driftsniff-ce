@@ -2,4 +2,4 @@
 home automation and monitoring system, with before and after values and an explainable risk label.
 """
 
-__version__ = "27.0.0"
+__version__ = "27.1.0"

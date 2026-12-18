@@ -1,6 +1,6 @@
 # Security model
 
-Threat model of driftsniff CE 27.0.0. Each control names the test that proves it, or says that no test was found. What the product does not protect against is listed under Known limits. The tests run in CI on every change.
+Threat model of driftsniff CE 27.1.0. Each control names the test that proves it, or says that no test was found. What the product does not protect against is listed under Known limits. The tests run in CI on every change.
 
 ## What is sensitive
 

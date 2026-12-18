@@ -149,14 +149,14 @@ def test_every_image_alias_is_a_carbon_copy_of_the_approved_digest() -> None:
             assert "--prefer-index=false" in line, (name, line)
 
 
-def test_promote_computes_the_candidate_and_tests_the_commit_development_runs() -> None:
+def test_promote_computes_the_candidate_and_tests_the_candidate_commit() -> None:
     jobs = load("promote-stage.yml")["jobs"]
     assert list(jobs) == ["guard", "resolve", "tests", "promote"]
     scripts = scripts_of("promote-stage.yml")
     assert "https://${DEVELOPMENT_HOST}/healthz" in scripts
     assert "scripts/release_version.py candidate" in scripts
     assert "actions/workflows/ci.yml/runs?branch=development&event=push&status=success" in scripts
-    assert jobs["tests"]["steps"][0]["with"]["ref"] == "${{ needs.resolve.outputs.commit }}"
+    assert jobs["tests"]["steps"][0]["with"]["ref"] == "${{ needs.resolve.outputs.release_commit }}"
     assert "pytest" in scripts
     assert "dokploy_release.py assert-image" in scripts
     assert jobs["promote"]["environment"] == "stage"
@@ -170,6 +170,64 @@ def test_promote_deploys_the_same_digest_to_the_existing_stage_application() -> 
     assert '--expected-commit "${SOURCE_COMMIT}"' in scripts
     assert "--noop-ok" in scripts
     assert "--force" not in scripts
+
+
+def test_promote_takes_a_documentation_only_head_with_the_image_development_runs() -> None:
+    """A documentation-only push never redeploys Development, so the candidate may sit on a
+    documentation-only descendant of the commit Development runs; the image, its digest and the
+    commit Stage /healthz must report stay those of the commit Development runs."""
+    steps = {step["name"]: step for step in load("promote-stage.yml")["jobs"]["resolve"]["steps"]}
+    take = steps["Take the head of development when only documentation changed since"]["run"]
+    assert 'python3 scripts/classify_changes.py --base "${COMMIT}" --head "${head}"' in take
+    assert 'head="${GITHUB_SHA}"' in take
+    ci = steps["Find the successful CI push run of that commit"]["run"]
+    assert "head_sha=${RELEASE_COMMIT}" in ci
+    candidate = steps["Compute the release candidate"]
+    assert candidate["env"]["COMMIT"] == "${{ steps.release.outputs.commit }}"
+    image = steps["Resolve the image published for the commit"]
+    assert image["env"]["COMMIT"] == "${{ steps.commit.outputs.commit }}"
+    promote = load("promote-stage.yml")["jobs"]["promote"]
+    assert promote["env"]["SOURCE_COMMIT"] == "${{ needs.resolve.outputs.commit }}"
+    assert promote["env"]["RELEASE_COMMIT"] == "${{ needs.resolve.outputs.release_commit }}"
+    scripts = scripts_of("promote-stage.yml")
+    recheck = (
+        'python3 scripts/classify_changes.py --base "${SOURCE_COMMIT}" --head "${RELEASE_COMMIT}"'
+    )
+    assert recheck in scripts
+    assert 'git tag -a "${RC_TAG}" "${RELEASE_COMMIT}"' in scripts
+    assert '"imageCommit": os.environ["SOURCE_COMMIT"]' in scripts
+    assert '--expected-commit "${SOURCE_COMMIT}"' in scripts
+
+
+def test_release_accepts_a_stage_head_only_documentation_ahead_of_the_image() -> None:
+    """Stage /healthz reports the commit the image was built from; the stage branch head must be
+    that commit or a documentation-only descendant, and the image must be the one published for
+    the commit Stage reports."""
+    scripts = scripts_of("release.yml")
+    check = 'python3 scripts/classify_changes.py --base "${image_commit}" --head "${STAGE_SHA}"'
+    assert check in scripts
+    assert '--expected-commit "${image_commit}"' in scripts
+    assert '--expected-commit "${STAGE_SHA}"' not in scripts
+    assert '"${IMAGE}:sha-${IMAGE_COMMIT::12}"' in scripts
+    assert "sha-${STAGE_SHA" not in scripts
+    assert ".imageCommit // empty" in scripts
+    assert 'scripts/release_version.py release "${STAGE_SHA}"' in scripts
+
+
+def test_release_needs_an_old_candidate_without_image_commit_to_sit_on_the_image_commit() -> None:
+    """A candidate tag without imageCommit predates documentation-only candidates and sits on its
+    image commit, so the release refuses it unless Stage runs the stage branch head itself; the
+    release body names the image commit (scripts/release_notes.py adds a line when it differs)."""
+    steps = {step["name"]: step for step in steps_of("release.yml")}
+    compute = steps["Compute the stable version from the candidate at the commit"]["run"]
+    assert 'if [[ -z "${recorded}" ]]; then' in compute
+    assert '[[ "${IMAGE_COMMIT}" == "${STAGE_SHA}" ]] || fail "${rc} records no image commit' in (
+        compute
+    )
+    assert '[[ -z "${recorded}" || "${recorded}" == "${IMAGE_COMMIT}" ]]' not in compute
+    assert '[[ "${recorded}" == "${IMAGE_COMMIT}" ]] || fail' in compute
+    check = steps["Check what already exists"]["run"]
+    assert '--image-commit "${IMAGE_COMMIT}"' in check
 
 
 def test_the_stage_branch_position_never_stops_a_promotion() -> None:
@@ -208,6 +266,70 @@ def test_release_reconciles_before_writing() -> None:
         assert f"env.{state} == 'create'" in read_text("release.yml"), state
 
 
+def test_the_release_body_is_the_customer_notes_built_before_any_write() -> None:
+    """The body comes from docs/release-notes/<version>.md at the commit, never from pull
+    request titles, and is built in the check step that a dry run also runs, so missing notes or
+    an undated CHANGELOG.md entry fail a dry run too."""
+    steps = {step["name"]: step for step in steps_of("release.yml")}
+    check = steps["Check what already exists"]
+    assert "if" not in check
+    build = (
+        'if ! python3 scripts/release_notes.py "${STABLE_TAG}" "${STAGE_SHA}" "${IMAGE_REF}" '
+        '"${GITHUB_REPOSITORY}"'
+    )
+    assert build in check["run"]
+    assert (
+        'fail "no release body from docs/release-notes/${STABLE_TAG}.md and CHANGELOG.md'
+        in (check["run"])
+    )
+    create = steps["Create the GitHub Release"]["run"]
+    assert '--notes-file "${RUNNER_TEMP}/release-notes.md"' in create
+    assert "echo" not in create
+    text = read_text("release.yml")
+    for gone in ("pull requests in the notes", "Released from candidate", "(#"):
+        assert gone not in text, gone
+
+
+APP_VERSION_STEPS = {
+    "promote-stage.yml": (
+        "Check the application version of the image is the candidate's version",
+        "Compute the release candidate",
+        '"${IMAGE}@${DIGEST}"',
+        '"${CANDIDATE}" "${config}" "${IMAGE_COMMIT}"',
+    ),
+    "release.yml": (
+        "Check the application version of the image is the stable version",
+        "Compute the stable version from the candidate at the commit",
+        '"${IMAGE_REF}"',
+        '"${STABLE_TAG}" "${config}" "${IMAGE_COMMIT}"',
+    ),
+}
+
+
+def test_both_buttons_refuse_an_image_of_another_application_version() -> None:
+    """The application version of the image (its label, and src/driftsniff/__init__.py at the
+    commit it was built from) must be the version of the tag made for it, checked by the shared
+    helper right after the version is computed and in a dry run too. This refuses a candidate
+    like v27.1.0-rc.1 on a commit whose application said 27.0.0."""
+    for name, (title, after, image, tag) in APP_VERSION_STEPS.items():
+        steps = [step for job in load(name)["jobs"].values() for step in job["steps"]]
+        names = [step.get("name") for step in steps]
+        assert title in names, name
+        check = steps[names.index(title)]
+        assert names.index(title) == names.index(after) + 1, name
+        assert "if" not in check, name
+        script = check["run"]
+        inspect = f"docker buildx imagetools inspect {image} --format '{{{{json .Image}}}}'"
+        assert inspect in script, name
+        assert f"python3 scripts/release_version.py app-version {tag}" in script, name
+        assert "::error::" in script and "exit 1" in script, name
+    promote = {step.get("name"): step for step in steps_of("promote-stage.yml")}
+    check = promote["Check the application version of the image is the candidate's version"]
+    # The image commit (the one Development runs), not the candidate commit, which may be a
+    # documentation-only descendant of it.
+    assert check["env"]["IMAGE_COMMIT"] == "${{ steps.commit.outputs.commit }}"
+
+
 def test_release_neither_reads_nor_checks_main() -> None:
     """main is merged by a maintainer before the run; whether it is merged or protected is
     not this workflow's business, so nothing about main may stop a release."""
@@ -234,6 +356,7 @@ def test_the_buttons_call_the_scripts_the_branch_check_covers() -> None:
     }
     assert covered == {
         ".github/scripts/dokploy_release.py",
+        "scripts/classify_changes.py",
         "scripts/guard_enabled.py",
         "scripts/release_notes.py",
         "scripts/release_version.py",
