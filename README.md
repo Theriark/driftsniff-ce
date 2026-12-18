@@ -6,10 +6,11 @@ and after values, and gives each change an explainable risk label.
 
 It reads UniFi Network, UniFi Protect, Xen Orchestra, Proxmox VE, Portainer, TrueNAS, Synology DSM, QNAP, Redfish BMCs (iDRAC, iLO, Supermicro), Home Assistant, Grafana, Prometheus, Zabbix and Checkmk, and takes configurations that a sender pushes to it.
 
-> **driftsniff CE 27.0.0, the first release.** Run the image
-> `ghcr.io/theriark/driftsniff-ce:27.0.0` or build it from this repository. What it contains and
-> its known limits are in the [release notes](docs/release-notes/v27.0.0.md); every change is in
-> the [changelog](CHANGELOG.md).
+> **driftsniff CE 27.1.0, the latest release.** Run the image
+> `ghcr.io/theriark/driftsniff-ce:27.1.0` or build it from this repository. What changed is in
+> the [release notes](docs/release-notes/v27.1.0.md); what the product contains and its known
+> limits are in the [27.0.0 release notes](docs/release-notes/v27.0.0.md); every change is in the
+> [changelog](CHANGELOG.md).
 >
 > **No warranty.** The software is provided "as is" under the MIT licence, without warranty of any
 > kind. See [LICENSE](LICENSE).
@@ -72,7 +73,8 @@ Start at the [documentation index](docs/README.md). The main guides:
 - [API guide](docs/api-guide.md)
 - [Operations: health, backup, restore and upgrade](docs/operations.md)
 - [Tutorials](docs/tutorials/README.md), step by step with screenshots
-- [Release notes for 27.0.0](docs/release-notes/v27.0.0.md) and the [changelog](CHANGELOG.md)
+- Release notes for [27.1.0](docs/release-notes/v27.1.0.md) and
+  [27.0.0](docs/release-notes/v27.0.0.md), and the [changelog](CHANGELOG.md)
 
 ## On a phone
 
@@ -98,6 +100,6 @@ Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 MIT, Copyright (c) 2026 Theriark. The licences of the packages the image ships are in the image,
 in `/licenses/THIRD_PARTY_NOTICES` (driftsniff's own licence is `/licenses/driftsniff-LICENSE`).
 Read them with `docker compose exec driftsniff cat /licenses/THIRD_PARTY_NOTICES`, or without a
-running container with `docker run --rm --entrypoint cat ghcr.io/theriark/driftsniff-ce:27.0.0
+running container with `docker run --rm --entrypoint cat ghcr.io/theriark/driftsniff-ce:27.1.0
 /licenses/THIRD_PARTY_NOTICES`. The file is built from the lock files by `scripts/gen_notices.py`
 and is not kept in the repository (see [CONTRIBUTING.md](CONTRIBUTING.md#run-the-tests)).

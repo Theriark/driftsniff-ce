@@ -1,6 +1,6 @@
 # Admin guide
 
-For driftsniff CE 27.0.0. Everything here needs the admin role. Screenshots show driftsniff CE 27.0.0 with sample data.
+For driftsniff CE 27.1.0. Everything here needs the admin role. Screenshots show driftsniff CE 27.0.0 with sample data.
 
 ## Sources
 

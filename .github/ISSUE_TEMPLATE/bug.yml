@@ -18,7 +18,7 @@ body:
       description: >-
         The version and build shown under Settings › About (or the `version` and `commit` that
         /healthz answers), and the image tag or digest you run, for example
-        ghcr.io/theriark/driftsniff-ce:27.0.0. For a source build, the commit of your checkout.
+        ghcr.io/theriark/driftsniff-ce:27.1.0. For a source build, the commit of your checkout.
     validations:
       required: true
   - type: textarea

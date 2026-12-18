@@ -7,12 +7,16 @@ run-name: ${{ inputs.dry_run && 'Release (dry run)' || 'Release' }}
 # (its /healthz must report the commit the image was built from and the image must be the one
 # published for that commit) and the release candidate tag at the stage branch head. The stage
 # branch head is that image commit or a descendant of it that changes only documentation
-# (scripts/classify_changes.py, the rule CI uses to skip a documentation-only deployment). scripts/release_version.py gives the stable version; while
-# 27.0.0 is unreleased that is v27.0.0. In this order it creates the registry tag <version> on the
-# same digest, the annotated stable tag v<version> and a GitHub Release whose body is the customer
-# release notes docs/release-notes/v<version>.md at the commit, followed by the source commit, the
-# image commit when it differs, and the image digest (scripts/release_notes.py; missing notes, or
-# a version that CHANGELOG.md or the notes do not date yet, fail the run, dry run too).
+# (scripts/classify_changes.py, the rule CI uses to skip a documentation-only deployment).
+# scripts/release_version.py gives the stable version from that candidate (v27.1.0 from
+# v27.1.0-rc.2) and refuses an image whose application version is another one: the image's
+# version label and __version__ in src/driftsniff/__init__.py at the image commit (the image's
+# revision label, which must be the commit Stage /healthz reports) must both be that version, in a
+# dry run too. In this order it creates the registry tag <version> on the same digest, the
+# annotated stable tag v<version> and a GitHub Release whose body is the customer release notes
+# docs/release-notes/v<version>.md at the commit, followed by the source commit, the image commit
+# when it differs, and the image digest (scripts/release_notes.py; missing notes, or a version
+# that CHANGELOG.md or the notes do not date yet, fail the run, dry run too).
 # It never moves a branch: a maintainer merges stage into main right before dispatching this
 # workflow (the Actions token may not move a branch to a commit that changes workflow files). It
 # never deploys: driftsniff CE has no Production deployment (promote-production.yml is not part of
@@ -176,6 +180,18 @@ jobs:
             echo "RC_TAG=${rc}"
           } >> "${GITHUB_ENV}"
           echo "- Stable version: \`${stable}\` from candidate \`${rc}\`" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Check the application version of the image is the stable version
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="${RUNNER_TEMP}/image-config.json"
+          docker buildx imagetools inspect "${IMAGE_REF}" --format '{{json .Image}}' > "${config}"
+          if ! checked="$(python3 scripts/release_version.py app-version "${STABLE_TAG}" "${config}" "${IMAGE_COMMIT}" 2> "${RUNNER_TEMP}/app-version.err")"; then
+            echo "::error::the image ${IMAGE_REF} is not application version ${VERSION}: $(tr '\n' ' ' < "${RUNNER_TEMP}/app-version.err")"
+            exit 1
+          fi
+          echo "- Check: application version ${checked% *} in the image label and at its commit \`${checked#* }\`" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Check what already exists
         shell: bash

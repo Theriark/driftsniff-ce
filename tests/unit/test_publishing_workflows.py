@@ -290,6 +290,46 @@ def test_the_release_body_is_the_customer_notes_built_before_any_write() -> None
         assert gone not in text, gone
 
 
+APP_VERSION_STEPS = {
+    "promote-stage.yml": (
+        "Check the application version of the image is the candidate's version",
+        "Compute the release candidate",
+        '"${IMAGE}@${DIGEST}"',
+        '"${CANDIDATE}" "${config}" "${IMAGE_COMMIT}"',
+    ),
+    "release.yml": (
+        "Check the application version of the image is the stable version",
+        "Compute the stable version from the candidate at the commit",
+        '"${IMAGE_REF}"',
+        '"${STABLE_TAG}" "${config}" "${IMAGE_COMMIT}"',
+    ),
+}
+
+
+def test_both_buttons_refuse_an_image_of_another_application_version() -> None:
+    """The application version of the image (its label, and src/driftsniff/__init__.py at the
+    commit it was built from) must be the version of the tag made for it, checked by the shared
+    helper right after the version is computed and in a dry run too. This refuses a candidate
+    like v27.1.0-rc.1 on a commit whose application said 27.0.0."""
+    for name, (title, after, image, tag) in APP_VERSION_STEPS.items():
+        steps = [step for job in load(name)["jobs"].values() for step in job["steps"]]
+        names = [step.get("name") for step in steps]
+        assert title in names, name
+        check = steps[names.index(title)]
+        assert names.index(title) == names.index(after) + 1, name
+        assert "if" not in check, name
+        script = check["run"]
+        inspect = f"docker buildx imagetools inspect {image} --format '{{{{json .Image}}}}'"
+        assert inspect in script, name
+        assert f"python3 scripts/release_version.py app-version {tag}" in script, name
+        assert "::error::" in script and "exit 1" in script, name
+    promote = {step.get("name"): step for step in steps_of("promote-stage.yml")}
+    check = promote["Check the application version of the image is the candidate's version"]
+    # The image commit (the one Development runs), not the candidate commit, which may be a
+    # documentation-only descendant of it.
+    assert check["env"]["IMAGE_COMMIT"] == "${{ steps.commit.outputs.commit }}"
+
+
 def test_release_neither_reads_nor_checks_main() -> None:
     """main is merged by a maintainer before the run; whether it is merged or protected is
     not this workflow's business, so nothing about main may stop a release."""

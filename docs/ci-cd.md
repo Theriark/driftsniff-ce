@@ -85,6 +85,13 @@ write a branch.
   twice.
 - A release takes its version from the candidate at the released commit. A commit that already
   has its stable tag keeps that version.
+- The application version must be the version of the tag: both buttons read the
+  `org.opencontainers.image.version` label of the image and `__version__` in
+  `src/driftsniff/__init__.py` at the commit the image was built from (its
+  `org.opencontainers.image.revision` label, which must be the image commit: the commit
+  Development or Stage `/healthz` reports, not a documentation-only candidate commit after it),
+  and refuse a candidate or a release, in a dry run too, when either differs
+  (`release_version.py app-version`).
 - `tests/unit/test_release_version.py` covers these cases.
 
 ## Verify an image
@@ -95,7 +102,7 @@ tag and the release instead:
 1. Read the digest of the release tag:
 
    ```
-   docker buildx imagetools inspect ghcr.io/theriark/driftsniff-ce:27.0.0 --format '{{.Manifest.Digest}}'
+   docker buildx imagetools inspect ghcr.io/theriark/driftsniff-ce:27.1.0 --format '{{.Manifest.Digest}}'
    ```
 
 2. Compare it with the `imageDigest`, `sourceCommit` and `imageCommit` recorded in the annotated
@@ -103,8 +110,8 @@ tag and the release instead:
    commit the image was built from):
 
    ```
-   git fetch origin tag v27.0.0
-   git for-each-ref --format='%(contents)' refs/tags/v27.0.0
+   git fetch origin tag v27.1.0
+   git for-each-ref --format='%(contents)' refs/tags/v27.1.0
    ```
 
    The GitHub Release notes list the same commit and image.

@@ -121,7 +121,7 @@ def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(["--version"])
     assert exit_info.value.code == 0
-    assert "27.0.0" in capsys.readouterr().out
+    assert "27.1.0" in capsys.readouterr().out
 
 
 def test_unknown_command_is_a_usage_error() -> None:

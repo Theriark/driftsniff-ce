@@ -6,6 +6,22 @@ the first release is 27.0.0.
 
 ## [Unreleased]
 
+## [27.1.0] - 2026-12-17
+
+A maintenance release. The full notes are in
+[docs/release-notes/v27.1.0.md](docs/release-notes/v27.1.0.md).
+
+### Security
+
+- The image carries the Debian security update of the `login` and `passwd` packages
+  (shadow-utils, CVE-2026-150246).
+
+### Changed
+
+- The documentation describes how releases are built and published and how to verify an image
+  as they work now.
+- The image is `ghcr.io/theriark/driftsniff-ce:27.1.0`; the application reports version 27.1.0.
+
 ## [27.0.0] - 2026-12-17
 
 The first release. The full notes are in
@@ -30,5 +46,6 @@ The first release. The full notes are in
 - A health route, online backup, nightly retention, master key rotation and a hardened container
   image at `ghcr.io/theriark/driftsniff-ce:27.0.0`.
 
-[Unreleased]: https://github.com/Theriark/driftsniff-ce/compare/v27.0.0...HEAD
+[Unreleased]: https://github.com/Theriark/driftsniff-ce/compare/v27.1.0...HEAD
+[27.1.0]: https://github.com/Theriark/driftsniff-ce/releases/tag/v27.1.0
 [27.0.0]: https://github.com/Theriark/driftsniff-ce/releases/tag/v27.0.0

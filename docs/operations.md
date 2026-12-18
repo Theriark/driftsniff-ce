@@ -1,6 +1,6 @@
 # Operations
 
-For driftsniff CE 27.0.0. How to check that driftsniff runs, keep its data safe, upgrade
+For driftsniff CE 27.1.0. How to check that driftsniff runs, keep its data safe, upgrade
 it and roll it back. The commands assume the `compose.yaml` of this repository; the service is
 called `driftsniff`.
 
