@@ -4,15 +4,22 @@ run-name: ${{ inputs.dry_run && 'Promote - Stage (dry run)' || 'Promote - Stage'
 
 # One button, run from development (a maintainer dispatches it with no inputs). It takes the
 # exact commit Development runs (its /healthz commit and the digest the Development app runs),
-# requires the successful CI push run of that commit, runs the test suite at that commit, then
-# tags the next release candidate v27.<minor>.<patch>-rc.<n> (scripts/release_version.py
-# computes it from the existing tags), deploys that same digest to the Stage application,
+# requires the successful CI push run of that commit, runs the test suite at the candidate commit,
+# then tags the next release candidate v27.<minor>.<patch>-rc.<n> (scripts/release_version.py
+# computes it from the existing tags; it also refuses an image whose application version is not
+# the candidate's, read from the image label and from src/driftsniff/__init__.py at the image
+# commit, in a dry run too), deploys that same digest to the Stage application,
 # verifies health and commit and tags the image stage. It never rebuilds and never moves a branch:
 # a maintainer fast-forwards the stage branch to the candidate tag after a successful run (the
 # Actions token may not move a branch to a commit that changes workflow files).
 # A commit that already carries a candidate of the current line keeps it, so a re-run after a
 # partial failure finishes the same promotion.
 # dry_run=true runs every check and changes nothing: no tag, no image tag, no deploy.
+# The candidate commit is development's head when every path that differs from the commit
+# Development runs is documentation (scripts/classify_changes.py, the rule CI uses to skip the
+# Development deployment of a documentation-only push); otherwise it is the commit Development
+# runs. Either way the image is the one Development runs, built from the commit Development runs,
+# so Stage /healthz reports that commit; the tag records both commits.
 # The first job (guard) fails a real run unless the repository variable PROMOTE_STAGE_ENABLED is
 # exactly 'true'; a dry run only reports the switch.
 # The summary records the image Stage ran before, the rollback target.
@@ -77,6 +84,7 @@ jobs:
 
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
+      release_commit: ${{ steps.release.outputs.commit }}
       ci_run: ${{ steps.ci.outputs.run }}
       digest: ${{ steps.image.outputs.digest }}
       candidate: ${{ steps.candidate.outputs.tag }}
@@ -114,11 +122,36 @@ jobs:
           echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
           echo "- Check: Development /healthz is ok and reports \`${commit}\` (in development history)" >> "${GITHUB_STEP_SUMMARY}"
 
+      # A documentation-only push neither rebuilds nor redeploys Development (ci.yml, classify),
+      # so /healthz never reports it. Such commits still reach Stage: the candidate moves to
+      # development's head when the whole range from the commit Development runs is documentation.
+      - name: Take the head of development when only documentation changed since
+        id: release
+        shell: bash
+        env:
+          COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          set -euo pipefail
+          head="${GITHUB_SHA}"
+          if [[ "${head}" == "${COMMIT}" ]]; then
+            release="${COMMIT}"
+            note="development's head is the commit Development runs"
+          elif python3 scripts/classify_changes.py --base "${COMMIT}" --head "${head}"; then
+            release="${head}"
+            note="development's head \`${head}\` changes only documentation since \`${COMMIT}\`; it is the candidate commit"
+          else
+            release="${COMMIT}"
+            note="development's head \`${head}\` is not a documentation-only descendant; the candidate commit is the commit Development runs"
+          fi
+          echo "commit=${release}" >> "${GITHUB_OUTPUT}"
+          echo "- Check: ${note}" >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Find the successful CI push run of that commit
         id: ci
         shell: bash
         env:
           COMMIT: ${{ steps.commit.outputs.commit }}
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
         run: |
           set -euo pipefail
           run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=development&event=push&status=success&head_sha=${COMMIT}&per_page=1" --jq '.workflow_runs[0].id // empty')"
@@ -128,6 +161,14 @@ jobs:
           }
           echo "run=${run}" >> "${GITHUB_OUTPUT}"
           echo "- Check: CI push run ${run} on development succeeded for the commit" >> "${GITHUB_STEP_SUMMARY}"
+          if [[ "${RELEASE_COMMIT}" != "${COMMIT}" ]]; then
+            docs_run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=development&event=push&status=success&head_sha=${RELEASE_COMMIT}&per_page=1" --jq '.workflow_runs[0].id // empty')"
+            [[ "${docs_run}" =~ ^[1-9][0-9]*$ ]] || {
+              echo "::error::no successful CI push run on development for the candidate commit ${RELEASE_COMMIT}"
+              exit 1
+            }
+            echo "- Check: CI push run ${docs_run} on development succeeded for the candidate commit" >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
       - name: Log in to GitHub Container Registry (read only)
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
@@ -158,7 +199,7 @@ jobs:
         id: candidate
         shell: bash
         env:
-          COMMIT: ${{ steps.commit.outputs.commit }}
+          COMMIT: ${{ steps.release.outputs.commit }}
           DIGEST: ${{ steps.image.outputs.digest }}
         run: |
           set -euo pipefail
@@ -185,6 +226,22 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
           echo "- Computed candidate: \`${tag}\` (${state} tag)" >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Check the application version of the image is the candidate's version
+        shell: bash
+        env:
+          CANDIDATE: ${{ steps.candidate.outputs.tag }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          IMAGE_COMMIT: ${{ steps.commit.outputs.commit }}
+        run: |
+          set -euo pipefail
+          config="${RUNNER_TEMP}/image-config.json"
+          docker buildx imagetools inspect "${IMAGE}@${DIGEST}" --format '{{json .Image}}' > "${config}"
+          if ! checked="$(python3 scripts/release_version.py app-version "${CANDIDATE}" "${config}" "${IMAGE_COMMIT}" 2> "${RUNNER_TEMP}/app-version.err")"; then
+            echo "::error::the image ${IMAGE}@${DIGEST} is not the application version of ${CANDIDATE}: $(tr '\n' ' ' < "${RUNNER_TEMP}/app-version.err")"
+            exit 1
+          fi
+          echo "- Check: application version ${checked% *} in the image label and at its commit \`${checked#* }\`" >> "${GITHUB_STEP_SUMMARY}"
+
   tests:
     name: Test suite at the promoted commit
     needs: resolve
@@ -199,7 +256,7 @@ jobs:
       - name: Checkout the promoted commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.resolve.outputs.commit }}
+          ref: ${{ needs.resolve.outputs.release_commit }}
           persist-credentials: false
 
       - name: Install locked dependencies
@@ -234,6 +291,7 @@ jobs:
       IMAGE: ghcr.io/theriark/driftsniff-ce
       DRY_RUN: ${{ inputs.dry_run }}
       SOURCE_COMMIT: ${{ needs.resolve.outputs.commit }}
+      RELEASE_COMMIT: ${{ needs.resolve.outputs.release_commit }}
       DIGEST: ${{ needs.resolve.outputs.digest }}
       IMAGE_REF: ghcr.io/theriark/driftsniff-ce@${{ needs.resolve.outputs.digest }}
       RC_TAG: ${{ needs.resolve.outputs.candidate }}
@@ -263,6 +321,11 @@ jobs:
           }
           [[ "${GITHUB_REF}" == "refs/heads/development" ]] || fail "Stage promotion runs from development; received ${GITHUB_REF}"
           [[ "${SOURCE_COMMIT}" =~ ^[0-9a-f]{40}$ && "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "resolve gave no commit or digest"
+          [[ "${RELEASE_COMMIT}" =~ ^[0-9a-f]{40}$ ]] || fail "resolve gave no candidate commit"
+          # The image is built from SOURCE_COMMIT; the tag may sit on a documentation-only descendant.
+          if [[ "${RELEASE_COMMIT}" != "${SOURCE_COMMIT}" ]]; then
+            python3 scripts/classify_changes.py --base "${SOURCE_COMMIT}" --head "${RELEASE_COMMIT}" || fail "${RELEASE_COMMIT} is not a documentation-only descendant of ${SOURCE_COMMIT}"
+          fi
           for required in DOKPLOY_URL DOKPLOY_API_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET DOKPLOY_DEVELOPMENT_APPLICATION_ID DOKPLOY_STAGE_APPLICATION_ID STAGE_HOST; do
             [[ -n "${!required}" ]] || fail "${required} is missing"
           done
@@ -304,7 +367,8 @@ jobs:
           import os
 
           print(json.dumps({
-              "sourceCommit": os.environ["SOURCE_COMMIT"],
+              "sourceCommit": os.environ["RELEASE_COMMIT"],
+              "imageCommit": os.environ["SOURCE_COMMIT"],
               "imageDigest": os.environ["DIGEST"],
               "developmentRunId": int(os.environ["CI_RUN_ID"]),
               "workflowRunId": int(os.environ["GITHUB_RUN_ID"]),
@@ -312,10 +376,10 @@ jobs:
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "${RC_TAG}" "${SOURCE_COMMIT}" -F "${message}"
-          [[ "$(git rev-parse "refs/tags/${RC_TAG}^{commit}")" == "${SOURCE_COMMIT}" ]]
+          git tag -a "${RC_TAG}" "${RELEASE_COMMIT}" -F "${message}"
+          [[ "$(git rev-parse "refs/tags/${RC_TAG}^{commit}")" == "${RELEASE_COMMIT}" ]]
           git push origin "refs/tags/${RC_TAG}"
-          echo "- Created annotated tag \`${RC_TAG}\` at \`${SOURCE_COMMIT}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Created annotated tag \`${RC_TAG}\` at \`${RELEASE_COMMIT}\`" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
@@ -374,7 +438,8 @@ jobs:
             echo
             echo "- Result: ${result} (job status: ${{ job.status }})"
             echo "- Candidate: \`${RC_TAG}\`"
-            echo "- Source commit: \`${SOURCE_COMMIT}\`"
+            echo "- Candidate commit (move stage here): \`${RELEASE_COMMIT}\`"
+            echo "- Image built from (Stage /healthz commit): \`${SOURCE_COMMIT}\`"
             echo "- Immutable image: \`${IMAGE_REF}\`"
             echo "- CI push run: \`${CI_RUN_ID}\`"
             echo "- Rebuild performed: no; branch moved: none (a maintainer moves stage)"

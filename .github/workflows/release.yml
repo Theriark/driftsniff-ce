@@ -4,14 +4,23 @@ run-name: ${{ inputs.dry_run && 'Release (dry run)' || 'Release' }}
 
 # One button, run from development (a maintainer dispatches it, no inputs). It releases
 # exactly what Stage runs and never rebuilds: the stage branch head, the image the Stage app runs
-# (its /healthz must report that commit and the image must be the one published for it) and the
-# release candidate tag at that commit. scripts/release_version.py gives the stable version; while
-# 27.0.0 is unreleased that is v27.0.0. In this order it creates the registry tag <version> on the
-# same digest, the annotated stable tag v<version> and a GitHub Release whose notes list the pull
-# requests merged since the previous stable release (scripts/release_notes.py). It never moves a
-# branch: a maintainer merges stage into main right before dispatching this workflow (the
-# Actions token may not move a branch to a commit that changes workflow files). It never deploys:
-# driftsniff CE has no Production deployment (promote-production.yml is not part of this path).
+# (its /healthz must report the commit the image was built from and the image must be the one
+# published for that commit) and the release candidate tag at the stage branch head. The stage
+# branch head is that image commit or a descendant of it that changes only documentation
+# (scripts/classify_changes.py, the rule CI uses to skip a documentation-only deployment).
+# scripts/release_version.py gives the stable version from that candidate (v27.1.0 from
+# v27.1.0-rc.2) and refuses an image whose application version is another one: the image's
+# version label and __version__ in src/driftsniff/__init__.py at the image commit (the image's
+# revision label, which must be the commit Stage /healthz reports) must both be that version, in a
+# dry run too. In this order it creates the registry tag <version> on the same digest, the
+# annotated stable tag v<version> and a GitHub Release whose body is the customer release notes
+# docs/release-notes/v<version>.md at the commit, followed by the source commit, the image commit
+# when it differs, and the image digest (scripts/release_notes.py; missing notes, or a version
+# that CHANGELOG.md or the notes do not date yet, fail the run, dry run too).
+# It never moves a branch: a maintainer merges stage into main right before dispatching this
+# workflow (the Actions token may not move a branch to a commit that changes workflow files). It
+# never deploys: driftsniff CE has no Production deployment (promote-production.yml is not part of
+# this path).
 # Idempotent: each of the three results is checked first and reused when it already matches; a
 # result that exists but differs fails the run without changing it.
 # dry_run=true runs every check and changes nothing: no tag, no image tag, no release.
@@ -90,13 +99,27 @@ jobs:
           STAGE_HOST: ${{ secrets.STAGE_HOST }}
         run: |
           set -euo pipefail
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
           python3 .github/scripts/dokploy_release.py show-image --application-id "${DOKPLOY_STAGE_APPLICATION_ID}" \
             --application-label "the Stage application"
+          # The image reports the commit it was built from. The stage branch may be ahead of it by
+          # documentation only (a documentation-only push never rebuilds the image).
+          health="$(curl --fail --silent --max-time 20 --retry 5 --retry-delay 10 --retry-all-errors "https://${STAGE_HOST}/healthz")" || fail "Stage /healthz did not answer"
+          image_commit="$(jq -r 'select(.status == "ok") | .commit // empty' <<< "${health}")"
+          [[ "${image_commit}" =~ ^[0-9a-f]{40}$ ]] || fail "Stage /healthz is not ok with a full commit"
+          if [[ "${image_commit}" != "${STAGE_SHA}" ]]; then
+            python3 scripts/classify_changes.py --base "${image_commit}" --head "${STAGE_SHA}" \
+              || fail "Stage runs ${image_commit}; the stage branch head ${STAGE_SHA} is neither it nor a documentation-only descendant of it"
+          fi
           python3 .github/scripts/dokploy_release.py health \
             --health-url "https://${STAGE_HOST}/healthz" \
-            --expected-commit "${STAGE_SHA}" \
+            --expected-commit "${image_commit}" \
             --timeout 120
-          echo "- Check: Stage /healthz is ok and reports the stage branch head" >> "${GITHUB_STEP_SUMMARY}"
+          echo "IMAGE_COMMIT=${image_commit}" >> "${GITHUB_ENV}"
+          echo "- Check: Stage /healthz is ok and reports \`${image_commit}\`, the stage branch head or a documentation-only ancestor of it" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
@@ -119,9 +142,9 @@ jobs:
             echo "::error::the Stage app runs ${IMAGE_REF}, not an immutable ${IMAGE} digest"
             exit 1
           }
-          published="$(docker buildx imagetools inspect "${IMAGE}:sha-${STAGE_SHA::12}" --format '{{.Manifest.Digest}}')"
+          published="$(docker buildx imagetools inspect "${IMAGE}:sha-${IMAGE_COMMIT::12}" --format '{{.Manifest.Digest}}')"
           [[ "${published}" == "${digest}" ]] || {
-            echo "::error::the Stage app runs ${digest}, but the image published for ${STAGE_SHA} is ${published}"
+            echo "::error::the Stage app runs ${digest}, but the image published for ${IMAGE_COMMIT} is ${published}"
             exit 1
           }
           {
@@ -143,12 +166,32 @@ jobs:
           [[ "$(git cat-file -t "refs/tags/${rc}")" == "tag" ]] || fail "${rc} is not an annotated tag"
           recorded="$(git tag -l --format='%(contents)' "${rc}" | jq -r '.imageDigest // empty' 2> /dev/null || true)"
           [[ -z "${recorded}" || "${recorded}" == "${DIGEST}" ]] || fail "${rc} records ${recorded}, but Stage runs ${DIGEST}"
+          recorded="$(git tag -l --format='%(contents)' "${rc}" | jq -r '.imageCommit // empty' 2> /dev/null || true)"
+          # A tag without imageCommit predates documentation-only candidates and sits on its image
+          # commit, so Stage must run the commit the tag is on.
+          if [[ -z "${recorded}" ]]; then
+            [[ "${IMAGE_COMMIT}" == "${STAGE_SHA}" ]] || fail "${rc} records no image commit, so it must sit on the commit Stage runs; Stage runs ${IMAGE_COMMIT}, the stage branch head is ${STAGE_SHA}"
+          else
+            [[ "${recorded}" == "${IMAGE_COMMIT}" ]] || fail "${rc} records image commit ${recorded}, but Stage runs ${IMAGE_COMMIT}"
+          fi
           {
             echo "STABLE_TAG=${stable}"
             echo "VERSION=${stable#v}"
             echo "RC_TAG=${rc}"
           } >> "${GITHUB_ENV}"
           echo "- Stable version: \`${stable}\` from candidate \`${rc}\`" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Check the application version of the image is the stable version
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="${RUNNER_TEMP}/image-config.json"
+          docker buildx imagetools inspect "${IMAGE_REF}" --format '{{json .Image}}' > "${config}"
+          if ! checked="$(python3 scripts/release_version.py app-version "${STABLE_TAG}" "${config}" "${IMAGE_COMMIT}" 2> "${RUNNER_TEMP}/app-version.err")"; then
+            echo "::error::the image ${IMAGE_REF} is not application version ${VERSION}: $(tr '\n' ' ' < "${RUNNER_TEMP}/app-version.err")"
+            exit 1
+          fi
+          echo "- Check: application version ${checked% *} in the image label and at its commit \`${checked#* }\`" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Check what already exists
         shell: bash
@@ -183,7 +226,10 @@ jobs:
             grep -qi 'release not found' "${errors}" || fail "could not read release ${STABLE_TAG}"
             release_state=create
           fi
-          python3 scripts/release_notes.py "${STABLE_TAG}" "${STAGE_SHA}" > "${RUNNER_TEMP}/release-notes.md"
+          if ! python3 scripts/release_notes.py "${STABLE_TAG}" "${STAGE_SHA}" "${IMAGE_REF}" "${GITHUB_REPOSITORY}" \
+            --image-commit "${IMAGE_COMMIT}" > "${RUNNER_TEMP}/release-notes.md" 2> "${RUNNER_TEMP}/release-notes.err"; then
+            fail "no release body from docs/release-notes/${STABLE_TAG}.md and CHANGELOG.md at ${STAGE_SHA}: $(tr '\n' ' ' < "${RUNNER_TEMP}/release-notes.err")"
+          fi
           {
             echo "TAG_STATE=${tag_state}"
             echo "IMAGE_STATE=${image_state}"
@@ -192,7 +238,7 @@ jobs:
           {
             echo "- Check: registry tag \`${IMAGE}:${VERSION}\`: ${image_state}"
             echo "- Check: annotated tag \`${STABLE_TAG}\`: ${tag_state}"
-            echo "- Check: GitHub Release \`${STABLE_TAG}\`: ${release_state} ($(grep -c '^- .*(#' "${RUNNER_TEMP}/release-notes.md" || true) pull requests in the notes)"
+            echo "- Check: GitHub Release \`${STABLE_TAG}\`: ${release_state} (body from \`docs/release-notes/${STABLE_TAG}.md\`)"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Create the registry version tag on the same digest
@@ -220,6 +266,7 @@ jobs:
 
           print(json.dumps({
               "sourceCommit": os.environ["STAGE_SHA"],
+              "imageCommit": os.environ["IMAGE_COMMIT"],
               "imageDigest": os.environ["DIGEST"],
               "rcTag": os.environ["RC_TAG"],
               "workflowRunId": int(os.environ["GITHUB_RUN_ID"]),
@@ -235,15 +282,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          notes="${RUNNER_TEMP}/release-notes.md"
-          {
-            echo
-            echo "Released from candidate ${RC_TAG} without a rebuild."
-            echo
-            echo "- Source commit: ${STAGE_SHA}"
-            echo "- Immutable image: ${IMAGE_REF} (also ${IMAGE}:${VERSION})"
-          } >> "${notes}"
-          gh release create "${STABLE_TAG}" --verify-tag --title "driftsniff CE ${STABLE_TAG}" --notes-file "${notes}"
+          gh release create "${STABLE_TAG}" --verify-tag --title "driftsniff CE ${STABLE_TAG}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md"
 
       - name: Record the result
         if: ${{ always() }}
@@ -261,6 +301,7 @@ jobs:
             echo "- Result: ${result} (job status: ${{ job.status }})"
             echo "- Stable version: \`${STABLE_TAG:-not computed}\` from candidate \`${RC_TAG:-none}\`"
             echo "- Source commit (stage head): \`${STAGE_SHA:-not read}\`"
+            echo "- Image built from: \`${IMAGE_COMMIT:-not read}\`"
             echo "- Immutable image: \`${IMAGE_REF:-not read}\`"
             echo "- Rebuild performed: no; Production deployment: none (CE); branch moved: none (a maintainer merges stage into main)"
           } >> "${GITHUB_STEP_SUMMARY}"
