@@ -42,9 +42,12 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 # never classified as documentation.
 SAFE_PATH_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*$")
 
-# Files at the repository root that no build step copies into the image. Other Markdown files are
-# deliberately not listed: LICENSE is copied into the image, and nothing else is on this list.
-ROOT_DOCUMENTS = frozenset({"README.md", "CONTRIBUTING.md", "SECURITY.md"})
+# Files at the repository root that no build step copies into the image: the Dockerfile copies
+# only requirements.txt, src and LICENSE, so none of these can change the image. CHANGELOG.md is
+# one of them, so a release-day date correction in CHANGELOG.md and the release notes is a
+# documentation-only change. LICENSE is copied into the image and is never on this list; nothing
+# else is either.
+ROOT_DOCUMENTS = frozenset({"README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md"})
 
 # Under docs/ only these file types are documentation. The Dockerfile copies src, requirements.txt
 # and LICENSE only; tests/unit/test_classify_changes.py fails if that ever stops being true.

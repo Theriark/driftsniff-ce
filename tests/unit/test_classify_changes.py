@@ -34,6 +34,7 @@ HEALTH_URL = "https://dev.driftsniff.example/healthz"
         "README.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
+        "CHANGELOG.md",
         "docs/README.md",
         "docs/user-guide.md",
         "docs/images/dashboard-1440.png",
@@ -347,6 +348,46 @@ def test_an_application_change_after_the_deployed_commit_is_never_hidden(
     docs_only, _, reason = classify(head, HEALTH_URL)
     assert not docs_only
     assert "src/driftsniff/app.py" in reason
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"CHANGELOG.md": "## [27.1.0] - 2026-12-18"},
+        {"CHANGELOG.md": "## [27.1.0] - 2026-12-18", "docs/release-notes/v27.1.0.md": "dated"},
+    ],
+)
+def test_a_changelog_and_release_notes_date_correction_is_documentation_only(
+    repo: Path, files: dict[str, str | None]
+) -> None:
+    """A release-day date correction touches CHANGELOG.md and the release notes only; no build
+    step copies either, so it reaches Stage without a new image."""
+    base = base_commit(repo)
+    head = commit_files(repo, files)
+    docs_only, reason = classify_range(base, head)
+    assert docs_only, reason
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "src/driftsniff/__init__.py",
+        "Dockerfile",
+        "requirements.txt",
+        "LICENSE",
+        "scripts/release_notes.py",
+        ".github/workflows/release.yml",
+        "CHANGELOG.txt",
+    ],
+)
+def test_a_changelog_change_with_any_other_non_documentation_path_is_refused(
+    repo: Path, other: str
+) -> None:
+    base = base_commit(repo)
+    head = commit_files(repo, {"CHANGELOG.md": "## [27.1.0] - 2026-12-18", other: "changed"})
+    docs_only, reason = classify_range(base, head)
+    assert not docs_only
+    assert other in reason
 
 
 @pytest.mark.parametrize(
