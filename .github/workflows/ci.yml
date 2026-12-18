@@ -225,7 +225,7 @@ jobs:
       # Screenshots are a CI artifact only; nothing is committed.
       - name: Upload screenshots
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-screenshots
           path: ${{ runner.temp }}/e2e-artifacts
@@ -338,7 +338,7 @@ jobs:
       # Screenshots and evidence.json (no setup code, no password) are a CI artifact only.
       - name: Upload first-run evidence
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: first-run-image-evidence
           path: ${{ github.workspace }}/first-run-artifacts
@@ -526,7 +526,7 @@ jobs:
           docker save driftsniff:ci | gzip --fast > "${RUNNER_TEMP}/driftsniff-ci-image.tar.gz"
 
       - name: Upload image for the scan, smoke, sbom and publish steps
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: driftsniff-ci-image
           path: ${{ runner.temp }}/driftsniff-ci-image.tar.gz
@@ -643,7 +643,7 @@ jobs:
           echo "SBOM components: $(jq '.components | length' "${RUNNER_TEMP}/sbom/sbom.cdx.json")"
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: driftsniff-sbom
           path: ${{ runner.temp }}/sbom/sbom.cdx.json
@@ -704,7 +704,7 @@ jobs:
 
       - name: Upload measurements
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: load-test-measurements
           path: ${{ runner.temp }}/measurements
@@ -893,7 +893,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload image digest
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: driftsniff-image-digest
           path: image-digest.txt
@@ -1014,7 +1014,7 @@ jobs:
 
       - name: Upload pytest output
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-properties-pytest-output
           path: ${{ runner.temp }}/nightly/pytest-output.txt
