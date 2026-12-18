@@ -6,7 +6,7 @@ the first release is 27.0.0.
 
 ## [Unreleased]
 
-## [27.1.0] - 2026-12-17
+## [27.1.0] - 2026-12-18
 
 A maintenance release. The full notes are in
 [docs/release-notes/v27.1.0.md](docs/release-notes/v27.1.0.md).
