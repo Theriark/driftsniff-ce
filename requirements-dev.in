@@ -7,3 +7,6 @@ pytest
 pytest-cov
 ruff
 axe-playwright-python
+# Security floor: the Dependabot alerts on filelock below 4.3.0 (a dependency of
+# cachecontrol, itself a dependency of pip-audit).
+filelock>=4.3.0
